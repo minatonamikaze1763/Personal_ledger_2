@@ -116,9 +116,9 @@ function getSetting(key, fallback) {
     const acc = txnAccount.value;
     
     if (!from || !to || from === to || !acc || !VaultMasters.isActive(acc) || isNaN(amount) || amount <= 0) {
-      return alert("Please fill all fields correctly.");
+      return VaultDialog.notice({title:"Check transfer details",message:"Choose different source and destination ledgers, an active account, and a positive amount."});
     }
-    if (amount > getLedgerBalance(from)) return alert("Insufficient funds ")
+    if (amount > getLedgerBalance(from)) return VaultDialog.notice({title:"Insufficient funds",message:"The transfer amount exceeds the available source ledger balance."})
     const txId = await generateTransactionId(date, desc, amount);
     const createdAt = new Date().toISOString();
     // Create transaction objects
@@ -159,7 +159,7 @@ function getSetting(key, fallback) {
     VaultCloud.storage.setItem(to, JSON.stringify(toData));
     
     const saved = await VaultCloud.flush();
-    if (saved) alert(`Transferred ${amount} (${acc}) from ${from} ➝ ${to}\nDebit ID: ${VaultCloud.transactionId(txOut) || "Pending"}\nCredit ID: ${VaultCloud.transactionId(txIn) || "Pending"}`);
+    if (saved) await VaultDialog.notice({title:"Transfer completed",message:`Transferred ${amount} (${acc}) from ${from} to ${to}.`, detail:`Debit ID: ${VaultCloud.transactionId(txOut) || "Pending"}\nCredit ID: ${VaultCloud.transactionId(txIn) || "Pending"}`,variant:"success"});
     
     transferForm.reset();
     populateAccounts();

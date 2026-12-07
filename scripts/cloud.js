@@ -57,13 +57,13 @@
   }
   async function exportTransactions(table, filename) {
     if (!table || !ready) return;
-    if (!await flush()) { alert("Please resolve the cloud save error before exporting."); return; }
+    if (!await flush()) { await VaultDialog.notice({title:"Export unavailable",message:"Please resolve the cloud save error before exporting."}); return; }
     const rows = window.VaultPreview?.exportRows(table) ?? Array.from(table.querySelectorAll("tbody tr"));
     if (rows.some(row => Array.from(row.querySelectorAll("[data-transaction-key]")).some(cell => !validTransactionId(cell.textContent)))) {
-      alert("Transaction IDs are not confirmed by the server yet. Please try again after syncing.");
+      await VaultDialog.notice({title:"Transaction IDs pending",message:"Please try again after syncing with NDC Cloud."});
       return;
     }
-    if (!rows.length) { alert("No transactions to export."); return; }
+    if (!rows.length) { await VaultDialog.notice({title:"No transactions to export",message:"Change the selected filters and try again."}); return; }
     const header = table.querySelector("thead tr");
     const csvRow = row => Array.from(row.cells)
       .filter(cell => !cell.classList.contains("actions") && !cell.hasAttribute("data-export-ignore"))
@@ -228,7 +228,12 @@
     const old = legacySnapshot();
     const oldHasData = old.ledgers.some(name => (old.data[name] || []).length);
     if (result.revision === 0 && oldHasData) {
-      const approve = confirm("Existing browser ledgers were found. Import them securely into this account? They will not be deleted from this device.");
+      const approve = await VaultDialog.confirm({
+        title: "Import existing browser ledgers?",
+        message: "Existing ledger records were found on this device. Import them into your signed-in NDC Cloud account?",
+        detail: "The original browser data will not be deleted. Only import records that belong to you.",
+        confirmLabel: "Import ledgers", cancelLabel: "Skip", icon: "fa-cloud-arrow-up"
+      });
       if (approve) {
         try { const saved = await api("/state", "PUT", { ...old, revision: 0 }); view({ ...old, revision: saved.revision, transactionIds: saved.transactionIds }); }
         catch (err) { throw new Error("Legacy import failed: " + err.message); }

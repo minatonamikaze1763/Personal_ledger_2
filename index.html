@@ -44,13 +44,15 @@
   
   
   
-  <link rel="stylesheet" href="styles/style.css?v=20261207-masters">
+  <link rel="stylesheet" href="styles/style.css?v=20261207-receipt2">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="scripts/cloud.js?v=20261207-confirm" defer></script>
+<script src="scripts/cloud.js?v=20261207-receipt2" defer></script>
   <script src="scripts/report-preview.js?v=20261207-receipt"></script>
   <link rel="icon" type="image/png" href="logo.png?v=0a9af5732321">
-  <script src="scripts/dialogs.js?v=20261207-confirm"></script>
-  <script src="scripts/transaction-receipt.js?v=20261207-receipt"></script>
+  <script src="scripts/dialogs.js?v=20261207-receipt2"></script>
+  <script src="vendor/qrcode-generator.js?v=20261207-receipt2"></script>
+  <script src="vendor/receipt-fonts.js?v=20261207-receipt2"></script>
+  <script src="scripts/transaction-receipt.js?v=20261207-receipt2"></script>
   <script src="scripts/account-masters.js?v=20261207-masters"></script>
 </head>
 
@@ -109,7 +111,7 @@
 <div class="entry-grid"><div class="entry-section white-card"><h2>Ledger selection</h2>
     <div class="form-row" style="display:none;">
       <label for="filename">Ledger Name:</label>
-      <input type="text" id="filename" placeholder="Untitled" value="Untitled" maxlength="26" disabled />
+      <input type="text" id="filename" placeholder="Untitled" value="Untitled" maxlength="80" disabled />
     </div>
     <div class="form-row">
       <label for="ledgerSelect">Selected Ledger:</label>
@@ -328,7 +330,7 @@
  
 </main>
 <script src="scripts/dashboard-profile.js?v=20261207-profile-card"></script>
-<script src="scripts/script.js?v=20261207-masters"></script>
+<script src="scripts/script.js?v=20261207-receipt2"></script>
   <script src="scripts/navigation.js?v=20261207-workspace" defer></script>
   <!-- <script src="drive.js"></script> -->
   

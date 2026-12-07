@@ -3,15 +3,15 @@
 
 <head>
   <meta charset="UTF-8" />
-  <script src="../scripts/cloud.js?v=20261207-confirm" defer></script>
+  <script src="../scripts/cloud.js?v=20261207-receipt2" defer></script>
   
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ledger App - Documentation</title>
-  <link rel="stylesheet" href="../styles/style.css?v=20261207-masters" />
+  <title>Vault Ledger | Help & documentation</title>
+  <link rel="stylesheet" href="../styles/style.css?v=20261207-receipt2" />
   <!-- Font Awesome for Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <link rel="icon" type="image/png" href="../logo.png?v=0a9af5732321">
-  <script src="../scripts/dialogs.js?v=20261207-confirm"></script>
+  <script src="../scripts/dialogs.js?v=20261207-receipt2"></script>
 </head>
 
 <body data-vault-layout="docs">
@@ -33,122 +33,73 @@
   </div>
 </header>
 <main class="vault-main docs-page" id="workspace" tabindex="-1">
-
-  
-  
-  
-  
-  <div class="container">
-    <header class="page-header"><div><p class="page-eyebrow">HELP & DOCUMENTATION</p><h1>Vault Ledger user guide</h1><p>Explore the tools for managing ledgers, tracking transactions, and working with NDC Cloud.</p></div></header>
-    
-    <!-- Ledger Management -->
-    <section class="card" id="ledger-management">
-      <h2><i class="fa-solid fa-folder"></i> Ledger Management</h2>
-      <ul>
-        <li>Create multiple <strong>ledgers</strong> for personal, business, or projects.</li>
-        <li>Rename a ledger using the name field on the dashboard.</li>
-        <li>Ledgers are saved to your authenticated NDC Cloud account.</li>
-      </ul>
-    </section>
-    
-    <!-- Add / Edit / Delete Entries -->
-    <section class="card" id="entries">
-      <h2><i class="fa-solid fa-list"></i> Transactions</h2>
-      <ul>
-        <li><strong>Add:</strong> Enter date, description, amount, and type (Income/Expense).</li>
-        <li><strong>Transaction ID:</strong> Each saved entry receives a unique account-specific ID such as TRAN0000001. Search by ID, or download the visible transactions as CSV.</li>
-        <li><strong>Edit:</strong> Click Edit to auto-fill form, update, then save.</li>
-        <li><strong>Delete:</strong> Removes entry instantly and recalculates balances.</li>
-        <li>Default action buttons appear on every entry row.</li>
-      </ul>
-    </section>
-    
-    <!-- Transfer Funds -->
-    <section class="card" id="transfer">
-      <h2><i class="fa-solid fa-right-left"></i> Transfer Funds</h2>
-      <ul>
-        <li>Move money between <strong>two ledgers</strong> with a single action.</li>
-        <li>Source ledger is deducted, destination ledger credited.</li>
-        <li>Both ledgers auto-update with new balances.</li>
-      </ul>
-    </section>
-    
-    <!-- Import / Export -->
-    <section class="card" id="cloud-storage"><h2>Cloud Storage</h2><p>Sign in using your Vault Ledger username and password. Data is saved to the NDC server's MongoDB and isolated per account. Existing browser ledgers can be imported once after login.</p></section>
-    
-    <!-- Balance Summary -->
-    <section class="card" id="balance">
-      <h2><i class="fa-solid fa-wallet"></i> Balance Summary</h2>
-      <p>View <strong>Total Income</strong>, <strong>Total Expenses</strong>, and <strong>Current Balance</strong> at a glance.
-        Report pages also show <strong>ledger-wise balances</strong>.</p>
-    </section>
-    
-    <!-- Wealth Indicators -->
-    <section class="card" id="wealth-indicators">
-      <h2><i class="fa-solid fa-coins"></i> Wealth Indicators</h2>
-      <ul>
-        <li>Monthly <strong>net savings</strong>.</li>
-        <li>Expense-to-income <strong>ratio</strong>.</li>
-        <li>Wealth growth trend line.</li>
-        <li>Alerts if you cross your <strong>plan limit</strong>.</li>
-      </ul>
-    </section>
-    
-    <!-- Insights -->
-    <section class="card" id="insights">
-      <h2><i class="fa-solid fa-lightbulb"></i> Insights</h2>
-      <ul>
-        <li><strong>Highest Income</strong> and <strong>Highest Expense</strong> with details.</li>
-        <li><strong>Zero Spend Days</strong> highlighted in calendar view.</li>
-        <li><strong>Expense Categories</strong> breakdown.</li>
-      </ul>
-    </section>
-    
-    <!-- Charts -->
-    <section class="card" id="charts">
-      <h2><i class="fa-solid fa-chart-bar"></i> Charts & Visuals</h2>
-      <ul>
-        <li>Interactive <strong>Pie</strong>, <strong>Bar</strong>, and <strong>Line</strong> charts.</li>
-        <li>Charts update live with your transactions.</li>
-        <li>View charts directly in your dashboard.</li>
-        <li>Charts use semantic colors for income, expenses and balance trends.</li>
-      </ul>
-    </section>
-    
-    <!-- Filters -->
-    <section class="card" id="filters">
-      <h2><i class="fa-solid fa-filter"></i> Filters</h2>
-      <ul>
-        <li>Filter by <strong>Date Range</strong>, <strong>Ledger</strong>, <strong>Type</strong>, or <strong>Keyword</strong>.</li>
-        <li>Supports multi-select with <strong>include/exclude</strong> options.</li>
-        <li>Selected count shown directly in filter box.</li>
-        <li>Clear filters anytime to reset view.</li>
-      </ul>
-    </section>
-    
-    <!-- Settings -->
-    <section class="card" id="settings">
-      <h2><i class="fa-solid fa-gear"></i> Settings</h2>
-      <ul>
-        
-        <li>Sign in and out using your account credentials.</li>
-        <li><strong>Plan Limit:</strong> Set a monthly spending cap. Exceeding it shows alerts.</li>
-        
-      </ul>
-    </section>
-    
-    <!-- Version Info -->
-    <section class="card" id="version"><h2>Vault Ledger · NDC Cloud</h2><p>Username/password authentication, account-scoped cloud storage, black and gold interface, and automatic cloud saves.</p></section>
-    
-    <!-- Footer -->
-    <footer>
-      <hr />
-      <p>Made by Nandhu · Next Dimension Customs · NDC Cloud</p>
-    </footer>
-  </div>
-  
+  <header class="page-header"><div><p class="page-eyebrow">HELP &amp; DOCUMENTATION</p><h1>Vault Ledger user guide</h1><p>Learn how to organize accounts, record financial activity, generate reports and securely manage your NDC Cloud ledger workspace.</p></div></header>
+  <section class="card docs-intro" aria-labelledby="start-title">
+    <div><span class="page-eyebrow">GET STARTED</span><h2 id="start-title">Your financial workspace, organized</h2><p>Start with your profile, create your ledgers, set up account masters, then record transactions.</p></div>
+    <div class="docs-quick-start">
+      <a href="settings.html"><span>01</span><strong>Set up profile</strong><small>Individual or organization</small></a>
+      <a href="../index.html"><span>02</span><strong>Create a ledger</strong><small>Bank, cash or project</small></a>
+      <a href="masters.html"><span>03</span><strong>Configure masters</strong><small>Account categories</small></a>
+      <a href="../index.html#entryForm"><span>04</span><strong>Post a transaction</strong><small>Credit or debit</small></a>
+    </div>
+  </section>
+  <section class="card docs-contents" aria-label="Contents"><h2>In this guide</h2><div class="docs-links">
+    <a href="#model">Ledger &amp; account model</a><a href="#profile">Profile setup</a><a href="#ledgers">Ledger management</a><a href="#masters">Account masters</a><a href="#transactions">Transactions</a><a href="#transfers">Transfers</a><a href="#reports">Reports &amp; exports</a><a href="#receipts">PDF receipts &amp; QR</a><a href="#settings">Settings &amp; insights</a><a href="#cloud">Cloud &amp; data safety</a>
+  </div></section>
+  <section class="card docs-section" id="model">
+    <span class="page-eyebrow">01 · UNDERSTANDING VAULT</span><h2>Ledger, master and account</h2>
+    <div class="docs-definition"><strong>Ledger</strong><p>A separate record of money movements and balance, such as Business Bank, Cash in Hand or Personal Wallet.</p><strong>Master</strong><p>A category that groups accounts. It does not itself hold a balance.</p><strong>Account node</strong><p>The purpose or classification selected for a transaction, such as Business Income, Rent or Cash. The account list is shared across your ledgers.</p><strong>Transaction</strong><p>A dated credit (money in) or debit (money out), recorded against one ledger and one account.</p></div>
+    <p class="docs-callout"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Vault is a ledger-based cash movement tracker. Account master categories classify transactions; they do not automatically implement double-entry general ledger postings, accruals or statutory tax accounting.</p>
+  </section>
+  <section class="card docs-section" id="profile">
+    <span class="page-eyebrow">02 · SETUP</span><h2>Configure your profile</h2>
+    <ol><li>Open <a href="settings.html">Settings</a> → Profile.</li><li>Choose Individual for personal records or Organization for business records.</li><li>Enter your name, phone, address and designation. Organization profiles can additionally include legal and trade names, constitution, registration details, tax registration, registered address and business contact details.</li><li>Select Save profile. Your details are shown in the ledger workspace and included in receipts generated from your saved profile.</li></ol>
+  </section>
+  <section class="card docs-section" id="ledgers">
+    <span class="page-eyebrow">03 · LEDGER OPERATIONS</span><h2>Create and manage ledgers</h2>
+    <ol><li>Go to <a href="../index.html">Ledger</a> and select New Ledger.</li><li>Enter a unique ledger name in the custom dialog and select Create ledger. A zero-value Capital opening balance is created automatically.</li><li>Switch ledgers using Selected Ledger. Each ledger has its own transaction history and running balance.</li><li>Use the ledger name field when rename is enabled, or Delete Current Ledger to remove the selected ledger after confirming the warning.</li></ol>
+    <p class="docs-callout"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Deleting a ledger removes its transactions. Linked transfers are protected by default; review both sides before deleting a ledger. Use transfers rather than posting duplicate manual entries.</p>
+  </section>
+  <section class="card docs-section" id="masters">
+    <span class="page-eyebrow">04 · ACCOUNT CONFIGURATION</span><h2>Manage account masters</h2>
+    <p>The <a href="masters.html">Masters</a> page defines the account options available in Ledger and Transfers. Five starter categories are provided:</p>
+    <div class="docs-definition"><strong>Assets</strong><p>Cash, Bank, Savings, Investments and other asset-related accounts.</p><strong>Liabilities</strong><p>Loan, credit card, taxes payable and other outstanding obligations.</p><strong>Equity</strong><p>Capital, owner's equity and retained earnings.</p><strong>Income</strong><p>Salary, Business Income, Commission and other earnings.</p><strong>Expenses</strong><p>Rent, Fuel, Bills, Food and other expenditure classifications.</p></div>
+    <ol><li>Use Add master to create a category, such as Projects.</li><li>Use Add account to select its parent master and enter a unique account node name, such as Project supplies.</li><li>Use search to locate accounts and view their historical transaction counts.</li><li>Delete an unused or retired account/master after reviewing the confirmation. Existing transactions remain intact, including their original account names.</li></ol>
+    <p>Capital and its containing master are protected because new ledgers require the Capital opening-balance record. Master edits are saved to your signed-in account and apply when the Ledger or Transfers page loads.</p>
+  </section>
+  <section class="card docs-section" id="transactions">
+    <span class="page-eyebrow">05 · DAILY POSTING</span><h2>Record, edit and review transactions</h2>
+    <ol><li>Choose the correct ledger from the Ledger page.</li><li>Select an active account, date, description and positive amount.</li><li>Choose Credit for money received or Debit for money paid. Select Add entry.</li><li>Find the record in Transactions. Each cloud-saved entry gets a unique reference in the TRAN0000001 series.</li><li>Open the three-dot row menu to edit, delete or print the transaction. A retired account remains available when editing its existing record, but cannot be used for new entries.</li><li>Use Undo Last Action or Redo Last Action for supported transaction changes in the current session.</li></ol>
+    <div class="docs-example"><span>EXAMPLE · BUSINESS BANK</span><strong>Receive a customer payment of ₹3,600</strong><p>Ledger: Business Bank · Account: Business Income · Type: Credit · Amount: 3,600 · Description: Customer subscription payment.</p></div>
+    <p>Balance = total credits minus total debits. Use the search, account, amount, type and date filters to locate records; the table preview paginates cached records and CSV exports include the full filtered result, not just the visible page.</p>
+  </section>
+  <section class="card docs-section" id="transfers">
+    <span class="page-eyebrow">06 · MOVE FUNDS</span><h2>Transfer between ledgers</h2>
+    <ol><li>Go to <a href="transfer.html">Transfers</a> and choose the source ledger and a different destination ledger.</li><li>Enter the amount, date, description and active account classification.</li><li>Submit the transfer. The source receives a debit and destination a matching credit; the amount must not exceed the source balance.</li><li>Both entries are linked and have their own transaction reference. Review the transfer confirmation for both IDs.</li></ol>
+    <div class="docs-example"><span>EXAMPLE · INTERNAL TRANSFER</span><strong>Move ₹500 from Business Bank to Cash</strong><p>Business Bank decreases by ₹500; Cash increases by ₹500. The combined balance of the two ledgers is unchanged.</p></div>
+    <p>Editing or deleting a linked transfer from the transaction row also affects its counterpart. Confirm the affected records before continuing.</p>
+  </section>
+  <section class="card docs-section" id="reports">
+    <span class="page-eyebrow">07 · REPORTING</span><h2>Reports, filters and exports</h2>
+    <div class="docs-definition"><strong><a href="accounts.html">Accounts</a></strong><p>Select account names and ledgers, then show transactions across your selections. Historical account names are retained.</p><strong><a href="reports.html">Reports</a></strong><p>Generate combined ledger closing balances for all, included or excluded ledgers.</p><strong><a href="advreports.html">Advanced reports</a></strong><p>Generate a ledger balance report or a date-range statement; select the ledgers and date range as required.</p></div>
+    <p>Use the preview search, sorting and pagination where available. Generate a new report when you change report criteria. Transaction CSV exports retain confirmed IDs; resolve any pending cloud save before exporting. Row actions provide access to transaction or ledger details where supported.</p>
+  </section>
+  <section class="card docs-section" id="receipts">
+    <span class="page-eyebrow">08 · DOCUMENTS</span><h2>Print a transaction receipt</h2>
+    <ol><li>Locate the saved transaction in the Ledger table, Accounts report or Advanced date-range statement.</li><li>Open its three-dot menu and choose Print transaction.</li><li>Review the A4 PDF preview, then Open / print PDF or Download PDF.</li><li>Scan the receipt QR to read the transaction reference, date, ledger, account, type, amount, description, issuer name and recorded timestamps; linked transfers also include counterpart references when available.</li></ol>
+    <p>Receipts include saved profile details, transaction information, creation and last-edit timestamps where recorded, and the PDF generation time in IST. Long descriptions are preserved in the PDF; the QR may shorten them and marks that explicitly. QR data is generated locally and is not an online authenticity check. Share printed receipts only with intended recipients.</p>
+    <p class="docs-callout"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> This is a computer-generated ledger record, not a tax invoice or independent confirmation of payment.</p>
+  </section>
+  <section class="card docs-section" id="settings">
+    <span class="page-eyebrow">09 · PREFERENCES</span><h2>Personalize your workspace</h2>
+    <p>In Settings, configure your currency display, default date filter, chart visibility, monthly budget, preferred ledgers and expense-plan options. The Ledger dashboard includes balance summaries, financial-health indicators, charts and transaction insights. Adjust the filters to compare the activity you need.</p>
+  </section>
+  <section class="card docs-section" id="cloud">
+    <span class="page-eyebrow">10 · NDC CLOUD</span><h2>Saving, signing out and data safety</h2>
+    <ul><li>Sign in to your Vault account to access your own cloud-stored ledgers, account masters and profile.</li><li>Vault saves changes automatically. Wait for the Saved securely to NDC Cloud status before closing or switching devices. Retry failed saves before leaving.</li><li>If older browser ledger records are found during the initial sign-in, an import dialog offers to copy them to your account. Only import records you own.</li><li>Sign out through the navigation bar; confirm the custom dialog. Pending changes must sync before sign-out proceeds.</li><li>Use CSV exports and downloaded receipts for your own records. Keep login credentials and exported financial information private.</li></ul>
+  </section>
+  <footer class="docs-footer"><hr><p>Vault Ledger · Next Dimension Customs · NDC Cloud</p></footer>
 </main>
 <script src="../scripts/navigation.js?v=20261207-workspace" defer></script>
 </body>
-
 </html>

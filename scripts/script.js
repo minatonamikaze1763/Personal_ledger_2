@@ -798,14 +798,14 @@ function saveLastState() {
   redoState = null;
 }
 function undoChange() {
-  if (!lastState) return alert("Nothing to undo");
+  if (!lastState) return VaultDialog.notice({title:"Nothing to undo",message:"Make a transaction change before using Undo."});
   redoState = historySnapshot();
   const previous = lastState;
   lastState = null;
   restoreHistory(previous);
 }
 function redoChange() {
-  if (!redoState) return alert("Nothing to redo");
+  if (!redoState) return VaultDialog.notice({title:"Nothing to redo",message:"There is no undone change to restore."});
   lastState = historySnapshot();
   const next = redoState;
   redoState = null;
@@ -1032,22 +1032,29 @@ function updateLedgerSelect() {
   document.getElementById("filename").value = currentLedgerKey;
 }
 
+let creatingLedger = false;
 async function createNewLedger() {
+  if (!VaultCloud.ready || creatingLedger) return;
+  creatingLedger = true;
+  try {
+  const ledgerName = await VaultDialog.input({
+    title: "Create new ledger",
+    message: "Give this ledger a name to organize its transactions and balance separately.",
+    detail: "A zero-value Capital opening balance is created automatically.",
+    confirmLabel: "Create ledger", icon: "fa-folder-plus",
+    input: { label: "Ledger name", placeholder: "e.g. Business Bank", maxLength: 80, validate(name) {
+      if (!VaultCloud.validName(name)) return "Choose a valid ledger name (1–80 characters; no reserved names).";
+      const names = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
+      if (names.includes(name)) return "A ledger with that name already exists.";
+      return "";
+    }}
+  });
+  if (ledgerName === null) return;
+  let ledgers = [...new Set(JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]"))];
+  if (ledgers.includes(ledgerName) || !VaultCloud.validName(ledgerName)) return;
+  if (editingId !== null) clearEntry();
   clearFilters();
-  const ledgerName = prompt("Enter new ledger name:");
-  if (!VaultCloud.validName(ledgerName)) {
-    alert("Please enter a valid ledger name.");
-    return;
-  }
-  
-  let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
-  ledgers = [...new Set(ledgers)];
-  
-  if (ledgers.includes(ledgerName)) {
-    alert("A ledger with that name already exists. Choose a different name.");
-    return;
-  }
-  
+
   const newLedger = [{
     id: await generateTransactionId(getCurrentDate(), "Opening Balance", 0),
     createdAt: new Date().toISOString(),
@@ -1073,6 +1080,7 @@ async function createNewLedger() {
   updateLedgerSelect();
   renderTable();
   renderCharts(ledger);
+  } finally { creatingLedger = false; }
 }
 // 📥 Change selected ledger
 document.getElementById("ledgerSelect").addEventListener("change", function(e) {
@@ -1112,12 +1120,12 @@ function getCurrentDate() {
 
 document.getElementById("filename").addEventListener("change", function() {
   const newName = this.value.trim();
-  if (!VaultCloud.validName(newName)) { this.value = currentLedgerKey; return alert("Choose a valid ledger name (1–80 characters; no reserved names)."); }
+  if (!VaultCloud.validName(newName)) { this.value = currentLedgerKey; return VaultDialog.notice({title:"Invalid ledger name",message:"Choose a valid ledger name (1–80 characters; no reserved names)."}); }
   if (newName === currentLedgerKey) return; // No change
   
   let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
   if (ledgers.includes(newName)) {
-    alert("Ledger name already exists.");
+    VaultDialog.notice({title:"Ledger already exists",message:"Choose a different name for this ledger."});
     this.value = currentLedgerKey;
     return;
   }

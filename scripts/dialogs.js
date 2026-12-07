@@ -3,8 +3,8 @@
   "use strict";
   let active = false;
 
-  function show({ title, message, detail = "", confirmLabel = "Confirm", cancelLabel = "Cancel", variant = "primary", icon = "", notice = false }) {
-    if (active) return Promise.resolve(false);
+  function show({ title, message, detail = "", confirmLabel = "Confirm", cancelLabel = "Cancel", variant = "primary", icon = "", notice = false, input = null }) {
+    if (active) return Promise.resolve(input ? null : false);
     active = true;
     return new Promise(resolve => {
       const previousFocus = document.activeElement;
@@ -13,10 +13,10 @@
       dialog.setAttribute("aria-labelledby", "vault-dialog-title");
       dialog.setAttribute("aria-describedby", detail ? "vault-dialog-message vault-dialog-detail" : "vault-dialog-message");
       const emblem = document.createElement("div");
-      emblem.className = "vault-dialog-emblem" + (variant === "danger" ? " is-danger" : "");
+      emblem.className = "vault-dialog-emblem" + (variant === "danger" ? " is-danger" : variant === "success" ? " is-success" : "");
       emblem.setAttribute("aria-hidden", "true");
       const glyph = document.createElement("i");
-      glyph.className = "fa-solid " + (icon || (variant === "danger" ? "fa-triangle-exclamation" : "fa-circle-question"));
+      glyph.className = "fa-solid " + (icon || (variant === "danger" ? "fa-triangle-exclamation" : variant === "success" ? "fa-circle-check" : notice ? "fa-circle-info" : "fa-circle-question"));
       emblem.append(glyph);
       const heading = document.createElement("h2");
       heading.id = "vault-dialog-title";
@@ -32,6 +32,27 @@
         note.textContent = detail;
         dialog.append(note);
       }
+      let field, error;
+      if (input) {
+        const label = document.createElement("label");
+        label.className = "vault-dialog-field";
+        label.htmlFor = "vault-dialog-input";
+        label.textContent = input.label || "Name";
+        field = document.createElement("input");
+        field.id = "vault-dialog-input";
+        field.type = "text";
+        field.value = input.value || "";
+        field.placeholder = input.placeholder || "";
+        field.maxLength = input.maxLength || 80;
+        field.setAttribute("aria-describedby", "vault-dialog-error");
+        error = document.createElement("p");
+        error.id = "vault-dialog-error";
+        error.className = "vault-dialog-error";
+        error.setAttribute("role", "alert");
+        field.addEventListener("input", () => { error.textContent = ""; field.removeAttribute("aria-invalid"); });
+        label.append(field);
+        dialog.append(label, error);
+      }
       const actions = document.createElement("div");
       actions.className = "vault-dialog-actions";
       const makeButton = (label, className) => {
@@ -46,7 +67,7 @@
       if (!notice) actions.append(cancel);
       actions.append(approve);
       dialog.append(actions);
-      let accepted = false, settled = false;
+      let accepted = input ? null : false, settled = false;
       function finish() {
         if (settled) return;
         settled = true;
@@ -56,19 +77,37 @@
         resolve(accepted);
       }
       cancel.addEventListener("click", () => dialog.close());
-      approve.addEventListener("click", () => { accepted = true; dialog.close(); });
+      function approveAction() {
+        if (field) {
+          const name = field.value.trim();
+          const validation = !name ? "Enter a name." : input.validate?.(name);
+          if (validation) {
+            error.textContent = validation;
+            field.setAttribute("aria-invalid", "true");
+            field.focus();
+            return;
+          }
+          accepted = name;
+        } else accepted = true;
+        dialog.close();
+      }
+      approve.addEventListener("click", approveAction);
+      if (field) field.addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); approveAction(); }
+      });
       dialog.addEventListener("cancel", event => { event.preventDefault(); dialog.close(); });
       dialog.addEventListener("close", finish, { once: true });
       document.body.append(dialog);
       try {
         dialog.showModal();
-        (notice ? approve : cancel).focus();
+        (field || (notice ? approve : cancel)).focus();
       } catch { finish(); }
     });
   }
 
   window.VaultDialog = {
     confirm(options) { return show(options); },
+    input(options) { return show({ ...options, input: options.input || {} }); },
     notice(options) { return show({ ...options, confirmLabel: "OK", notice: true }); }
   };
 })();

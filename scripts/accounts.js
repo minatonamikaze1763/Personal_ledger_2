@@ -59,7 +59,7 @@ document.addEventListener("vault-ready", () => {
     
     if (selectedAccounts.length === 0 || selectedLedgers.length === 0) {
       preview.capture();
-      alert("Please select at least one account and one ledger.");
+      VaultDialog.notice({title:"Select accounts and ledgers",message:"Choose at least one account and one ledger to generate a report."});
       return;
     }
     

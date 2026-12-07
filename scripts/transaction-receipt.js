@@ -85,8 +85,42 @@
     return {
       issuer: issuer || "Profile not configured",
       profileType: organization ? "Organization" : value(profile.name) ? "Individual" : "Not configured",
-      identity, entries, times, transactionId, direction, amount
+      identity, entries, times, transactionId, direction, amount,
+      qr: { version: 1, receipt: "Vault Ledger", id: transactionId, ref: value(transaction.id),
+        date: value(transaction.date), ledger, account: value(transaction.account), type: direction,
+        amount, description: value(transaction.desc), issuer: issuer || "",
+        ...(linked ? { linkedId, from: value(transaction.transferredFrom), to: value(transaction.transferredTo) } : {}),
+        createdAt: value(transaction.createdAt), updatedAt: value(transaction.updatedAt), printedAt: value(printedAt) }
     };
+  }
+
+  // The QR is generated locally; scanning reveals receipt data, not a tracking URL.
+  // Keep long descriptions printable in full while limiting QR density for reliable scanning.
+  function qrPayload(model) {
+    const payload = { ...model.qr };
+    const byteSize = text => encodeURIComponent(text).replace(/%[0-9A-F]{2}/gi, "x").length;
+    const original = payload.description;
+    if (byteSize(JSON.stringify(payload)) > 1000) {
+      payload.description = "";
+      payload.descriptionTruncated = true;
+      for (const ch of Array.from(original || "")) {
+        payload.description += ch;
+        if (byteSize(JSON.stringify(payload)) > 985) {
+          payload.description = Array.from(payload.description).slice(0,-1).join("") + "…";
+          break;
+        }
+      }
+    }
+    return JSON.stringify(payload);
+  }
+  function makeQr(model) {
+    if (typeof window.qrcode !== "function") throw new Error("Receipt QR engine unavailable. Reload Vault Ledger and try again.");
+    const factory = window.qrcode;
+    factory.stringToBytes = factory.stringToBytesFuncs["UTF-8"];
+    const qr = factory(0, "M");
+    qr.addData(qrPayload(model), "Byte");
+    qr.make();
+    return qr;
   }
 
   function loadEngine() {
@@ -104,8 +138,14 @@
 
   function createPdf(Pdf, model) {
     const pdf = new Pdf({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+    const fonts = window.VaultReceiptFonts;
+    if (!fonts) throw new Error("Receipt fonts unavailable. Reload Vault Ledger and try again.");
+    pdf.addFileToVFS("VaultSans-Regular.ttf", fonts.regular);
+    pdf.addFont("VaultSans-Regular.ttf", "VaultSans", "normal");
+    pdf.addFileToVFS("VaultSans-Bold.ttf", fonts.bold);
+    pdf.addFont("VaultSans-Bold.ttf", "VaultSans", "bold");
     pdf.setProperties({ title: "Transaction receipt " + model.transactionId, author: "Vault Ledger", subject: "Ledger transaction receipt" });
-    const left = 16, right = 194, bottom = 270, contentWidth = right - left;
+    const left = 15, right = 195, bottom = 272, contentWidth = right - left;
     let y = 0;
     const ink = "#171714", muted = "#595750", line = "#d9d6cc", gold = "#b58a16";
     const mmPerPt = 25.4 / 72;
@@ -123,7 +163,7 @@
     }
     function measure(text, size, bold) {
       if (isAscii(text)) {
-        pdf.setFont("helvetica", bold ? "bold" : "normal");
+        pdf.setFont("VaultSans", bold ? "bold" : "normal");
         pdf.setFontSize(size);
         return pdf.getTextWidth(text);
       }
@@ -133,7 +173,7 @@
       text = String(text);
       if (!text) return;
       if (isAscii(text)) {
-        pdf.setFont("helvetica", bold ? "bold" : "normal");
+        pdf.setFont("VaultSans", bold ? "bold" : "normal");
         pdf.setFontSize(size);
         pdf.setTextColor(color);
         pdf.text(text, x, top + size * mmPerPt * .83);
@@ -186,39 +226,90 @@
       }
     }
     function section(title) {
-      ensure(17);
-      pdf.setFillColor("#f2f1ed"); pdf.rect(left, y, contentWidth, 8, "F");
-      textAt(title, left + 3, y + 2, 10, true);
-      y += 10;
+      ensure(14);
+      pdf.setFillColor("#f4f3ef");
+      pdf.roundedRect(left, y, contentWidth, 7.5, 1.5, 1.5, "F");
+      pdf.setFillColor(gold); pdf.rect(left, y + 1.5, 1, 4.5, "F");
+      textAt(title, left + 4, y + 1.8, 9, true);
+      y += 9.5;
     }
     function field(label, raw) {
-      const labelWidth = 59, textX = left + labelWidth, max = right - textX - 2;
-      const emphasis = label === "Amount" || label === "Transaction ID";
-      const lines = wrap(raw, max, 10, emphasis);
-      const labels = wrap(label, labelWidth - 4, 9);
+      const labelWidth = 58, textX = left + labelWidth, max = right - textX - 2;
+      const emphasis = label === "Transaction ID" || label === "Linked transaction ID";
+      const lines = wrap(raw, max, 9.6, emphasis);
+      const labels = wrap(label, labelWidth - 4, 8.5);
       const count = Math.max(lines.length, labels.length);
       for (let i = 0; i < count; i++) {
-        ensure(6);
-        if (labels[i]) textAt(labels[i], left + 2, y + .5, 9, true, muted);
-        if (lines[i]) textAt(lines[i], textX, y + .4, 10, emphasis);
-        y += 5.2;
+        ensure(5.5);
+        if (labels[i]) textAt(labels[i], left + 2, y + .5, 8.5, true, muted);
+        if (lines[i]) textAt(lines[i], textX, y + .4, 9.6, emphasis);
+        y += 4.8;
       }
       ensure(1);
-      pdf.setDrawColor(line); pdf.setLineWidth(.2); pdf.line(left, y, right, y); y += 1;
+      pdf.setDrawColor(line); pdf.setLineWidth(.17); pdf.line(left, y, right, y); y += 1;
+    }
+    function description(raw) {
+      const lines = wrap(raw, contentWidth - 10, 10.5);
+      ensure(14);
+      textAt("TRANSACTION DESCRIPTION", left + 4, y + 1, 8.5, true, muted);
+      y += 6;
+      for (const text of lines) {
+        ensure(6);
+        pdf.setFillColor("#f7f6f2"); pdf.rect(left, y, contentWidth, 5.5, "F");
+        pdf.setFillColor(gold); pdf.rect(left, y, .8, 5.5, "F");
+        textAt(text, left + 4, y + .7, 10.5);
+        y += 5.5;
+      }
+      y += 3;
+    }
+    function summary() {
+      const start = y, height = 64, qSize = 54, qX = right - qSize - 4, qY = start + 2;
+      pdf.setFillColor("#f6f5f1"); pdf.setDrawColor("#dedbd2");
+      pdf.roundedRect(left, start, contentWidth, height, 2.5, 2.5, "FD");
+      const debit = model.direction === "Debit";
+      const tone = debit ? "#a13332" : model.direction === "Credit" ? "#20764a" : "#595750";
+      pdf.setFillColor(debit ? "#f9e5e2" : model.direction === "Credit" ? "#e3f1e7" : "#e9e7e0");
+      pdf.roundedRect(left + 5, start + 5, 29, 7, 1.5, 1.5, "F");
+      textAt(model.direction.toUpperCase(), left + 8, start + 6.4, 9, true, tone);
+      textAt("TRANSACTION AMOUNT", left + 5, start + 16, 8.2, true, muted);
+      const amountWidth = qX - left - 9;
+      let amountSize = 23;
+      while (measure(model.amount, amountSize, true) > amountWidth && amountSize > 11) amountSize--;
+      let amountY = start + 21;
+      for (const part of wrap(model.amount, amountWidth, amountSize, true).slice(0,2)) { textAt(part, left + 5, amountY, amountSize, true); amountY += amountSize * mmPerPt + 1; }
+      textAt("TRANSACTION REFERENCE", left + 5, start + 42, 8.2, true, muted);
+      textAt(model.transactionId, left + 5, start + 47, 14, true);
+      const qr = makeQr(model), count = qr.getModuleCount(), unit = qSize / (count + 8);
+      pdf.setFillColor("#ffffff"); pdf.rect(qX, qY, qSize, qSize, "F");
+      pdf.setFillColor("#111111");
+      // Coalesce contiguous dark modules; preserve the 4-module white quiet zone.
+      for (let row = 0; row < count; row++) {
+        for (let col = 0; col < count;) {
+          if (!qr.isDark(row, col)) { col++; continue; }
+          const first = col;
+          while (col < count && qr.isDark(row, col)) col++;
+          pdf.rect(qX + (first + 4) * unit, qY + (row + 4) * unit, (col - first) * unit, unit, "F");
+        }
+      }
+      textAt("SCAN RECEIPT DETAILS", qX + 4, start + 57, 7.7, true, muted);
+      y += height + 5;
     }
     pageHeader();
     for (const text of wrap(model.issuer, contentWidth, 16, true)) {
-      ensure(8); textAt(text, left, y, 16, true); y += 8;
+      ensure(8); textAt(text, left, y, 16, true); y += 7;
     }
-    textAt(model.profileType.toUpperCase() + " PROFILE", left, y, 9, true, gold); y += 7;
-    section("PROFILE DETAILS"); model.identity.forEach(([label, raw]) => field(label, raw));
+    textAt(model.profileType.toUpperCase() + " PROFILE", left, y, 8, true, gold); y += 6;
+    ensure(69); summary();
+    section("01  TRANSACTION INFORMATION");
+    model.entries.filter(([label]) => !["Amount","Type","Description","Transaction ID"].includes(label)).forEach(([label, raw]) => field(label, raw));
+    y += 2; description(model.entries.find(([label]) => label === "Description")?.[1] || "No description");
+    section("02  ISSUER / PROFILE DETAILS"); model.identity.forEach(([label, raw]) => field(label, raw));
     y += 3;
-    section("TRANSACTION DETAILS"); model.entries.forEach(([label, raw]) => field(label, raw));
-    y += 3;
-    section("TIMESTAMPS"); model.times.forEach(([label, raw]) => field(label, raw));
+    section("03  RECORD & PRINT TIMESTAMPS"); model.times.forEach(([label, raw]) => field(label, raw));
     y += 3;
     ensure(12);
-    for (const text of wrap("Computer-generated ledger record. Not a tax invoice or independent proof of payment. Profile details reflect the saved profile at the time of printing.", contentWidth, 8)) {
+    const footnote = "Computer-generated ledger record; not a tax invoice or independent proof of payment. Profile details reflect the saved profile at print time. The QR contains transaction data, not a verification link; long descriptions may be shortened in the QR only.";
+    for (const text of wrap(footnote, contentWidth, 8)) {
       ensure(5); textAt(text, left, y, 8, false, muted); y += 4.5;
     }
     const total = pdf.getNumberOfPages();
@@ -298,5 +389,5 @@
     } finally { opening = false; }
   }
 
-  window.VaultReceipt = { open, buildReceipt, createPdf };
+  window.VaultReceipt = { open, buildReceipt, createPdf, qrPayload, makeQr };
 })();

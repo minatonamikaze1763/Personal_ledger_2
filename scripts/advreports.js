@@ -48,7 +48,7 @@ document.addEventListener("vault-ready", () => {
     const names = selectedLedgers();
     const statement = mode("reportType") === "statement";
     if (statement && (!startDate.value || !endDate.value || startDate.value > endDate.value)) {
-      alert("Select a valid start and end date."); return;
+      VaultDialog.notice({title:"Invalid date range",message:"Select a valid start date and end date, with the start date before or on the end date."}); return;
     }
     body.replaceChildren();
     if (!statement) {
