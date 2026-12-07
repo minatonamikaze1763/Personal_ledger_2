@@ -466,3 +466,23 @@ th.transaction-id { white-space:nowrap; }
 /* Keep email addresses intact without overflowing the profile card. */
 .dashboard-profile-fields .profile-email { grid-column:1/-1; min-width:0; }
 .dashboard-profile-fields .profile-email dd { white-space:nowrap; overflow-wrap:normal; word-break:normal; overflow-x:auto; max-width:100%; }
+
+/* Shared restrained financial hierarchy */
+.vault-main .page-header h1 { line-height:1.25; margin-bottom:8px; }
+.vault-main .section-header h2,.vault-main .section-header h3 { line-height:1.35; }
+.vault-main .page-header p:not(.page-eyebrow),.vault-main .section-header p { line-height:1.55; font-weight:400; }
+.vault-main .summary-box { gap:7px; }
+.vault-main .dashboard-profile-fields dt { margin-bottom:6px; }
+.vault-ledger-heading { font-size:1.12rem; font-weight:650; line-height:1.4; overflow-wrap:anywhere; margin:0 0 6px; padding-left:10px; border-left:3px solid var(--gold2); }
+.vault-report-period { color:var(--muted); font-size:.78rem; font-weight:400; margin:0 0 12px; }
+.vault-report-summary { margin:0 0 18px; }
+.vault-stat-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; margin:0; padding:12px 0; border-block:1px solid var(--line); }
+.vault-stat { min-width:0; padding:2px 14px; border-right:1px solid var(--line); }
+.vault-stat:first-child { padding-left:0; }
+.vault-stat:last-child { border-right:0; }
+.vault-stat dt { color:var(--muted); font-size:.76rem; font-weight:500; margin:0 0 6px; }
+.vault-stat dd { margin:0; font:600 clamp(.95rem,1.5vw,1.25rem)/1.4 "Space Grotesk",sans-serif; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; color:var(--text); }
+.vault-stat-debit dd { color:var(--danger); }
+.vault-stat-credit dd { color:var(--success); }
+.vault-stat-closing dd { color:var(--gold2); }
+@media(max-width:600px){ .vault-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:14px; } .vault-stat:nth-child(2){border-right:0;} .vault-stat:nth-child(3){padding-left:0;} }

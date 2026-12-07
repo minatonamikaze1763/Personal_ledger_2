@@ -212,7 +212,8 @@ document.addEventListener("vault-ready", () => {
       let balance = opening, debit = 0, credit = 0;
       const section = document.createElement("section"); section.className = "report-table-section";
       const title = document.createElement("h2"); title.textContent = name;
-      const summary = document.createElement("p");
+      const summary = document.createElement("div"); summary.className = "vault-report-summary";
+      title.classList.add("vault-ledger-heading");
       const wrapper = document.createElement("div"); wrapper.className = "table-scroll";
       const table = document.createElement("table"); table.className = "report-table"; table.id = "ledger-period-"+(index+1);
       table.innerHTML = '<thead><tr><th>Sl.No</th><th>Transaction ID</th><th>Date</th><th>Account</th><th>Description</th><th>Type</th><th>Debit</th><th>Credit</th><th>Closing Balance</th><th data-export-ignore>Actions</th></tr></thead><tbody></tbody>';
@@ -231,7 +232,17 @@ document.addEventListener("vault-ready", () => {
         values.forEach((value,i) => {const cell = row.insertCell(); cell.textContent = String(value ?? ""); if(i===6 && isDebit) cell.className="expense-label"; if(i===7 && isCredit) cell.className="income-label";});
         VaultPreview.actionCell(row, VaultPreview.transactionActions(name,tx));
       });
-      summary.textContent = start.value+" to "+end.value+" · Opening balance: "+money(opening)+" · Debit: "+money(debit)+" · Credit: "+money(credit)+" · Closing balance: "+money(balance);
+      const period = document.createElement("p"); period.className = "vault-report-period";
+      period.textContent = "Report period: " + start.value + " — " + end.value;
+      const metrics = document.createElement("dl"); metrics.className = "vault-stat-grid";
+      const currency = new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"});
+      [["Opening balance",opening,"neutral"],["Debit",debit,"debit"],["Credit",credit,"credit"],["Closing balance",balance,"closing"]].forEach(([label,amount,tone])=>{
+        const item=document.createElement("div"); item.className="vault-stat vault-stat-"+tone;
+        const term=document.createElement("dt"); term.textContent=label;
+        const value=document.createElement("dd"); value.textContent=currency.format(amount);
+        item.append(term,value); metrics.append(item);
+      });
+      summary.append(period,metrics);
       preview.capture();
     });
     status.textContent = selected.length+" ledger report(s) generated.";
