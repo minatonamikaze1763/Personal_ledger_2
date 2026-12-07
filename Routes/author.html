@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Author - Vault Ledger</title>
-  <link rel="stylesheet" href="../styles/style.css" />
+  <link rel="stylesheet" href="../styles/style.css?v=20261207-global-layout" />
   <!-- Font Awesome for Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <style>
@@ -30,8 +30,28 @@
       font-size: 14px;
     }
   </style>
+<script src="../scripts/dialogs.js?v=20261207-receipt2"></script>
+<script src="../scripts/cloud.js?v=20261207-receipt2" defer></script>
 </head>
-<body>
-
+<body data-vault-layout="docs">
+<header class="vault-shell">
+  <a class="skip-link" href="#workspace">Skip to content</a>
+  <div class="vault-shell-inner">
+    <a class="vault-brand" href="../index.html" aria-label="Vault Ledger home">
+      <span class="vault-brand-mark" aria-hidden="true"><img src="../logo.png?v=0a9af5732321" alt="" width="38" height="38"></span>
+      <span class="vault-brand-copy"><strong>Vault Ledger</strong><small>NEXT DIMENSION CUSTOMS</small></span>
+    </a>
+    <div class="vault-shell-actions">
+      <span class="vault-cloud-label">NDC Cloud</span>
+      <button type="button" class="sign-out" onclick="VaultCloud.logout()"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Sign out</button>
+      <button type="button" id="hamburger" class="hamburger" aria-label="Open navigation" aria-expanded="false" aria-controls="vaultNavigation"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+    </div>
+    <nav id="vaultNavigation" class="vault-navigation" aria-label="Main navigation">
+      <ul class="nav-links" id="navLinks"><li><a href="../index.html"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Ledger</span></a></li><li><a href="accounts.html"><i class="fa-solid fa-address-book" aria-hidden="true"></i><span>Accounts</span></a></li><li><a href="masters.html"><i class="fa-solid fa-sitemap" aria-hidden="true"></i><span>Masters</span></a></li><li><a href="transfer.html"><i class="fa-solid fa-right-left" aria-hidden="true"></i><span>Transfers</span></a></li><li><a href="reports.html"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span>Reports</span></a></li><li><a href="advreports.html"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>Advanced reports</span></a></li><li><a href="settings.html"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>Settings</span></a></li><li><a href="docs.html"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Help</span></a></li></ul>
+    </nav>
+  </div>
+</header>
+<main class="vault-main" id="workspace" tabindex="-1"><header class="page-header"><div><p class="page-eyebrow">ABOUT</p><h1>About Vault Ledger</h1><p>Next Dimension Customs</p></div></header></main>
+<script src="../scripts/navigation.js?v=20261207-global-layout" defer></script>
 </body>
 </html>

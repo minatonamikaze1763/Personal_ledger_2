@@ -6,6 +6,31 @@
     const nav = document.getElementById("vaultNavigation");
     const shell = document.querySelector(".vault-shell");
     if (!toggle || !nav || !shell) return;
+    // Canonical routes; static links remain a no-JS fallback.
+    const list = document.getElementById("navLinks");
+    const script = Array.from(document.scripts).find(s => /\/scripts\/navigation\.js(?:\?|$)/.test(s.src));
+    if (list && script) {
+      const root = new URL("../", script.src);
+      const routes = [["index.html","fa-solid fa-house","Ledger"],["Routes/accounts.html","fa-solid fa-address-book","Accounts"],["Routes/masters.html","fa-solid fa-sitemap","Masters"],["Routes/transfer.html","fa-solid fa-right-left","Transfers"],["Routes/reports.html","fa-solid fa-chart-column","Reports"],["Routes/advreports.html","fa-solid fa-chart-line","Advanced reports"],["Routes/settings.html","fa-solid fa-gear","Settings"],["Routes/docs.html","fa-solid fa-book-open","Help"]];
+      const current = location.pathname.replace(/\/$/, "/index.html");
+      list.replaceChildren(...routes.map(([path, iconClass, label]) => {
+        const li = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = new URL(path, root).href;
+        if (new URL(link.href).pathname === current) {
+          link.classList.add("active");
+          link.setAttribute("aria-current", "page");
+        }
+        const icon = document.createElement("i");
+        icon.className = iconClass;
+        icon.setAttribute("aria-hidden", "true");
+        const span = document.createElement("span");
+        span.textContent = label;
+        link.append(icon, span);
+        li.append(link);
+        return li;
+      }));
+    }
     const setOpen = open => {
       nav.classList.toggle("is-open", open);
       toggle.setAttribute("aria-expanded", String(open));

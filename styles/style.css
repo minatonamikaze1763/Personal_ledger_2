@@ -33,8 +33,6 @@
 *,*::before,*::after { box-sizing:border-box; }
 html { scroll-padding-top:130px; background:var(--bg); }
 body { --workspace-width:1320px; --workspace-gutter:24px; margin:0; min-height:100vh; background:var(--bg); color:var(--text); font:15px/1.55 "DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif; }
-body[data-vault-layout="report"],body[data-vault-layout="settings"],body[data-vault-layout="masters"] { --workspace-width:1120px; }
-body[data-vault-layout="docs"] { --workspace-width:940px; }
 html.vault-loading body { visibility:hidden; }
 [hidden],.hidden { display:none!important; }
 h1,h2,h3,h4,p,ul { margin-top:0; }
@@ -213,12 +211,12 @@ th.transaction-id { white-space:nowrap; }
 #vault-auth-form .vault-switch:hover { background:var(--panel3); }
 
 @media (min-width:1320px) {
-  body[data-vault-layout="dashboard"] .vault-shell-inner { grid-template-columns:auto minmax(0,1fr) auto; padding:10px var(--workspace-gutter); gap:16px; }
-  body[data-vault-layout="dashboard"] .vault-navigation { grid-column:2; grid-row:1; }
-  body[data-vault-layout="dashboard"] .vault-shell-actions { grid-column:3; grid-row:1; }
-  body[data-vault-layout="dashboard"] .nav-links { justify-content:safe center; }
-  body[data-vault-layout="dashboard"] .nav-links a { border-radius:8px; padding:10px 10px; gap:6px; }
-  body[data-vault-layout="dashboard"] .nav-links a.active::after,body[data-vault-layout="dashboard"] .nav-links a[aria-current="page"]::after { bottom:4px; inset-inline:12px; }
+  .vault-shell-inner { grid-template-columns:auto minmax(0,1fr) auto; padding:10px var(--workspace-gutter); gap:16px; }
+  .vault-navigation { grid-column:2; grid-row:1; }
+  .vault-shell-actions { grid-column:3; grid-row:1; }
+  .nav-links { justify-content:safe center; }
+  .nav-links a { border-radius:8px; padding:10px 10px; gap:6px; }
+  .nav-links a.active::after,.nav-links a[aria-current="page"]::after { bottom:4px; inset-inline:12px; }
 }
 @media (max-width:960px) {
   .overview-grid { grid-template-columns:1fr; }
