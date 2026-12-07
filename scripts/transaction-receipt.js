@@ -322,7 +322,7 @@
     function grid(fields, columns, density) {
       const gap = 3, padding = 3, width = (contentWidth - gap * (columns - 1)) / columns;
       const labelSize = 7.5 * density, valueSize = 9.6 * density;
-      const labelStep = 3.1 * density, valueStep = 4.45 * density;
+      const labelStep = 3.1 * density, valueStep = 4.45 * density, labelGap = 1.5 * density;
       const rows = [];
       for (let i = 0; i < fields.length; i += columns) {
         const cells = fields.slice(i,i+columns).map(([label, raw]) => ({
@@ -330,11 +330,11 @@
           value:wrap(raw,width-padding*2-1,valueSize),
           emphasis:label === "Linked transaction ID"
         }));
-        const height = Math.max(...cells.map(cell => cell.label.length*labelStep + cell.value.length*valueStep + 3*density));
+        const height = Math.max(...cells.map(cell => cell.label.length*labelStep + cell.value.length*valueStep + labelGap + 3.8*density));
         rows.push({cells,height});
       }
       const height = rows.reduce((n,row)=>n+row.height+1.25*density,0);
-      return {rows,columns,gap,padding,width,labelSize,valueSize,labelStep,valueStep,height,density};
+      return {rows,columns,gap,padding,width,labelSize,valueSize,labelStep,valueStep,labelGap,height,density};
     }
     function drawGrid(block) {
       for (const row of block.rows) {
@@ -342,8 +342,9 @@
           const x = left + index * (block.width+block.gap);
           pdf.setFillColor("#f7f6f3"); pdf.setDrawColor("#e8e5de"); pdf.setLineWidth(.15);
           pdf.roundedRect(x,y,block.width,row.height,1.1,1.1,"FD");
-          let ty = y + 1.4*block.density;
+          let ty = y + 1.8*block.density;
           for (const label of cell.label) { textAt(label,x+block.padding,ty,block.labelSize,true,muted); ty += block.labelStep; }
+          ty += block.labelGap;
           for (const text of cell.value) { textAt(text,x+block.padding,ty,block.valueSize,cell.emphasis); ty += block.valueStep; }
         });
         y += row.height + 1.25*block.density;
@@ -364,7 +365,7 @@
       const descSize = 9.6*density, descStep=4.45*density;
       const allDesc=wrap(descriptionText,contentWidth-7,descSize);
       const desc = allDesc.slice(0,maxDescription), overflow = allDesc.slice(desc.length);
-      const descriptionHeight = 6*density + desc.length*descStep + (overflow.length?4*density:0) + 2*density;
+      const descriptionHeight = 7.5*density + desc.length*descStep + (overflow.length?4*density:0) + 2*density;
       const footSize = 7.4*density, footStep=3.5*density, foot = wrap(footnote,contentWidth,footSize);
       const height = 7*density*3 + tx.height + profile.height + address.height + stamps.height + descriptionHeight + 3*density*3 + foot.length*footStep;
       return {density,tx,profile,address,stamps,desc,overflow,descSize,descStep,descriptionHeight,foot,footSize,footStep,height};
@@ -375,7 +376,7 @@
       pdf.setFillColor("#f8f6ef"); pdf.roundedRect(left,y,contentWidth,plan.descriptionHeight,1.2,1.2,"F");
       pdf.setFillColor(gold); pdf.rect(left,y,1,plan.descriptionHeight,"F");
       textAt("DESCRIPTION",left+3,y+1.4*d,7.5*d,true,muted);
-      let descY=y+6*d;
+      let descY=y+7.5*d;
       for (const lineText of plan.desc) { textAt(lineText,left+3,descY,plan.descSize); descY+=plan.descStep; }
       if (plan.overflow.length) textAt("Full description continues on the following page(s).",left+3,descY,7.5*d,true,muted);
       y+=plan.descriptionHeight+3*d;
