@@ -1,5 +1,5 @@
 "use strict";
-/* Vault Ledger: authenticated, server-authoritative storage. Only the authentication session is persisted; financial data remains in memory. */
+/* VaultSphere: authenticated, server-authoritative storage. Only the authentication session is persisted; financial data remains in memory. */
 (function () {
   const API = "https://server.nextdimensioncustoms.in/api/vault-ledger";
   const AUTH_KEY = "ndc_vault_session";
@@ -284,7 +284,7 @@
     logoutInProgress = true;
     try {
       const confirmed = await VaultDialog.confirm({
-        title: "Sign out of Vault Ledger?",
+        title: "Sign out of VaultSphere?",
         message: "You will need to sign in again to access your ledgers.",
         detail: "Any pending changes will be saved securely before you sign out.",
         confirmLabel: "Sign out",

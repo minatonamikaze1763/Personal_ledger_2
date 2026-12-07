@@ -101,7 +101,7 @@
       issuer: issuer || "Profile not configured",
       profileType: organization ? "Organization" : value(profile.name) ? "Individual" : "Not configured",
       identity, entries, times, transactionId, direction, amount, amountWords: amountInWords(numericAmount, currency),
-      qr: { version: 1, receipt: "Vault Ledger", id: transactionId, ref: value(transaction.id),
+      qr: { version: 1, receipt: "VaultSphere", id: transactionId, ref: value(transaction.id),
         date: value(transaction.date), ledger, account: value(transaction.account), type: direction,
         amount, description: value(transaction.desc), issuer: issuer || "",
         ...(linked ? { linkedId, from: value(transaction.transferredFrom), to: value(transaction.transferredTo) } : {}),
@@ -129,7 +129,7 @@
     return JSON.stringify(payload);
   }
   function makeQr(model) {
-    if (typeof window.qrcode !== "function") throw new Error("Receipt QR engine unavailable. Reload Vault Ledger and try again.");
+    if (typeof window.qrcode !== "function") throw new Error("Receipt QR engine unavailable. Reload VaultSphere and try again.");
     const factory = window.qrcode;
     factory.stringToBytes = factory.stringToBytesFuncs["UTF-8"];
     const qr = factory(0, "M");
@@ -154,12 +154,12 @@
   function createPdf(Pdf, model) {
     const pdf = new Pdf({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
     const fonts = window.VaultReceiptFonts;
-    if (!fonts) throw new Error("Receipt fonts unavailable. Reload Vault Ledger and try again.");
+    if (!fonts) throw new Error("Receipt fonts unavailable. Reload VaultSphere and try again.");
     pdf.addFileToVFS("VaultSans-Regular.ttf", fonts.regular);
     pdf.addFont("VaultSans-Regular.ttf", "VaultSans", "normal");
     pdf.addFileToVFS("VaultSans-Bold.ttf", fonts.bold);
     pdf.addFont("VaultSans-Bold.ttf", "VaultSans", "bold");
-    pdf.setProperties({ title: "Transaction receipt " + model.transactionId, author: "Vault Ledger", subject: "Ledger transaction receipt" });
+    pdf.setProperties({ title: "Transaction receipt " + model.transactionId, author: "VaultSphere", subject: "Ledger transaction receipt" });
     const left = 15, right = 195, bottom = 272, contentWidth = right - left;
     let y = 0;
     const ink = "#171714", muted = "#595750", line = "#d9d6cc", gold = "#b58a16";
@@ -228,7 +228,7 @@
       pdf.setFillColor("#11110f");
       pdf.rect(0, 0, 210, 24, "F");
       pdf.setFillColor("#d9a91d"); pdf.rect(left, 6, 2, 12, "F");
-      textAt("VAULT LEDGER", left + 6, 5, 15, true, "#ffffff");
+      textAt("VaultSphere", left + 6, 5, 15, true, "#ffffff");
       textAt("NEXT DIMENSION CUSTOMS", left + 6, 14.5, 8, false, "#e0dcd0");
       textAt(continuation ? "RECEIPT - CONTINUED" : "TRANSACTION RECEIPT", 130, 6, 10, true, "#f0cb55");
       textAt(model.transactionId, 130, 13.5, 10, false, "#ffffff");
@@ -426,7 +426,7 @@
     for (let page = 1; page <= total; page++) {
       pdf.setPage(page);
       pdf.setDrawColor(line); pdf.line(left, 280, right, 280);
-      textAt("Vault Ledger | " + model.transactionId, left, 283, 8, false, muted);
+      textAt("VaultSphere | " + model.transactionId, left, 283, 8, false, muted);
       textAt("Page " + page + " of " + total, 170, 283, 8, false, muted);
     }
     return pdf;
