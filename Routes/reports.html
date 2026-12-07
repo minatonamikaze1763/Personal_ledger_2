@@ -4,20 +4,21 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Reports</title>
-  <script src="../scripts/auth.js"></script>
+  <script src="../scripts/cloud.js" defer></script>
 
   <link rel="stylesheet" href="../styles/style.css" />
   <link rel="stylesheet" href="../styles/reports.css" />
   <!-- Font Awesome for Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
 <script src="download-png.js"></script>
 </head>
 <body>
+<div class="vault-account-bar"><span>VAULT LEDGER · NDC CLOUD</span><button type="button" onclick="VaultCloud.logout()">Sign out</button></div>
   <!-- Navbar -->
   <nav class="navbar">
-    <h1 class="nav-brand">Vault Ledger</h1>
+    <h1 class="nav-brand">VAULT <span>LEDGER</span><small>NEXT DIMENSION CUSTOMS</small></h1>
     <button class="hamburger" id="hamburger">&#9776;</button>
     <ul class="nav-links" id="navLinks">
       <li><a href="../index.html">Home</a></li>
@@ -31,31 +32,7 @@
   </nav>
 
   <!-- Theme Selector -->
-  <div class="theme-selector" style="display: none;">
-    <label for="themeSelect">🎨 Theme:</label>
-    <select id="themeSelect">
-      <option value="light">🌞 Light</option>
-      <option value="dark">🌙 Dark</option>
-      <option value="blue">🔵 Blue</option>
-      <option value="green">🟢 Green</option>
-      <option value="sunset">🌅 Sunset</option>
-      <option value="neon">💡 Neon</option>
-      <option value="pastel">🎨 Pastel</option>
-      <option value="coffee">☕ Coffee</option>
-      <option value="solarized">🌐 Solarized</option>
-      <option value="purple">💜 Purple</option>
-      <option value="mono">⚪ Mono</option>
-      <option value="gradient">🌈 Gradient</option>
-      <option value="rose">🌹 Rose</option>
-      <option value="aqua">💧 Aqua</option>
-      <option value="forest">🌲 Forest</option>
-      <option value="gold">🥇 Gold</option>
-      <option value="silver">🥈 Silver</option>
-      <option value="crimson">❤️ Crimson</option>
-      <option value="indigo">🔮 Indigo</option>
-      <option value="cyberpunk">⚡ Cyberpunk</option>
-    </select>
-  </div>
+  
 
   <!-- Main Report Section -->
   <main class="report-main">
@@ -118,11 +95,9 @@
 
     </section>
            <!-- Download PNG Button -->
-       <button id="downloadPngBtn" class="export-btn">
-         <i class="fa-solid fa-image"></i> Download as PNG
-       </button>
+       
 
-  <script src="../scripts/utilitys.js"></script>
+  <script src="../scripts/navigation.js" defer></script>
   <script src="../scripts/reports.js"></script>
 </body>
 </html>
