@@ -90,8 +90,9 @@
       { label: "View details", icon: "fa-eye", run: () => details([
         ["Transaction ID", VaultCloud.transactionId(tx) || "Pending"], ["Ledger", ledger],
         ["Date", tx.date], ["Account", tx.account], ["Type", tx.type], ["Amount", Number(tx.amount || 0).toFixed(2)],
-        ["Description", tx.desc], ["Entry by user", VaultCloud.entryByUser(tx) || "Pending sync"], ...(tx.transactionType === "linked-transaction" ? [["From", tx.transferredFrom], ["To", tx.transferredTo]] : [])
+        ["Description", tx.desc], ["UPI transaction ID",tx.upiId||"—"], ["Bank UTR",tx.utr||"—"], ["Custom reference",tx.customReference||"—"], ["Tags",(tx.tags||[]).join(", ")||"—"], ["Entry by user", VaultCloud.entryByUser(tx) || "Pending sync"], ...(tx.transactionType === "linked-transaction" ? [["From", tx.transferredFrom], ["To", tx.transferredTo]] : [])
       ]) },
+      ...(tx.attachments||[]).map(proof=>({label:"Download "+proof.kind,icon:"fa-download",run:()=>{const a=document.createElement("a");a.href=proof.data;a.download=proof.name;a.click();}})),
       printAction(ledger, tx),
       {label:"View edit history",icon:"fa-clock-rotate-left",run:()=>VaultCloud.showHistory(VaultCloud.transactionId(tx))},
       ...(VaultCloud.can("editTransactions") ? [{ label: "Edit transaction", icon: "fa-pen", run: () => openLedger(ledger, tx.id) }] : []),
