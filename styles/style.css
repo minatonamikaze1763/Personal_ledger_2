@@ -486,3 +486,14 @@ th.transaction-id { white-space:nowrap; }
 .vault-stat-credit dd { color:var(--success); }
 .vault-stat-closing dd { color:var(--gold2); }
 @media(max-width:600px){ .vault-stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); row-gap:14px; } .vault-stat:nth-child(2){border-right:0;} .vault-stat:nth-child(3){padding-left:0;} }
+
+/* Human-readable transaction audit trail */
+.vault-audit-dialog{box-sizing:border-box;width:min(720px,calc(100% - 24px));max-height:85dvh;margin:auto;padding:0;border:1px solid var(--line-strong);border-radius:16px;background:var(--panel);color:var(--text);overflow:auto;box-shadow:0 18px 60px #0009}
+.vault-audit-dialog::backdrop{background:#000b}
+.audit-header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px;background:var(--panel);border-bottom:1px solid var(--line)}
+.audit-header h2{margin:0 0 4px}.audit-header small,.audit-meta small,.audit-actor{color:var(--muted);overflow-wrap:anywhere}
+.audit-close{font:inherit;color:var(--gold2);background:var(--panel2);border:1px solid var(--line-strong);border-radius:8px;padding:8px 12px;cursor:pointer;overflow-wrap:anywhere}
+.audit-body{padding:16px;display:grid;gap:14px}.audit-event{border:1px solid var(--line);border-left:3px solid var(--gold2);border-radius:10px;padding:14px;min-width:0}
+.audit-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}.audit-action{color:var(--gold2);text-transform:capitalize}.audit-actor{margin:8px 0;font-size:.88rem}
+.audit-change{margin-top:14px;min-width:0}.audit-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}.audit-pair>div{padding:10px;border-radius:8px;min-width:0}.audit-before{background:color-mix(in srgb,var(--danger) 9%,var(--panel));border:1px solid color-mix(in srgb,var(--danger) 35%,var(--line))}.audit-after{background:color-mix(in srgb,var(--success) 9%,var(--panel));border:1px solid color-mix(in srgb,var(--success) 35%,var(--line))}.audit-before small{color:var(--danger)}.audit-after small{color:var(--success)}.audit-value{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:5px}.audit-value button{display:block;margin-top:8px}.audit-details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}.audit-details summary{cursor:pointer;color:var(--gold2)}.audit-media{display:block;width:100%;max-height:70dvh;object-fit:contain;border:0}.audit-media:is(iframe){height:65dvh}
+@media(max-width:520px){.audit-pair{grid-template-columns:1fr}.audit-body{padding:12px}.audit-header{padding:14px}.audit-event{padding:12px}}
