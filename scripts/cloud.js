@@ -8,14 +8,14 @@
   let ready = false, revision = 0, flushing = false, pending = false, suspended = false, lastError = "", writeTimer = 0;
   const state = Object.create(null);
   const nativeStorage = window.localStorage;
-  const legacy = { get: key => nativeStorage.getItem(key), keys: () => Array.from({ length: nativeStorage.length }, (_, i) => nativeStorage.key(i)) };
   const originalGet = Storage.prototype.getItem;
   const originalSet = Storage.prototype.setItem;
   const originalRemove = Storage.prototype.removeItem;
 
 
   const oldValue = key => originalGet.call(nativeStorage, key);
-  const isDataKey = key => key in state || LEGACY_KEYS.includes(key) || (Array.isArray(parse(oldValue("ledgers"), [])) && parse(oldValue("ledgers"), []).includes(key)) || key.startsWith("fileName_") || key === "lastSavedTxnCount";
+  const legacyNames = parse(oldValue("ledgers"), []);
+  const isDataKey = key => key in state || LEGACY_KEYS.includes(key) || (Array.isArray(legacyNames) && legacyNames.includes(key)) || key.startsWith("fileName_") || key === "lastSavedTxnCount";
   function parse(value, fallback) { try { return JSON.parse(value); } catch { return fallback; } }
   const legacySnapshot = () => {
     const names = parse(oldValue("ledgers"), []);
