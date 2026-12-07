@@ -112,6 +112,16 @@
     input.type = "search"; input.placeholder = "Search records…"; input.setAttribute("aria-label", "Search report records");
     if (search) toolbar.append(input);
     if (table.tFoot) heading.querySelector("span").textContent = "10 records per page · Totals for the generated report";
+    const existingExport = ({ledgerTransactionTable:"exportLedgerTransactions",transactionTable:"exportAccountTransactions"})[table.id];
+    let exportButton = existingExport && document.getElementById(existingExport);
+    if (!exportButton) {
+      exportButton = document.createElement("button");
+      exportButton.type = "button";
+      exportButton.innerHTML = '<i class="fa-solid fa-file-csv" aria-hidden="true"></i> Export transactions (CSV)';
+      exportButton.addEventListener("click", () => VaultCloud.exportTransactions(table, (location.pathname.split("/").pop() || "ledger").replace(/\.html$/,"") + "-" + table.id));
+      toolbar.append(exportButton);
+    }
+    exportButton.classList.add("report-btn");
     wrapper.before(toolbar);
     const footer = document.createElement("div");
     footer.className = "preview-pagination";
@@ -130,6 +140,7 @@
       refreshIds(cache);
       const q = input.value.trim().toLowerCase();
       matched = cache.filter(row => !q || Array.from(row.cells).some(cell => !cell.classList.contains("actions") && !cell.hasAttribute("data-preview-number") && cell.textContent.toLowerCase().includes(q)));
+      matched.forEach((row,index) => { const cell = row.querySelector("[data-preview-number]"); if (cell) cell.textContent = String(index + 1); });
     }
     function render() {
       closeMenu();
