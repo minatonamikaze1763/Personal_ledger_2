@@ -1584,6 +1584,7 @@ function showLowBalancePlan(balance) {
 
 
 document.addEventListener("vault-ready", async function() {
+  Object.assign(settings, loadSettingsValues());
   applySettings();
   buildAccountSelector();
   
