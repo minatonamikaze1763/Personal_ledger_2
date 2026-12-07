@@ -291,8 +291,9 @@ function renderTable(data = ledger, showRecurringOnly = false) {
     VaultPreview.actionCell(row, entry.type === "opening" ? [] : [
       { label: "View details", icon: "fa-eye", run: VaultPreview.transactionActions(currentLedgerKey, entry)[0].run },
       VaultPreview.printAction(currentLedgerKey, entry),
+      {label:"View edit history",icon:"fa-clock-rotate-left",run:()=>VaultCloud.showHistory(VaultCloud.transactionId(entry))},
       ...(VaultCloud.can("editTransactions") ? [{ label: "Edit", icon: "fa-pen", run: () => editEntry(entry.id) }] : []),
-      ...(VaultCloud.can("deleteTransactions") ? [{ label: "Delete", icon: "fa-trash", danger: true, run: () => deleteEntry(entry.id, entry.desc) }] : [])
+      ...(VaultCloud.can("deleteTransactions") ? [{ label: "Reverse", icon: "fa-rotate-left", danger: true, run: () => deleteEntry(entry.id, entry.desc) }] : [])
     ]);
     VaultCloud.attachTransactionId(row, entry);
     table.appendChild(row);
@@ -563,46 +564,12 @@ function editEntry(id) {
 
 async function deleteEntry(id, desc) {
   if (!VaultCloud.can("deleteTransactions")) return;
-  const sourceLedger = currentLedgerKey;
-  const entry = ledger.find(tx => tx.id === id);
-  if (!entry) {
-    await VaultDialog.notice({ title: "Transaction unavailable", message: "This transaction no longer exists in the selected ledger." });
-    return;
-  }
-  const linked = entry.transactionType === "linked-transaction";
-  const transactionId = VaultCloud.transactionId(entry);
-  const confirmed = await VaultDialog.confirm({
-    title: linked ? "Delete linked transfer?" : "Delete transaction?",
-    message: linked
-      ? "This transfer has two linked entries. Deleting it removes both entries and updates both ledger balances."
-      : "This transaction will be removed and the ledger balance will be recalculated.",
-    detail: [
-      transactionId || "Transaction",
-      entry.desc || desc || "No description",
-      linked ? `${entry.transferredFrom} → ${entry.transferredTo}` : sourceLedger
-    ].join("\n"),
-    confirmLabel: linked ? "Delete both entries" : "Delete transaction",
-    variant: "danger",
-    icon: "fa-trash"
-  });
-  if (!confirmed) return;
-  if (sourceLedger !== currentLedgerKey || ledger.find(tx => tx.id === id) !== entry) {
-    await VaultDialog.notice({ title: "Transaction changed", message: "The selected transaction has changed. Please reopen it and try again." });
-    return;
-  }
-  saveLastState();
-  if (linked) {
-    linkedModify(id, entry, 'delete');
-  } else {
-    const idx = ledger.findIndex(tx => tx.id === id);
-    ledger.splice(idx, 1);
-    saveToLocalStorage();
-  }
-  renderTable();
-  applyFilters();
-  renderCharts(ledger);
-  transactions.push(1);
-  hasUnsavedChanges = true;
+  const entry=ledger.find(tx=>tx.id===id);
+  if(!entry)return;
+  const transactionId=VaultCloud.transactionId(entry);
+  if(!await VaultDialog.confirm({title:"Reverse transaction?",message:"The original transaction will be preserved. An equal opposite entry will be posted to offset it, including both sides of linked transfers.",detail:transactionId+" · "+(entry.desc||desc||""),confirmLabel:"Post reversal",variant:"danger",icon:"fa-rotate-left"}))return;
+  try{await VaultCloud.reverseTransaction(transactionId); location.reload();}
+  catch(e){await VaultDialog.notice({title:"Reversal failed",message:e.message});}
 }
 
 // Import and download routines retired. Existing ledger and report calculations are unchanged.
@@ -814,7 +781,7 @@ function canRestoreHistory(target) {
   for (const [id,row] of after) {
     if (!before.has(id) ? !VaultCloud.can("entries") : before.get(id) !== row && !VaultCloud.can("editTransactions")) return false;
   }
-  for (const id of before.keys()) if (!after.has(id) && !VaultCloud.can("deleteTransactions")) return false;
+  for (const id of before.keys()) if (!after.has(id)) return false;
   return true;
 }
 function undoChange() {
