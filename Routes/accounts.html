@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8" />
-  <script src="../scripts/auth.js"></script>
+  <script src="../scripts/cloud.js" defer></script>
   
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Accounts</title>
@@ -16,8 +16,9 @@
 </head>
 
 <body>
+<div class="vault-account-bar"><span>VAULT LEDGER · NDC CLOUD</span><button type="button" onclick="VaultCloud.logout()">Sign out</button></div>
   <nav class="navbar">
-    <h1 class="nav-brand">Vault Ledger</h1>
+    <h1 class="nav-brand">VAULT <span>LEDGER</span><small>NEXT DIMENSION CUSTOMS</small></h1>
     <button class="hamburger" id="hamburger">&#9776;</button>
     <ul class="nav-links" id="navLinks">
       <li><a href="../index.html">Home</a></li>
@@ -31,31 +32,7 @@
   </nav>
   
   <!-- Theme Selector -->
-  <div class="theme-selector" style="display: none;">
-    <label for="themeSelect">🎨 Theme:</label>
-    <select id="themeSelect">
-      <option value="light">🌞 Light</option>
-      <option value="dark">🌙 Dark</option>
-      <option value="blue">🔵 Blue</option>
-      <option value="green">🟢 Green</option>
-      <option value="sunset">🌅 Sunset</option>
-      <option value="neon">💡 Neon</option>
-      <option value="pastel">🎨 Pastel</option>
-      <option value="coffee">☕ Coffee</option>
-      <option value="solarized">🌐 Solarized</option>
-      <option value="purple">💜 Purple</option>
-      <option value="mono">⚪ Mono</option>
-      <option value="gradient">🌈 Gradient</option>
-      <option value="rose">🌹 Rose</option>
-      <option value="aqua">💧 Aqua</option>
-      <option value="forest">🌲 Forest</option>
-      <option value="gold">🥇 Gold</option>
-      <option value="silver">🥈 Silver</option>
-      <option value="crimson">❤️ Crimson</option>
-      <option value="indigo">🔮 Indigo</option>
-      <option value="cyberpunk">⚡ Cyberpunk</option>
-    </select>
-  </div>
+  
   <header class="page-header">
   <h1> Accounts Overview</h1>
   <p>
@@ -102,12 +79,10 @@
       </tbody>
     </table>
   </section>
-   <button id="downloadTransactionsPngBtn" class="export-btn">
-   <i class="fa-solid fa-image"></i> Download as PNG
- </button>
+   
  </section>
   <script src="../scripts/accounts.js"></script>
-  <script src="../scripts/utilitys.js"></script>
+  <script src="../scripts/navigation.js" defer></script>
 </body>
 
 </html>
