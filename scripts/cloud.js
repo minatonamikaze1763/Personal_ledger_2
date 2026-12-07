@@ -117,7 +117,7 @@
       button.disabled = true;
       try {
         if (registering) { await api("/register", "POST", { username, password }); registering = false; overlay.querySelector("#vault-login-button").textContent = "Sign in"; overlay.querySelector("#vault-register-button").textContent = "Create an account"; overlay.querySelector("#vault-auth-error").textContent = "Account created. Sign in now."; }
-        else { const result = await api("/login", "POST", { username, password }); sessionStorage.setItem(AUTH_KEY, result.token); await load(); overlay.remove(); window.location.reload(); }
+        else { const result = await api("/login", "POST", { username, password }); sessionStorage.setItem(AUTH_KEY, result.token); overlay.remove(); await load(); document.dispatchEvent(new Event("vault-ready")); document.documentElement.classList.remove("vault-loading"); }
       } catch (err) { overlay.querySelector("#vault-auth-error").textContent = err.message; }
       finally { button.disabled = false; }
     };
