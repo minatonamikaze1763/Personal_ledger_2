@@ -241,6 +241,27 @@
     try { if (!token()) throw new Error("Sign in required"); await load(); document.documentElement.classList.remove("vault-loading"); document.dispatchEvent(new Event("vault-ready")); }
     catch (error) { sessionStorage.removeItem(AUTH_KEY); document.documentElement.classList.remove("vault-loading"); authUI(); if (error.message !== "Sign in required") banner(error.message, true); }
   }
-  window.VaultCloud = { storage, validName, transactionId, attachTransactionId, refreshTransactionCells, exportTransactions, escape(value) { return String(value ?? "").replace(/[&<>"\x27]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\x27":"&#39;"})[ch]); }, get ready() { return ready; }, flush, async logout() { if (!await flush()) return; try { await api("/logout", "POST"); } catch (error) { banner("Sign-out failed: " + error.message, true); return; } sessionStorage.removeItem(AUTH_KEY); location.reload(); } };
+  let logoutInProgress = false;
+  async function logout() {
+    if (!ready || logoutInProgress) return;
+    logoutInProgress = true;
+    try {
+      const confirmed = await VaultDialog.confirm({
+        title: "Sign out of Vault Ledger?",
+        message: "You will need to sign in again to access your ledgers.",
+        detail: "Any pending changes will be saved securely before you sign out.",
+        confirmLabel: "Sign out",
+        icon: "fa-arrow-right-from-bracket"
+      });
+      if (!confirmed || !await flush()) return;
+      banner("Signing out…");
+      try { await api("/logout", "POST"); }
+      catch (error) { banner("Sign-out failed: " + error.message, true); return; }
+      sessionStorage.removeItem(AUTH_KEY);
+      sessionStorage.removeItem("vault-report-target");
+      location.reload();
+    } finally { logoutInProgress = false; }
+  }
+  window.VaultCloud = { storage, validName, transactionId, attachTransactionId, refreshTransactionCells, exportTransactions, escape(value) { return String(value ?? "").replace(/[&<>"\x27]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\x27":"&#39;"})[ch]); }, get ready() { return ready; }, flush, logout };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initialize, { once: true }); else void initialize();
 })();

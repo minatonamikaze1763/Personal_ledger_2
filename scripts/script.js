@@ -617,32 +617,47 @@ function editEntry(id) {
   hasUnsavedChanges = true;
 }
 
-function deleteEntry(id, desc) {
-  if (confirm(`Delete ${desc} entry?`)) {
-    saveLastState();
-    
-    // Find which ledger contains the entry
-    let entry = ledger.find(tx => tx.id === id);
-    if (!entry) return alert("Unable delete transaction!"); // not found in any ledger
-    
-    if (entry.transactionType === "linked-transaction") {
-      const note = `NOTE: This is a linked-transaction meaning it will delete the transaction from both ${entry.transferredFrom} and ${entry.transferredTo} ledgers,Do you want to you continue?`;
-      if (!confirm(note)) return;
-      linkedModify(id, entry, 'delete')
-    } else {
-      const idx = ledger.findIndex(tx => tx.id === id);
-      // Find index of entry by ID
-      if (idx !== -1) {
-        ledger.splice(idx, 1);
-      }
-      saveToLocalStorage();
-    }
-    renderTable();
-    applyFilters();
-    renderCharts(ledger);
-    transactions.push(1);
-    hasUnsavedChanges = true;
+async function deleteEntry(id, desc) {
+  const sourceLedger = currentLedgerKey;
+  const entry = ledger.find(tx => tx.id === id);
+  if (!entry) {
+    await VaultDialog.notice({ title: "Transaction unavailable", message: "This transaction no longer exists in the selected ledger." });
+    return;
   }
+  const linked = entry.transactionType === "linked-transaction";
+  const transactionId = VaultCloud.transactionId(entry);
+  const confirmed = await VaultDialog.confirm({
+    title: linked ? "Delete linked transfer?" : "Delete transaction?",
+    message: linked
+      ? "This transfer has two linked entries. Deleting it removes both entries and updates both ledger balances."
+      : "This transaction will be removed and the ledger balance will be recalculated.",
+    detail: [
+      transactionId || "Transaction",
+      entry.desc || desc || "No description",
+      linked ? `${entry.transferredFrom} → ${entry.transferredTo}` : sourceLedger
+    ].join("\n"),
+    confirmLabel: linked ? "Delete both entries" : "Delete transaction",
+    variant: "danger",
+    icon: "fa-trash"
+  });
+  if (!confirmed) return;
+  if (sourceLedger !== currentLedgerKey || ledger.find(tx => tx.id === id) !== entry) {
+    await VaultDialog.notice({ title: "Transaction changed", message: "The selected transaction has changed. Please reopen it and try again." });
+    return;
+  }
+  saveLastState();
+  if (linked) {
+    linkedModify(id, entry, 'delete');
+  } else {
+    const idx = ledger.findIndex(tx => tx.id === id);
+    ledger.splice(idx, 1);
+    saveToLocalStorage();
+  }
+  renderTable();
+  applyFilters();
+  renderCharts(ledger);
+  transactions.push(1);
+  hasUnsavedChanges = true;
 }
 
 // Import and download routines retired. Existing ledger and report calculations are unchanged.
@@ -1246,17 +1261,22 @@ function deleteLedger(ledgerName) {
   transactions.push(1);
   hasUnsavedChanges = true;
 }
-document.getElementById("deleteLedgerBtn").addEventListener("click", () => {
-  if (!currentLedgerKey) return alert("No ledger selected to delete.");
+document.getElementById("deleteLedgerBtn").addEventListener("click", async () => {
+  const name = currentLedgerKey;
+  if (!name) return VaultDialog.notice({ title: "No ledger selected", message: "Select a ledger before deleting it." });
   const hasLinked = ledger.some(tx => tx.transactionType === "linked-transaction");
   if (hasLinked && !getSetting('allowDeleteLedger', false)) {
-    alert("Cannot delete the current Ledger because of linked-transactions, please delete them first");
-    return;
+    return VaultDialog.notice({ title: "Ledger contains linked transfers", message: "Delete the linked transfers before deleting this ledger." });
   }
-  const confirmation = confirm(`Are you sure you want to delete "${currentLedgerKey}"?`);
-  if (!confirmation) return;
-  
-  deleteLedger(currentLedgerKey);
+  const confirmed = await VaultDialog.confirm({
+    title: "Delete ledger?",
+    message: "This will remove the selected ledger and its transactions.",
+    detail: name + (hasLinked ? "\nThis ledger contains linked transfers." : ""),
+    confirmLabel: "Delete ledger",
+    variant: "danger",
+    icon: "fa-trash"
+  });
+  if (confirmed && currentLedgerKey === name) deleteLedger(name);
 });
 
 
@@ -1658,7 +1678,7 @@ document.addEventListener("vault-ready", async function() {
         if (key === reportTarget.ledgerKey) { currentLedgerKey = name; found = true; break; }
       }
       if (found) VaultCloud.storage.setItem("currentLedgerKey", currentLedgerKey);
-      else { reportTarget = null; alert("This ledger is no longer available."); }
+      else { reportTarget = null; void VaultDialog.notice({ title: "Ledger unavailable", message: "This ledger no longer exists." }); }
     }
   } catch { reportTarget = null; }
   ledger = JSON.parse(VaultCloud.storage.getItem(currentLedgerKey) || "[]");
@@ -1676,7 +1696,7 @@ document.addEventListener("vault-ready", async function() {
   handleDateRangeChange()
   if (reportTarget?.id) {
     const targetEntry = ledger.find(tx => tx.id === reportTarget.id);
-    if (!targetEntry) alert("This transaction is no longer available in the selected ledger.");
+    if (!targetEntry) void VaultDialog.notice({ title: "Transaction unavailable", message: "This transaction no longer exists in the selected ledger." });
     else if (reportTarget.action === "delete") deleteEntry(targetEntry.id, targetEntry.desc);
     else editEntry(targetEntry.id);
   }
