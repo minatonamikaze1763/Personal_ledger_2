@@ -5,7 +5,7 @@
   const AUTH_KEY = "ndc_vault_session";
   const LEGACY_KEYS = ["ledgers", "currentLedgerKey", "vaultSettings", "lastSelectedAccount"];
   const token = () => sessionStorage.getItem(AUTH_KEY) || "";
-  let ready = false, revision = 0, flushing = false, pending = false, suspended = false, lastError = "";
+  let ready = false, revision = 0, flushing = false, pending = false, suspended = false, lastError = "", writeTimer = 0;
   const state = Object.create(null);
   const nativeStorage = window.localStorage;
   const legacy = { get: key => nativeStorage.getItem(key), keys: () => Array.from({ length: nativeStorage.length }, (_, i) => nativeStorage.key(i)) };
@@ -56,10 +56,12 @@
   function schedule() {
     if (!ready || suspended) return;
     pending = true;
-    queueMicrotask(() => { if (!flushing) void flush(); });
+    clearTimeout(writeTimer);
+    writeTimer = setTimeout(() => { if (!flushing) void flush(); }, 180);
   }
   async function flush() {
     if (flushing) return;
+    clearTimeout(writeTimer);
     flushing = true;
     while (pending) {
       pending = false;
@@ -81,7 +83,7 @@
       }
     }
     flushing = false;
-    if (pending && !lastError) void flush();
+    if (pending && !lastError) { clearTimeout(writeTimer); writeTimer = setTimeout(() => void flush(), 180); }
   }
   // Preserve synchronous ledger calculations while routing changes to the authenticated API.
   Storage.prototype.getItem = function (key) {
