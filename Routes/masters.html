@@ -13,8 +13,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <link rel="icon" type="image/png" href="../logo.png?v=0a9af5732321">
   <script src="../scripts/dialogs.js?v=20261207-receipt2"></script>
-  <script src="../scripts/account-masters.js?v=20261207-masters"></script>
-  <script src="../scripts/ledger-masters.js?v=20261207-ledgermasters"></script>
+  <script src="../scripts/account-masters.js?v=20261207-nodeedit"></script>
+  <script src="../scripts/ledger-masters.js?v=20261207-nodeedit"></script>
 </head>
 
 <body data-vault-layout="masters">
@@ -66,11 +66,11 @@
   </section>
   <section class="card master-list-panel" aria-labelledby="masterListHeading">
     <div class="section-header"><div><h2 id="masterListHeading">Accounts master</h2><p>Browse your category and account hierarchy.</p></div><div class="master-search"><label for="masterSearch">Search masters or accounts</label><input type="search" id="masterSearch" placeholder="Search…" disabled></div></div>
-    <p class="master-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Removing an account or master hides it from new entries. Historical transactions and reports are preserved. Capital is protected because it is required for automatic opening balances.</p>
+    <p class="master-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Removing an account or master hides it from new entries. Historical transactions and reports are preserved. User-created accounts can be renamed; built-in accounts cannot be edited. Capital is protected because it is required for automatic opening balances.</p>
     <div id="masterGroups" class="master-groups"></div>
   </section>
 </main>
-<script src="../scripts/masters.js?v=20261207-ledgermasters"></script>
+<script src="../scripts/masters.js?v=20261207-nodeedit"></script>
 <script src="../scripts/navigation.js?v=20261207-workspace" defer></script>
 </body>
 </html>

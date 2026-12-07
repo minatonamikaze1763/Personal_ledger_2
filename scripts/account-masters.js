@@ -12,6 +12,9 @@
   ];
   const key = value => String(value ?? "").trim().toLocaleLowerCase("en-IN");
   const isSystem = name => key(name) === "capital";
+  // Older snapshots did not record origins. Conservatively treat all seeded names as built-in.
+  const seededNames = new Set(defaultGroups.flatMap(group => group.accounts.map(key)));
+  const isSystemGenerated = name => seededNames.has(key(name));
   const nameOf = value => {
     if (typeof value !== "string" || !value.trim() || value.trim().length > MAX_NAME || /[\u0000-\u001f\u007f]/.test(value)) throw new Error("Enter a valid name (1–100 characters).");
     return value.trim();
@@ -63,6 +66,35 @@
     const account = nameOf(raw);
     if (!groups.some(group => group.name === master)) throw new Error("Select a valid master.");
     return validate(groups.map(group => group.name === master ? { ...group, accounts: [...group.accounts, account] } : group));
+  }
+  function renameAccount(groups, master, account, raw) {
+    if (isSystemGenerated(account)) throw new Error("Built-in accounts cannot be renamed.");
+    if (!groups.some(group => group.name === master && group.accounts.includes(account))) throw new Error("This account is no longer available.");
+    const next = nameOf(raw);
+    if (isSystemGenerated(next)) throw new Error("That name is reserved for a built-in account.");
+    if (key(next) !== key(account) && VaultCloud.ready && usage().has(key(next))) throw new Error("That name is already used by historical transactions. Choose a different account name.");
+    return validate(groups.map(group => group.name === master ? {...group, accounts: group.accounts.map(name => name === account ? next : name)} : group));
+  }
+  async function saveRenamedAccount(groups, master, account, raw) {
+    if (!VaultCloud.ready) throw new Error("Sign in before saving account masters.");
+    const next = nameOf(raw), normalized = renameAccount(groups, master, account, next);
+    if (next === account) return;
+    const saved = getSettings(), ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
+    const changes = [];
+    for (const ledger of ledgers) {
+      const entries = JSON.parse(VaultCloud.storage.getItem(ledger) || "[]");
+      let changed = false;
+      for (const entry of entries) {
+        // Account names are globally case-insensitive. Preserve IDs, amounts, dates and linked references.
+        if (typeof entry.account === "string" && key(entry.account) === key(account)) { entry.account = next; changed = true; }
+      }
+      if (changed) changes.push([ledger, entries]);
+    }
+    saved[KEY] = {value: normalized};
+    for (const [ledger, entries] of changes) VaultCloud.storage.setItem(ledger, JSON.stringify(entries));
+    if (key(VaultCloud.storage.getItem("lastSelectedAccount")) === key(account)) VaultCloud.storage.setItem("lastSelectedAccount", next);
+    VaultCloud.storage.setItem("vaultSettings", JSON.stringify(saved));
+    if (!await VaultCloud.flush()) throw new Error("Account changes could not be synced to NDC Cloud.");
   }
   function removeAccount(groups, master, account) {
     if (isSystem(account)) throw new Error("Capital is a system account and cannot be deleted.");
@@ -117,5 +149,5 @@
     });
     return counts;
   }
-  window.VaultMasters = { read, save, defaults, validate, addMaster, addAccount, removeMaster, removeAccount, isActive, isSystem, populate, usage, key };
+  window.VaultMasters = { read, save, defaults, validate, addMaster, addAccount, removeMaster, removeAccount, renameAccount, saveRenamedAccount, isActive, isSystem, isSystemGenerated, populate, usage, key };
 })();

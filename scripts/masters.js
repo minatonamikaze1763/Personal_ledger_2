@@ -64,9 +64,15 @@
         row.append(name, el("span", "master-node-meta", n + " transaction" + (n === 1 ? "" : "s")));
         if (VaultMasters.isSystem(account)) row.append(el("span","master-protected","System account"));
         else {
+          const actions = el("div","master-row-actions");
+          if (!VaultMasters.isSystemGenerated(account)) {
+            const edit = button("Edit", "fa-pen", () => editAccount(group,account), locked());
+            edit.setAttribute("aria-label","Edit account "+account);
+            actions.append(edit);
+          } else name.append(el("span","master-protected","Built-in"));
           const remove = button("Delete", "fa-trash", () => deleteAccount(group, account), locked(), "danger-button");
           remove.setAttribute("aria-label", "Delete account " + account);
-          row.append(remove);
+          actions.append(remove); row.append(actions);
         }
         nodes.append(row);
       });
@@ -149,6 +155,21 @@
     if (locked()) return;
     const approved = await VaultDialog.confirm({title:"Delete master?",message:"Remove “" + group.name + "” and its " + group.accounts.length + " account(s) from new transaction options?",detail:historyMessage(group.accounts.reduce((sum, account) => sum + usage(account), 0)),confirmLabel:"Delete master",variant:"danger",icon:"fa-trash"});
     if (approved && !locked()) { try { await persist(VaultMasters.removeMaster(groups, group.name)); } catch (error) { warn(error); } }
+  }
+  async function editAccount(group, account) {
+    if (locked() || VaultMasters.isSystemGenerated(account)) return;
+    const count = usage(account);
+    const name = await VaultDialog.input({title:"Edit account node",message:"Rename this account in “"+group.name+"”.",
+      detail:count ? count+" existing transaction(s) will use the new account name. Their IDs, amounts and dates will remain unchanged." : "This will update the account option in Ledger and Transfers.",
+      confirmLabel:"Save changes",icon:"fa-pen",input:{label:"Account name",value:account,maxLength:100,validate(next) {
+        try { VaultMasters.renameAccount(groups,group.name,account,next); return ""; }
+        catch(error) { return error.message; }
+      }}});
+    if (name === null || name === account || locked()) return;
+    try {
+      VaultMasters.renameAccount(groups,group.name,account,name);
+      await persistOperation(() => VaultMasters.saveRenamedAccount(groups,group.name,account,name));
+    } catch(error) { warn(error); }
   }
   async function deleteAccount(group, account) {
     if (locked()) return;

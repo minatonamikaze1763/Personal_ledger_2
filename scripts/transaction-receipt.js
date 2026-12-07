@@ -211,13 +211,13 @@
     }
     function pageHeader(continuation = false) {
       pdf.setFillColor("#11110f");
-      pdf.rect(0, 0, 210, 28, "F");
-      pdf.setFillColor("#d9a91d"); pdf.rect(left, 8, 2, 12, "F");
-      textAt("VAULT LEDGER", left + 6, 7, 15, true, "#ffffff");
-      textAt("NEXT DIMENSION CUSTOMS", left + 6, 16.5, 8, false, "#e0dcd0");
-      textAt(continuation ? "RECEIPT - CONTINUED" : "TRANSACTION RECEIPT", 130, 8, 10, true, "#f0cb55");
-      textAt(model.transactionId, 130, 15.5, 10, false, "#ffffff");
-      y = 37;
+      pdf.rect(0, 0, 210, 24, "F");
+      pdf.setFillColor("#d9a91d"); pdf.rect(left, 6, 2, 12, "F");
+      textAt("VAULT LEDGER", left + 6, 5, 15, true, "#ffffff");
+      textAt("NEXT DIMENSION CUSTOMS", left + 6, 14.5, 8, false, "#e0dcd0");
+      textAt(continuation ? "RECEIPT - CONTINUED" : "TRANSACTION RECEIPT", 130, 6, 10, true, "#f0cb55");
+      textAt(model.transactionId, 130, 13.5, 10, false, "#ffffff");
+      y = 30;
     }
     function ensure(height) {
       if (y + height > bottom) {
@@ -263,7 +263,7 @@
       y += 3;
     }
     function summary() {
-      const start = y, height = 64, qSize = 54, qX = right - qSize - 4, qY = start + 2;
+      const start = y, height = 58, qSize = 49, qX = right - qSize - 4, qY = start + 2;
       pdf.setFillColor("#f6f5f1"); pdf.setDrawColor("#dedbd2");
       pdf.roundedRect(left, start, contentWidth, height, 2.5, 2.5, "FD");
       const debit = model.direction === "Debit";
@@ -277,8 +277,8 @@
       while (measure(model.amount, amountSize, true) > amountWidth && amountSize > 11) amountSize--;
       let amountY = start + 21;
       for (const part of wrap(model.amount, amountWidth, amountSize, true).slice(0,2)) { textAt(part, left + 5, amountY, amountSize, true); amountY += amountSize * mmPerPt + 1; }
-      textAt("TRANSACTION REFERENCE", left + 5, start + 42, 8.2, true, muted);
-      textAt(model.transactionId, left + 5, start + 47, 14, true);
+      textAt("TRANSACTION REFERENCE", left + 5, start + 37, 8.2, true, muted);
+      textAt(model.transactionId, left + 5, start + 42, 14, true);
       const qr = makeQr(model), count = qr.getModuleCount(), unit = qSize / (count + 8);
       pdf.setFillColor("#ffffff"); pdf.rect(qX, qY, qSize, qSize, "F");
       pdf.setFillColor("#111111");
@@ -291,26 +291,116 @@
           pdf.rect(qX + (first + 4) * unit, qY + (row + 4) * unit, (col - first) * unit, unit, "F");
         }
       }
-      textAt("SCAN RECEIPT DETAILS", qX + 4, start + 57, 7.7, true, muted);
+      textAt("SCAN RECEIPT DETAILS", qX + 4, start + 52, 7.5, true, muted);
       y += height + 5;
     }
-    pageHeader();
-    for (const text of wrap(model.issuer, contentWidth, 16, true)) {
-      ensure(8); textAt(text, left, y, 16, true); y += 7;
+    const transactionFields = model.entries.filter(([label]) => !["Amount","Type","Description","Transaction ID"].includes(label));
+    const descriptionText = model.entries.find(([label]) => label === "Description")?.[1] || "No description";
+    const profileFields = model.identity.filter(([label]) => !/address/i.test(label));
+    const addresses = model.identity.filter(([label]) => /address/i.test(label));
+    const footnote = "Computer-generated ledger record; not a tax invoice or independent proof of payment. Profile details reflect the saved profile at print time. QR data is not an authenticity check; long descriptions may be shortened in the QR only.";
+    // Each row is measured before drawing. A long field expands the row rather than clipping.
+    function grid(fields, columns, density) {
+      const gap = 3, padding = 3, width = (contentWidth - gap * (columns - 1)) / columns;
+      const labelSize = 7.5 * density, valueSize = 9.6 * density;
+      const labelStep = 3.1 * density, valueStep = 4.45 * density;
+      const rows = [];
+      for (let i = 0; i < fields.length; i += columns) {
+        const cells = fields.slice(i,i+columns).map(([label, raw]) => ({
+          label:wrap(label,width-padding*2,labelSize,true),
+          value:wrap(raw,width-padding*2-1,valueSize),
+          emphasis:label === "Linked transaction ID"
+        }));
+        const height = Math.max(...cells.map(cell => cell.label.length*labelStep + cell.value.length*valueStep + 3*density));
+        rows.push({cells,height});
+      }
+      const height = rows.reduce((n,row)=>n+row.height+1.25*density,0);
+      return {rows,columns,gap,padding,width,labelSize,valueSize,labelStep,valueStep,height,density};
     }
-    textAt(model.profileType.toUpperCase() + " PROFILE", left, y, 8, true, gold); y += 6;
-    ensure(69); summary();
-    section("01  TRANSACTION INFORMATION");
-    model.entries.filter(([label]) => !["Amount","Type","Description","Transaction ID"].includes(label)).forEach(([label, raw]) => field(label, raw));
-    y += 2; description(model.entries.find(([label]) => label === "Description")?.[1] || "No description");
-    section("02  ISSUER / PROFILE DETAILS"); model.identity.forEach(([label, raw]) => field(label, raw));
-    y += 3;
-    section("03  RECORD & PRINT TIMESTAMPS"); model.times.forEach(([label, raw]) => field(label, raw));
-    y += 3;
-    ensure(12);
-    const footnote = "Computer-generated ledger record; not a tax invoice or independent proof of payment. Profile details reflect the saved profile at print time. The QR contains transaction data, not a verification link; long descriptions may be shortened in the QR only.";
-    for (const text of wrap(footnote, contentWidth, 8)) {
-      ensure(5); textAt(text, left, y, 8, false, muted); y += 4.5;
+    function drawGrid(block) {
+      for (const row of block.rows) {
+        row.cells.forEach((cell,index) => {
+          const x = left + index * (block.width+block.gap);
+          pdf.setFillColor("#f7f6f3"); pdf.setDrawColor("#e8e5de"); pdf.setLineWidth(.15);
+          pdf.roundedRect(x,y,block.width,row.height,1.1,1.1,"FD");
+          let ty = y + 1.4*block.density;
+          for (const label of cell.label) { textAt(label,x+block.padding,ty,block.labelSize,true,muted); ty += block.labelStep; }
+          for (const text of cell.value) { textAt(text,x+block.padding,ty,block.valueSize,cell.emphasis); ty += block.valueStep; }
+        });
+        y += row.height + 1.25*block.density;
+      }
+    }
+    function heading(title,density) {
+      pdf.setFillColor(gold); pdf.rect(left,y+.5,1.1,4*density,"F");
+      textAt(title,left+3,y+.5,9*density,true);
+      pdf.setDrawColor(line); pdf.setLineWidth(.17); pdf.line(left,y+5.2*density,right,y+5.2*density);
+      y += 7*density;
+    }
+    const timestampFields = model.times.map(([label, raw])=>[
+      label.startsWith("Created") ? "Created at (device)" : label.startsWith("Last edited") ? "Last edited (device)" : "Print / PDF generated",
+      String(raw).replace(" IST (UTC+05:30)"," IST")
+    ]);
+    function layout(density, maxDescription = Infinity) {
+      const tx = grid(transactionFields,2,density), profile = grid(profileFields,2,density), address = grid(addresses,1,density), stamps = grid(timestampFields,3,density);
+      const descSize = 9.6*density, descStep=4.45*density;
+      const allDesc=wrap(descriptionText,contentWidth-7,descSize);
+      const desc = allDesc.slice(0,maxDescription), overflow = allDesc.slice(desc.length);
+      const descriptionHeight = 6*density + desc.length*descStep + (overflow.length?4*density:0) + 2*density;
+      const footSize = 7.4*density, footStep=3.5*density, foot = wrap(footnote,contentWidth,footSize);
+      const height = 7*density*3 + tx.height + profile.height + address.height + stamps.height + descriptionHeight + 3*density*3 + foot.length*footStep;
+      return {density,tx,profile,address,stamps,desc,overflow,descSize,descStep,descriptionHeight,foot,footSize,footStep,height};
+    }
+    function drawLayout(plan) {
+      const d=plan.density;
+      heading("01  TRANSACTION INFORMATION",d); drawGrid(plan.tx);
+      pdf.setFillColor("#f8f6ef"); pdf.roundedRect(left,y,contentWidth,plan.descriptionHeight,1.2,1.2,"F");
+      pdf.setFillColor(gold); pdf.rect(left,y,1,plan.descriptionHeight,"F");
+      textAt("DESCRIPTION",left+3,y+1.4*d,7.5*d,true,muted);
+      let descY=y+6*d;
+      for (const lineText of plan.desc) { textAt(lineText,left+3,descY,plan.descSize); descY+=plan.descStep; }
+      if (plan.overflow.length) textAt("Full description continues on the following page(s).",left+3,descY,7.5*d,true,muted);
+      y+=plan.descriptionHeight+3*d;
+      heading("02  ISSUER / PROFILE DETAILS",d); drawGrid(plan.profile); drawGrid(plan.address); y+=3*d;
+      heading("03  RECORD & PRINT TIMESTAMPS  |  IST (UTC+05:30)",d); drawGrid(plan.stamps); y+=3*d;
+      for (const lineText of plan.foot) { textAt(lineText,left,y,plan.footSize,false,muted); y+=plan.footStep; }
+    }
+    pageHeader();
+    for (const text of wrap(model.issuer, contentWidth, 15, true)) {
+      ensure(7); textAt(text, left, y, 15, true); y += 6.5;
+    }
+    textAt(model.profileType.toUpperCase() + " PROFILE", left, y, 8, true, gold); y += 5.5;
+    ensure(63); summary();
+    const available = bottom-y;
+    let plan;
+    for (const density of [1,.94,.88,.82,.76]) {
+      const candidate=layout(density);
+      if (candidate.height<=available) {plan=candidate;break;}
+    }
+    if (!plan) {
+      // Extremely long descriptions cannot physically fit on A4 at readable sizes.
+      // Keep all other details on page one, and continue the full description without truncation.
+      const min=layout(.76,0);
+      if (min.height<=available) {
+        let n=Math.max(0,Math.floor((available-min.height)/min.descStep));
+        plan=layout(.76,n);
+        while(plan.height>available && n>0) plan=layout(.76,--n);
+      }
+    }
+    if (plan) {
+      drawLayout(plan);
+      if (plan.overflow.length) {
+        pdf.addPage(); pageHeader(true); section("TRANSACTION DESCRIPTION - CONTINUED");
+        for (const lineText of plan.overflow) {
+          ensure(5.5); textAt(lineText,left+3,y,plan.descSize); y+=5;
+        }
+      }
+    } else {
+      // Exceptional legacy data with very large non-description fields: preserve every value.
+      section("01  TRANSACTION INFORMATION"); transactionFields.forEach(([label,raw])=>field(label,raw));
+      description(descriptionText);
+      section("02  ISSUER / PROFILE DETAILS"); model.identity.forEach(([label,raw])=>field(label,raw));
+      section("03  RECORD & PRINT TIMESTAMPS"); model.times.forEach(([label,raw])=>field(label,raw));
+      for (const lineText of wrap(footnote,contentWidth,8)) {ensure(5);textAt(lineText,left,y,8,false,muted);y+=4.5;}
     }
     const total = pdf.getNumberOfPages();
     for (let page = 1; page <= total; page++) {
