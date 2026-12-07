@@ -177,7 +177,7 @@ function getSetting(key, fallback) {
     setToday();
   });
   
-  document.addEventListener("DOMContentLoaded", async () => {
+  document.addEventListener("vault-ready", async () => {
     setToday();
     populateAccounts();
     populateDropdowns();
@@ -222,15 +222,3 @@ function getSetting(key, fallback) {
     }
   }
   
-  window.onload =async () => {
-    const enabled = getSetting("unlockWithBiometric", true);
-    if (!enabled) return;
-    const ok = await unlockWithBiometric();
-    if (!ok) {
-      document.body.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:center;height:100vh;flex-direction:column;">
-        <h2>🔒 Access Denied</h2>
-        <p>Biometric unlock failed.</p>
-      </div>`;
-    }
-  }
