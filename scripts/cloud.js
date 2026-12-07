@@ -1,10 +1,42 @@
 "use strict";
-/* Vault Ledger: authenticated, server-authoritative storage. Browser storage is only read for one-time migration. */
+/* Vault Ledger: authenticated, server-authoritative storage. Only the authentication session is persisted; financial data remains in memory. */
 (function () {
   const API = "https://server.nextdimensioncustoms.in/api/vault-ledger";
   const AUTH_KEY = "ndc_vault_session";
   const LEGACY_KEYS = ["ledgers", "currentLedgerKey", "vaultSettings", "lastSelectedAccount"];
-  const token = () => sessionStorage.getItem(AUTH_KEY) || "";
+  const PERSIST_KEY = AUTH_KEY + "_24h";
+  let activeSession = null, expiryTimer = 0;
+  function readSession() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PERSIST_KEY) || "null");
+      return saved && typeof saved.token === "string" && Number.isFinite(saved.expiresAt) && saved.expiresAt > Date.now() ? saved : null;
+    } catch { return null; }
+  }
+  const token = () => activeSession && activeSession.expiresAt > Date.now() ? activeSession.token : "";
+  function clearSession() {
+    clearTimeout(expiryTimer);
+    try {
+      const saved = JSON.parse(localStorage.getItem(PERSIST_KEY) || "null");
+      if (saved && saved.token === activeSession?.token) localStorage.removeItem(PERSIST_KEY);
+    } catch {}
+    activeSession = null;
+    sessionStorage.removeItem(AUTH_KEY);
+  }
+  function activateSession(saved, persist = false) {
+    activeSession = saved;
+    if (persist) localStorage.setItem(PERSIST_KEY, JSON.stringify(saved));
+    clearTimeout(expiryTimer);
+    expiryTimer = setTimeout(() => { clearSession(); location.reload(); }, Math.max(0, saved.expiresAt - Date.now()));
+  }
+  window.addEventListener("storage", event => {
+    if ((event.key === PERSIST_KEY || event.key === null) && activeSession && readSession()?.token !== activeSession.token) {
+      clearSession();
+      location.reload();
+    }
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && activeSession && !token()) { clearSession(); location.reload(); }
+  });
   let ready = false, revision = 0, flushing = null, pending = false, suspended = false, lastError = "", writeTimer = 0;
   const state = Object.create(null);
   const assignedNumbers = new Map();
@@ -218,8 +250,8 @@
       button.disabled = true;
       try {
         if (registering) { await api("/register", "POST", { username, password }); registering = false; overlay.querySelector("#vault-login-button").textContent = "Sign in"; overlay.querySelector("#vault-register-button").textContent = "Create an account"; overlay.querySelector("#vault-auth-error").textContent = "Account created. Sign in now."; }
-        else { const result = await api("/login", "POST", { username, password }); sessionStorage.setItem(AUTH_KEY, result.token); await load(); overlay.remove(); for (const child of document.body.children) child.inert = false; document.documentElement.classList.remove("vault-loading"); document.dispatchEvent(new Event("vault-ready")); }
-      } catch (err) { sessionStorage.removeItem(AUTH_KEY); overlay.querySelector("#vault-auth-error").textContent = err.message; }
+        else { const result = await api("/login", "POST", { username, password }); const expiresAt = Date.parse(result.expiresAt); if (!result.token || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new Error("Invalid session expiry"); activateSession({ token: result.token, expiresAt }, true); await load(); overlay.remove(); for (const child of document.body.children) child.inert = false; document.documentElement.classList.remove("vault-loading"); document.dispatchEvent(new Event("vault-ready")); }
+      } catch (err) { clearSession(); overlay.querySelector("#vault-auth-error").textContent = err.message; }
       finally { button.disabled = false; }
     };
   }
@@ -243,8 +275,8 @@
   }
   async function initialize() {
     document.documentElement.classList.add("vault-loading");
-    try { if (!token()) throw new Error("Sign in required"); await load(); document.documentElement.classList.remove("vault-loading"); document.dispatchEvent(new Event("vault-ready")); }
-    catch (error) { sessionStorage.removeItem(AUTH_KEY); document.documentElement.classList.remove("vault-loading"); authUI(); if (error.message !== "Sign in required") banner(error.message, true); }
+    try { const saved = readSession(); if (saved) activateSession(saved); if (!token()) throw new Error("Sign in required"); await load(); document.documentElement.classList.remove("vault-loading"); document.dispatchEvent(new Event("vault-ready")); }
+    catch (error) { clearSession(); document.documentElement.classList.remove("vault-loading"); authUI(); if (error.message !== "Sign in required") banner(error.message, true); }
   }
   let logoutInProgress = false;
   async function logout() {
@@ -262,7 +294,7 @@
       banner("Signing out…");
       try { await api("/logout", "POST"); }
       catch (error) { banner("Sign-out failed: " + error.message, true); return; }
-      sessionStorage.removeItem(AUTH_KEY);
+      clearSession();
       sessionStorage.removeItem("vault-report-target");
       location.reload();
     } finally { logoutInProgress = false; }
