@@ -113,7 +113,8 @@ function loadSettings() {
 
 /* ========= SAVE SETTINGS ========= */
 function saveSettings() {
-  const values = {};
+  // Preserve profile and other account settings when changing ledger preferences.
+  const values = JSON.parse(VaultCloud.storage.getItem(SETTINGS_KEY) || "{}");
   for (const key in settings) {
     values[key] = { value: settings[key].value };
     if (settings[key].selected) {
@@ -231,4 +232,83 @@ function addLedgers() {
   settings.budgetPreferredLedgers.options = ledgers.map(l => l.name || l);
 }
 
-document.addEventListener("vault-ready", () => { addLedgers(); loadSettings(); buildSettingsForm(); });
+const PROFILE_FIELDS = ["name", "phone", "designation", "email", "address"];
+const ORGANIZATION_FIELDS = ["legalName", "tradeName", "entityType", "businessPhone", "businessEmail", "gstin", "pan", "registrationNumber", "registeredAddress"];
+
+function initProfileSettings() {
+  const form = document.getElementById("profileForm");
+  const fields = document.getElementById("profileFields");
+  const organization = document.getElementById("organizationFields");
+  const status = document.getElementById("profileStatus");
+  const button = document.getElementById("saveProfile");
+  const notice = document.getElementById("profileTypeNotice");
+  const getSaved = () => JSON.parse(VaultCloud.storage.getItem(SETTINGS_KEY) || "{}");
+  let savedProfile = getSaved().profile?.value || {};
+  const getType = () => form.elements.profileType.value;
+  const getValue = name => form.elements.namedItem(name).value.trim();
+  const say = (message, error = false) => {
+    status.textContent = message;
+    status.classList.toggle("profile-error", error);
+  };
+  function showType() {
+    const isOrganization = getType() === "organization";
+    organization.hidden = !isOrganization;
+    organization.disabled = !isOrganization;
+    document.getElementById("contactHeading").textContent = isOrganization ? "Authorized contact details" : "Personal details";
+    notice.hidden = isOrganization || savedProfile.type !== "organization";
+  }
+  form.elements.profileType.value = savedProfile.type === "organization" ? "organization" : "individual";
+  for (const name of PROFILE_FIELDS) {
+    form.elements.namedItem(name).value = typeof savedProfile[name] === "string" ? savedProfile[name] : "";
+  }
+  for (const name of ORGANIZATION_FIELDS) {
+    const value = savedProfile.organization?.[name];
+    form.elements.namedItem(name).value = typeof value === "string" ? value : "";
+  }
+  fields.disabled = false;
+  showType();
+  for (const radio of form.querySelectorAll('[name="profileType"]')) radio.addEventListener("change", showType);
+  form.addEventListener("input", () => say("Unsaved profile changes"));
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const type = getType();
+    const profile = { type };
+    for (const name of PROFILE_FIELDS) profile[name] = getValue(name);
+    if (type === "organization") {
+      profile.organization = Object.fromEntries(ORGANIZATION_FIELDS.map(name => [name, getValue(name)]));
+    }
+    const required = ["name", "phone", "designation", "address"];
+    if (type === "organization") required.push("legalName", "entityType", "registeredAddress");
+    for (const name of required) {
+      if (!getValue(name)) {
+        form.elements.namedItem(name).focus();
+        return say("Please fill in all required fields.", true);
+      }
+    }
+    fields.disabled = true;
+    button.disabled = true;
+    say("Saving profile…");
+    try {
+      const values = getSaved();
+      values.profile = { value: profile };
+      VaultCloud.storage.setItem(SETTINGS_KEY, JSON.stringify(values));
+      if (await VaultCloud.flush()) {
+        savedProfile = profile;
+        if (profile.type === "individual") {
+          for (const name of ORGANIZATION_FIELDS) form.elements.namedItem(name).value = "";
+        }
+        showType();
+        say("Profile saved to NDC Cloud.");
+      } else {
+        say("Profile has not been saved to the server. Retry saving before leaving.", true);
+      }
+    } catch (error) {
+      say("Unable to save profile. Please try again.", true);
+    } finally {
+      fields.disabled = false;
+      button.disabled = false;
+    }
+  });
+}
+
+document.addEventListener("vault-ready", () => { addLedgers(); loadSettings(); buildSettingsForm(); initProfileSettings(); });

@@ -32,9 +32,63 @@
   </nav>
   <!-- Theme Selector -->
   
-  <h1>Settings Page</h1>
-  <p>Here you can modify the settings those will be applied across all pages.</p>
-  <p>NOTE: Settings are auto saved on input!</p>
+  <h1>Settings</h1>
+  <p>Manage your profile and ledger preferences.</p>
+
+  <section id="profileSettings" class="profile-card" aria-labelledby="profileTitle">
+    <header class="profile-header">
+      <div>
+        <span class="profile-eyebrow">ACCOUNT SETTINGS</span>
+        <h2 id="profileTitle">Profile</h2>
+        <p>Choose how you use Vault Ledger, and enter your details. Your profile is saved to your signed-in NDC Cloud account.</p>
+      </div>
+      <span class="profile-chip">NDC CLOUD</span>
+    </header>
+    <form id="profileForm">
+      <fieldset id="profileFields" disabled>
+        <legend>Profile type</legend>
+        <div class="profile-type-picker">
+          <label><input type="radio" name="profileType" value="individual" checked> <span><strong>Individual</strong><small>Personal or professional use</small></span></label>
+          <label><input type="radio" name="profileType" value="organization"> <span><strong>Organization</strong><small>Business or legal entity</small></span></label>
+        </div>
+
+        <h3 id="contactHeading">Personal details</h3>
+        <div class="profile-grid">
+          <label for="profileName">Full name <span aria-hidden="true">*</span><input id="profileName" name="name" autocomplete="name" required maxlength="120" placeholder="Enter full name"></label>
+          <label for="profilePhone">Phone <span aria-hidden="true">*</span><input id="profilePhone" name="phone" type="tel" autocomplete="tel" required maxlength="40" placeholder="+91 98765 43210"></label>
+          <label for="profileDesignation">Designation <span aria-hidden="true">*</span><input id="profileDesignation" name="designation" autocomplete="organization-title" required maxlength="120" placeholder="e.g. Developer, Owner, Manager"></label>
+          <label for="profileEmail">Email (optional)<input id="profileEmail" name="email" type="email" autocomplete="email" maxlength="254" placeholder="name@example.com"></label>
+          <label class="profile-wide" for="profileAddress">Address <span aria-hidden="true">*</span><textarea id="profileAddress" name="address" autocomplete="street-address" required maxlength="500" rows="3" placeholder="Street, city, state, postal code, country"></textarea></label>
+        </div>
+
+        <fieldset id="organizationFields" hidden disabled>
+          <legend>Business &amp; legal details</legend>
+          <p class="profile-helper">Enter the registered details of your organization. Provide tax and registration identifiers where applicable to your business.</p>
+          <div class="profile-grid">
+            <label for="legalName">Legal business name <span aria-hidden="true">*</span><input id="legalName" name="legalName" autocomplete="organization" maxlength="180" placeholder="Registered legal name" required></label>
+            <label for="tradeName">Trade / brand name (optional)<input id="tradeName" name="tradeName" maxlength="180" placeholder="Trading name"></label>
+            <label for="entityType">Business constitution <span aria-hidden="true">*</span><select id="entityType" name="entityType" required><option value="">Select business type</option><option>Sole proprietorship</option><option>Partnership</option><option>LLP</option><option>Private limited company</option><option>Public limited company</option><option>One person company</option><option>Trust / society / nonprofit</option><option>Other</option></select></label>
+            <label for="businessPhone">Business phone (optional)<input id="businessPhone" name="businessPhone" type="tel" maxlength="40" placeholder="Official contact number"></label>
+            <label for="businessEmail">Business email (optional)<input id="businessEmail" name="businessEmail" type="email" maxlength="254" placeholder="accounts@company.com"></label>
+            <label for="gstin">GSTIN / tax registration no. (optional)<input id="gstin" name="gstin" maxlength="40" placeholder="Tax registration identifier" autocapitalize="characters"></label>
+            <label for="pan">Business PAN / tax ID (optional)<input id="pan" name="pan" maxlength="40" placeholder="Tax identification number" autocapitalize="characters"></label>
+            <label for="registrationNumber">CIN / LLPIN / registration no. (optional)<input id="registrationNumber" name="registrationNumber" maxlength="80" placeholder="Business registration identifier" autocapitalize="characters"></label>
+            <label class="profile-wide" for="registeredAddress">Registered office address <span aria-hidden="true">*</span><textarea id="registeredAddress" name="registeredAddress" maxlength="500" rows="3" placeholder="Registered office, city, state, postal code, country" required></textarea></label>
+          </div>
+        </fieldset>
+
+        <p id="profileTypeNotice" class="profile-helper" hidden>Saving an Individual profile will remove previously saved organization details.</p>
+        <div class="profile-actions">
+          <button id="saveProfile" type="submit">Save profile</button>
+          <p id="profileStatus" role="status" aria-live="polite"></p>
+        </div>
+        <p class="profile-helper">Fields marked * are required. Legal identifiers are optional. Profile details are not publicly displayed.</p>
+      </fieldset>
+    </form>
+  </section>
+
+  <h2 class="preferences-heading">Ledger preferences</h2>
+  <p class="preferences-description">These preferences are saved automatically when changed.</p>
   <div id="settingsContainer" class="p-4">
   </div>
 
