@@ -46,7 +46,7 @@
   
   
   
-  <link rel="stylesheet" href="styles/style.css?v=20261207-preview">
+  <link rel="stylesheet" href="styles/style.css?v=20261207-profile-card">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="scripts/cloud.js?v=20261207-preview" defer></script>
   <script src="scripts/report-preview.js?v=20261207-preview"></script>
@@ -71,7 +71,20 @@
   </div>
 </header>
 <main class="vault-main dashboard-page" id="workspace" tabindex="-1">
-<header class="page-header"><div><p class="page-eyebrow">FINANCE WORKSPACE</p><h1>Ledger overview</h1><p>Manage your balances, record transactions, and review financial activity.</p></div></header>
+<header class="page-header"><div><p class="page-eyebrow">FINANCE WORKSPACE</p><h1>Ledger overview</h1></div></header>
+<section id="dashboardProfile" class="dashboard-profile" aria-label="Account profile" hidden>
+  <div class="dashboard-profile-header">
+    <div id="dashboardProfileAvatar" class="dashboard-profile-avatar" aria-hidden="true"><i class="fa-solid fa-user"></i></div>
+    <div class="dashboard-profile-identity">
+      <div id="dashboardProfileType" class="dashboard-profile-type">Account profile</div>
+      <h2 id="dashboardProfileName"></h2>
+      <p id="dashboardProfileSubtitle" class="dashboard-profile-subtitle" hidden></p>
+    </div>
+    <a class="dashboard-profile-edit" href="Routes/settings.html#profileForm"><i class="fa-solid fa-user-pen" aria-hidden="true"></i><span id="dashboardProfileAction">Edit profile</span></a>
+  </div>
+  <dl id="dashboardProfileFields" class="dashboard-profile-fields" hidden></dl>
+</section>
+
   
   
   
@@ -312,6 +325,7 @@
     <footer><p>Vault Ledger · Next Dimension Customs · NDC Cloud</p></footer>
  
 </main>
+<script src="scripts/dashboard-profile.js?v=20261207-profile-card"></script>
 <script src="scripts/script.js?v=20261207-preview"></script>
   <script src="scripts/navigation.js?v=20261207-workspace" defer></script>
   <!-- <script src="drive.js"></script> -->
