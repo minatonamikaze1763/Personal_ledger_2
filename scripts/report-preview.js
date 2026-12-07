@@ -82,6 +82,9 @@
     sessionStorage.setItem("vault-report-target", JSON.stringify({ ledgerKey, id, action }));
     location.assign("../index.html");
   }
+  function printAction(ledger, tx) {
+    return { label: "Print transaction", icon: "fa-print", run: () => VaultReceipt.open(ledger, tx) };
+  }
   function transactionActions(ledger, tx) {
     return [
       { label: "View details", icon: "fa-eye", run: () => details([
@@ -89,6 +92,7 @@
         ["Date", tx.date], ["Account", tx.account], ["Type", tx.type], ["Amount", Number(tx.amount || 0).toFixed(2)],
         ["Description", tx.desc], ...(tx.transactionType === "linked-transaction" ? [["From", tx.transferredFrom], ["To", tx.transferredTo]] : [])
       ]) },
+      printAction(ledger, tx),
       { label: "Edit transaction", icon: "fa-pen", run: () => openLedger(ledger, tx.id) },
       { label: "Delete transaction", icon: "fa-trash", danger: true, run: () => openLedger(ledger, tx.id, "delete") }
     ];
@@ -157,5 +161,5 @@
     render();
     return api;
   }
-  window.VaultPreview = { mount, actionCell, transactionActions, ledgerActions, details, exportRows(table) { return previews.get(table)?.exportRows(); } };
+  window.VaultPreview = { mount, actionCell, transactionActions, printAction, ledgerActions, details, exportRows(table) { return previews.get(table)?.exportRows(); } };
 })();

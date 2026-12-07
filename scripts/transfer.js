@@ -136,9 +136,11 @@ function getSetting(key, fallback) {
     }
     if (amount > getLedgerBalance(from)) return alert("Insufficient funds ")
     const txId = await generateTransactionId(date, desc, amount);
+    const createdAt = new Date().toISOString();
     // Create transaction objects
     const txOut = {
       id: txId,
+      createdAt,
       date,
       account: acc,
       type: "expense",
@@ -152,6 +154,7 @@ function getSetting(key, fallback) {
     
     const txIn = {
       id: txId,
+      createdAt,
       date,
       account: acc,
       type: "income",

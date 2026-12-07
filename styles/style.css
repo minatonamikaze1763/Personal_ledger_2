@@ -334,3 +334,18 @@ th.transaction-id { white-space:nowrap; }
 .vault-dialog-actions .danger-button:hover { background:#3a2422; border-color:#a15b53; color:#ffddd8; }
 @media(max-width:480px) { .vault-confirm-dialog { padding:20px; } .vault-dialog-actions { flex-direction:column-reverse; } .vault-dialog-actions button { width:100%; } }
 @media(prefers-reduced-motion:reduce) { .vault-confirm-dialog[open] { animation:none; } }
+
+/* PDF receipt preview — application chrome remains dark; the PDF is white A4. */
+.vault-receipt-dialog { width:min(980px,calc(100% - 28px)); max-height:calc(100% - 28px); background:var(--panel); color:var(--text); border:1px solid var(--line-strong); border-radius:14px; padding:16px; box-shadow:0 24px 80px #0009; overflow:auto; }
+.vault-receipt-dialog::backdrop { background:#000b; }
+.receipt-preview-header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:14px; }
+.receipt-preview-header h2 { font-size:1.1rem; margin:0 0 3px; }
+.receipt-preview-header p,.receipt-preview-hint { font-size:.8rem; color:var(--muted); margin:0; }
+.receipt-preview-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.receipt-preview-link { display:inline-flex; gap:7px; align-items:center; justify-content:center; min-height:40px; padding:9px 12px; border:1px solid var(--line-strong); border-radius:8px; background:var(--panel2); color:var(--text); text-decoration:none; font-size:.84rem; font-weight:600; }
+.receipt-preview-link:hover { background:var(--panel3); color:var(--text); }
+.receipt-preview-link.receipt-download { background:var(--gold2); color:#17140a; border-color:var(--gold2); }
+.receipt-preview-link.receipt-download:hover { background:#f6d773; color:#17140a; }
+.receipt-preview-frame { display:block; width:100%; height:min(69vh,720px); border:1px solid var(--line-strong); border-radius:8px; background:#fff; }
+.receipt-preview-hint { margin-top:10px; }
+@media(max-width:540px) { .vault-receipt-dialog { padding:12px; } .receipt-preview-actions { width:100%; } .receipt-preview-actions > * { flex:1 1 auto; } .receipt-preview-frame { height:55vh; } }

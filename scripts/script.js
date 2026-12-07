@@ -367,6 +367,7 @@ function renderTable(data = ledger, showRecurringOnly = false) {
     `;
     VaultPreview.actionCell(row, entry.type === "opening" ? [] : [
       { label: "View details", icon: "fa-eye", run: VaultPreview.transactionActions(currentLedgerKey, entry)[0].run },
+      VaultPreview.printAction(currentLedgerKey, entry),
       { label: "Edit", icon: "fa-pen", run: () => editEntry(entry.id) },
       { label: "Delete", icon: "fa-trash", danger: true, run: () => deleteEntry(entry.id, entry.desc) }
     ]);
@@ -493,7 +494,8 @@ document.getElementById("entryForm").addEventListener("submit", async function(e
           date,
           account,
           desc: description,
-          amount
+          amount,
+          updatedAt: new Date().toISOString()
         };
         // Update both ledgers properly
         linkedModify(editingId, correctEntry, 'edit');
@@ -505,14 +507,15 @@ document.getElementById("entryForm").addEventListener("submit", async function(e
           account,
           desc: description,
           amount,
-          type
+          type,
+          updatedAt: new Date().toISOString()
         };
       }
     }
     editingId = null;
   } else {
     const id = await generateTransactionId(date, description, amount);
-    const entry = { id, date, desc: description, account, amount, type };
+    const entry = { id, date, desc: description, account, amount, type, createdAt: new Date().toISOString() };
     ledger.push(entry);
   }
   document.getElementById("type").disabled = false
@@ -551,7 +554,7 @@ function linkedModify(id, entry, action) {
     // Force expense in fromLedger
     const fromIdx = fromLedger.findIndex(tx => tx.id === id);
     if (fromIdx !== -1) {
-      fromLedger[fromIdx] = { ...entry, type: "expense", transactionName: "transfer-out" };
+      fromLedger[fromIdx] = { ...entry, createdAt: fromLedger[fromIdx].createdAt, type: "expense", transactionName: "transfer-out" };
     } else {
       fromLedger.push({ ...entry, type: "expense" });
     }
@@ -559,7 +562,7 @@ function linkedModify(id, entry, action) {
     // Force income in toLedger
     const linkedIdx = toLedger.findIndex(tx => tx.id === id);
     if (linkedIdx !== -1) {
-      toLedger[linkedIdx] = { ...entry, type: "income", transactionName: "transfer-in" };
+      toLedger[linkedIdx] = { ...entry, createdAt: toLedger[linkedIdx].createdAt, type: "income", transactionName: "transfer-in" };
     } else {
       toLedger.push({ ...entry, type: "income" });
     }
@@ -1111,6 +1114,7 @@ async function createNewLedger() {
   
   const newLedger = [{
     id: await generateTransactionId(getCurrentDate(), "Opening Balance", 0),
+    createdAt: new Date().toISOString(),
     account: 'Capital',
     date: getCurrentDate(),
     desc: "Opening Balance",
@@ -1651,6 +1655,7 @@ document.addEventListener("vault-ready", async function() {
   if (savedLedgers.length === 0) {
     const defaultLedger = [{
       id: await generateTransactionId(getCurrentDate(), "Opening Balance", 0),
+      createdAt: new Date().toISOString(),
       date: getCurrentDate(),
       account: 'Capital',
       desc: "Opening Balance",
