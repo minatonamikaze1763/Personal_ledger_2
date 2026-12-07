@@ -15,6 +15,9 @@
   <script src="../scripts/report-preview.js?v=20261207-preview"></script>
   <link rel="icon" type="image/png" href="../logo.png?v=0a9af5732321">
   <script src="../scripts/dialogs.js?v=20261207-receipt2"></script>
+  <script src="../vendor/qrcode-generator.js?v=20261207-receipt2"></script>
+  <script src="../vendor/receipt-fonts.js?v=20261207-receipt2"></script>
+  <script src="../scripts/transaction-receipt.js?v=20261207-amountwords"></script>
 </head>
 <body data-vault-layout="report">
 <header class="vault-shell">
@@ -102,12 +105,29 @@
       </table></div>
 
     </section>
-           <!-- Download PNG Button -->
+    <section class="report-filter">
+      <h3><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Transaction search</h3>
+      <p>Find transactions across all ledgers by transaction number or description.</p>
+      <form id="transactionLookup" style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;padding:0;border:0;box-shadow:none">
+        <div style="flex:1 1 220px;min-width:0">
+          <label for="transactionQuery">Transaction number or description</label>
+          <input type="search" id="transactionQuery" placeholder="e.g. TRAN0000002 or Opening Balance" required>
+        </div>
+        <button type="submit" class="report-btn primary"><i class="fa-solid fa-search" aria-hidden="true"></i> Search transactions</button>
+      </form>
+      <p id="transactionSearchStatus" role="status" aria-live="polite"></p>
+      <div id="transactionSearchResults" hidden>
+        <div class="table-scroll"><table class="report-table" id="transactionSearchTable">
+          <thead><tr><th>Sl.No</th><th>Transaction ID</th><th>Ledger</th><th>Date</th><th>Account</th><th>Type</th><th>Amount</th><th>Description</th><th data-export-ignore>Actions</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+    </section>
        
 
   
 </main>
 <script src="../scripts/navigation.js?v=20261207-global-layout" defer></script>
-  <script src="../scripts/reports.js?v=20261207-preview"></script>
+  <script src="../scripts/reports.js?v=20261207-transaction-search"></script>
 </body>
 </html>
