@@ -178,6 +178,7 @@ function getSetting(key, fallback) {
   });
   
   document.addEventListener("vault-ready", async () => {
+    ledgers = JSON.parse(localStorage.getItem("ledgers") || "[]");
     setToday();
     populateAccounts();
     populateDropdowns();
