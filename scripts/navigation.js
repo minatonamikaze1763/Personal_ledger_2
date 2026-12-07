@@ -11,7 +11,7 @@
     const script = Array.from(document.scripts).find(s => /\/scripts\/navigation\.js(?:\?|$)/.test(s.src));
     if (list && script) {
       const root = new URL("../", script.src);
-      const routes = [["index.html","fa-solid fa-house","Ledger"],["Routes/accounts.html","fa-solid fa-address-book","Accounts"],["Routes/masters.html","fa-solid fa-sitemap","Masters"],["Routes/transfer.html","fa-solid fa-right-left","Transfers"],["Routes/reports.html","fa-solid fa-chart-column","Reports"],["Routes/settings.html","fa-solid fa-gear","Settings"],["Routes/docs.html","fa-solid fa-book-open","Help"]];
+      const routes = [["index.html","fa-solid fa-house","Home"],["Routes/accounts.html","fa-solid fa-address-book","Accounts"],["Routes/masters.html","fa-solid fa-sitemap","Masters"],["Routes/transfer.html","fa-solid fa-right-left","Transfers"],["Routes/reports.html","fa-solid fa-chart-column","Reports"],["Routes/settings.html","fa-solid fa-gear","Settings"],["Routes/docs.html","fa-solid fa-book-open","Help"]];
       const current = location.pathname.replace(/\/$/, "/index.html");
       list.replaceChildren(...routes.map(([path, iconClass, label]) => {
         const li = document.createElement("li");
