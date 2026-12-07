@@ -19,7 +19,7 @@
     node.addEventListener("click", handler); return node;
   }
   function setStatus(message, state = "") { status.textContent = message; status.dataset.state = state; }
-  function locked() { return !initialized || busy || pending; }
+  function locked() { return !initialized || busy || pending || !VaultCloud.can("masters"); }
   function usage(account) { return counts.get(VaultMasters.key(account)) || 0; }
   function historyMessage(n) { return n ? n + " historical transaction record" + (n === 1 ? "" : "s") + " will remain unchanged." : "Existing ledger records will not be changed."; }
   function render() {
@@ -30,6 +30,8 @@
     groups.forEach(group => accountMaster.append(new Option(group.name, group.name)));
     if (groups.some(group => group.name === selection)) accountMaster.value = selection;
     for (const form of [masterForm, accountForm]) for (const control of form.elements) control.disabled = locked();
+    masterForm.hidden = accountForm.hidden = !VaultCloud.can("masters");
+    createLedger.hidden = !VaultCloud.can("masters");
     search.disabled = !initialized;
     retry.hidden = !pending;
     retry.disabled = busy;
@@ -50,10 +52,10 @@
       const heading = el("div", "master-group-heading");
       heading.append(el("h3", "", group.name), el("p", "", group.accounts.length + " account" + (group.accounts.length === 1 ? "" : "s")));
       const controls = el("div", "master-row-actions");
-      controls.append(button("Add account", "fa-plus", () => { accountMaster.value = group.name; accountName.focus(); }, locked()));
+      if (VaultCloud.can("masters")) controls.append(button("Add account", "fa-plus", () => { accountMaster.value = group.name; accountName.focus(); }, locked()));
       const protectedGroup = VaultMasters.isSystemMaster(group.name) || group.accounts.some(VaultMasters.isSystemGenerated);
       const deleteGroup = button("Delete master", "fa-trash", () => deleteMaster(group), locked() || protectedGroup, "danger-button");
-      if (protectedGroup) { const badge = el("span","master-protected"); badge.append(icon("fa-lock"), document.createTextNode(" System protected")); controls.append(badge); } else controls.append(deleteGroup);
+      if (protectedGroup) { const badge = el("span","master-protected"); badge.append(icon("fa-lock"), document.createTextNode(" System protected")); controls.append(badge); } else if (VaultCloud.can("masters")) controls.append(deleteGroup);
       header.append(heading, controls); card.append(header);
       const nodes = el("ul", "master-nodes");
       visible.forEach(account => {
@@ -62,7 +64,7 @@
         const n = usage(account);
         row.append(name, el("span", "master-node-meta", n + " transaction" + (n === 1 ? "" : "s")));
         if (VaultMasters.isSystemGenerated(account)) { const badge = el("span","master-protected"); badge.append(icon("fa-lock"),document.createTextNode(" System account")); row.append(badge); }
-        else {
+        else if (VaultCloud.can("masters")) {
           const actions = el("div","master-row-actions");
           if (!VaultMasters.isSystemGenerated(account)) {
             const edit = button("Edit", "fa-pen", () => editAccount(group,account), locked());
@@ -102,7 +104,7 @@
       edit.setAttribute("aria-label","Edit ledger "+item.name);
       const remove = button("Delete","fa-trash",() => deleteLedger(item.name),locked(),"danger-button");
       remove.setAttribute("aria-label","Delete ledger "+item.name);
-      controls.append(edit,remove); card.append(name,balance,controls); ledgerList.append(card);
+      if (VaultCloud.can("masters")) controls.append(edit,remove); card.append(name,balance,controls); ledgerList.append(card);
     }
     if (!ledgerList.children.length) ledgerList.append(el("p","master-empty",rows.length?"No ledgers match your search.":"No ledgers yet. Select New ledger to create one."));
   }
@@ -200,7 +202,7 @@
   document.addEventListener("vault-ready", () => {
     try {
       groups = VaultMasters.read(); counts = VaultMasters.usage(); initialized = true;
-      setStatus("Workspace configuration ready.", "saved"); render();
+      setStatus(VaultCloud.can("masters") ? "Workspace configuration ready." : "Read-only access: you can view masters, accounts and ledgers.", "saved"); render();
     } catch(error) { setStatus(error.message, "error"); }
   });
 })();

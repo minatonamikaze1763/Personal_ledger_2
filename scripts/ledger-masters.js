@@ -89,6 +89,7 @@
     return { names: all, writes, remove:[name], current: all.includes(current()) ? current() : all[0] || "", settings: preferenceUpdate(name, "") };
   }
   async function save(plan) {
+    if (!VaultCloud.can("masters")) throw new Error("Ledgers are read-only for this sub ID.");
     if (!plan) return true;
     if (!VaultCloud.ready) throw new Error("Sign in before changing ledgers.");
     for (const [name, rows] of plan.writes) storage().setItem(name, JSON.stringify(rows));

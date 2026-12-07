@@ -107,6 +107,7 @@ function getSetting(key, fallback) {
   // ✅ Handle transfer
   transferForm.addEventListener("submit", async e => {
     e.preventDefault();
+    if (!VaultCloud.can("entries")) return VaultDialog.notice({title:"Permission denied",message:"Transfers are read-only for this sub ID."});
     
     const from = fromLedger.value;
     const to = toLedger.value;
@@ -175,6 +176,11 @@ function getSetting(key, fallback) {
     populateAccounts();
     populateDropdowns();
     refreshLedgerTable();
+    if (!VaultCloud.can("entries")) {
+      transferForm.hidden = true;
+      for (const control of transferForm.elements) control.disabled = true;
+      const note = document.createElement("p"); note.textContent = "Read-only access: transfer permission is not enabled."; transferForm.before(note);
+    }
   });
   
   document.getElementById("clearBtn").addEventListener("click", () => {

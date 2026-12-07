@@ -93,8 +93,8 @@
         ["Description", tx.desc], ...(tx.transactionType === "linked-transaction" ? [["From", tx.transferredFrom], ["To", tx.transferredTo]] : [])
       ]) },
       printAction(ledger, tx),
-      { label: "Edit transaction", icon: "fa-pen", run: () => openLedger(ledger, tx.id) },
-      { label: "Delete transaction", icon: "fa-trash", danger: true, run: () => openLedger(ledger, tx.id, "delete") }
+      ...(VaultCloud.can("entries") ? [{ label: "Edit transaction", icon: "fa-pen", run: () => openLedger(ledger, tx.id) },
+      { label: "Delete transaction", icon: "fa-trash", danger: true, run: () => openLedger(ledger, tx.id, "delete") }] : [])
     ];
   }
   function ledgerActions(name) {

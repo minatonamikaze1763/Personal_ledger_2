@@ -311,5 +311,69 @@ function initProfileSettings() {
   });
 }
 
-document.addEventListener("vault-ready", () => { addLedgers(); loadSettings(); buildSettingsForm(); initProfileSettings(); });
+document.addEventListener("vault-ready", () => {
+  if (VaultCloud.isOwner) {
+    addLedgers(); loadSettings(); buildSettingsForm(); initProfileSettings(); void initSubUsers();
+  } else {
+    document.getElementById("profileSettings").hidden = true;
+    document.querySelectorAll(".preferences-heading,.preferences-description,#settingsContainer").forEach(el => { el.hidden = true; });
+    const info = document.getElementById("subUserAccess");
+    info.hidden = false;
+    info.querySelector("strong").textContent = VaultCloud.username;
+    info.querySelector("[data-entry-access]").textContent = VaultCloud.can("entries") ? "Allowed" : "Read only";
+    info.querySelector("[data-master-access]").textContent = VaultCloud.can("masters") ? "Allowed" : "Read only";
+  }
+});
+async function initSubUsers() {
+  const section = document.getElementById("subUserSettings");
+  const form = document.getElementById("subUserForm");
+  const list = document.getElementById("subUserList");
+  const status = document.getElementById("subUserStatus");
+  const say = (message, error = false) => { status.textContent = message; status.classList.toggle("profile-error", error); };
+  section.hidden = false;
+  const control = (tag, text) => { const element = document.createElement(tag); if (text) element.textContent = text; return element; };
+  const permission = (label, enabled) => {
+    const wrapper = control("label"), input = control("input");
+    input.type = "checkbox"; input.checked = enabled;
+    wrapper.append(input, document.createTextNode(" " + label));
+    return [wrapper, input];
+  };
+  async function refresh() {
+    list.replaceChildren(control("p", "Loading sub IDs…"));
+    try {
+      const { users } = await VaultCloud.listSubUsers();
+      list.replaceChildren();
+      if (!users.length) list.append(control("p", "No sub IDs yet."));
+      for (const user of users) {
+        const row = control("div"); row.className = "card sub-user-row";
+        const header = control("h3", user.username + (user.disabled ? " · Disabled" : " · Active"));
+        const edit = control("form"); edit.className = "sub-user-form";
+        const [entryLabel, entries] = permission("Entry and transfers allowed", user.permissions.entries);
+        const [masterLabel, masters] = permission("Manage masters, accounts and ledgers", user.permissions.masters);
+        const [disabledLabel, disabled] = permission("Disable this sub ID", user.disabled);
+        const passLabel = control("label", "New password (optional)"), password = control("input");
+        password.type = "password"; password.autocomplete = "new-password"; password.minLength = 12; password.maxLength = 72; passLabel.append(password);
+        const save = control("button", "Save access"); save.type = "submit";
+        edit.append(entryLabel, masterLabel, disabledLabel, passLabel, save);
+        edit.addEventListener("submit", async event => {
+          event.preventDefault(); save.disabled = true;
+          try {
+            await VaultCloud.updateSubUser(user.username, { permissions: { entries: entries.checked, masters: masters.checked }, disabled: disabled.checked, ...(password.value ? { password: password.value } : {}) });
+            password.value = ""; say("Access updated. Existing sessions have been signed out."); await refresh();
+          } catch (error) { say(error.message, true); } finally { save.disabled = false; }
+        });
+        row.append(header, edit); list.append(row);
+      }
+    } catch (error) { list.replaceChildren(); say(error.message, true); }
+  }
+  form.addEventListener("submit", async event => {
+    event.preventDefault(); const button = form.querySelector('button[type="submit"]'); button.disabled = true;
+    try {
+      await VaultCloud.createSubUser({ username: form.elements.username.value.trim(), password: form.elements.password.value,
+        permissions: { entries: form.elements.namedItem("entries").checked, masters: form.elements.namedItem("masters").checked } });
+      form.reset(); say("Sub ID created. It can sign in using the same VaultSphere login page."); await refresh();
+    } catch (error) { say(error.message, true); } finally { button.disabled = false; }
+  });
+  await refresh();
+}
 

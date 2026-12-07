@@ -6,6 +6,8 @@
   const LEGACY_KEYS = ["ledgers", "currentLedgerKey", "vaultSettings", "lastSelectedAccount"];
   const PERSIST_KEY = AUTH_KEY + "_24h";
   let activeSession = null, expiryTimer = 0;
+  let access = { isOwner: false, permissions: { entries: false, masters: false } };
+  const can = permission => access.isOwner || access.permissions[permission] === true;
   function readSession() {
     try {
       const saved = JSON.parse(localStorage.getItem(PERSIST_KEY) || "null");
@@ -216,7 +218,7 @@
         if (Array.isArray(entries)) value = JSON.stringify(normalizeEntries(entries));
       }
       if (state[key] === value) return;
-      state[key] = value; schedule();
+      state[key] = value; if (access.isOwner || !["currentLedgerKey","lastSelectedAccount"].includes(key)) schedule();
     },
     removeItem(key) {
       if (!ready) throw new Error("Vault data is not loaded. Sign in first.");
@@ -256,10 +258,13 @@
     };
   }
   async function load() {
+    const identity = await api("/me");
+    if (typeof identity.isOwner !== "boolean" || !identity.permissions) throw new Error("VaultSphere server update required.");
+    access = identity;
     const result = await api("/state");
     const old = legacySnapshot();
     const oldHasData = old.ledgers.some(name => (old.data[name] || []).length);
-    if (result.revision === 0 && oldHasData) {
+    if (access.isOwner && result.revision === 0 && oldHasData) {
       const approve = await VaultDialog.confirm({
         title: "Import existing browser ledgers?",
         message: "Existing ledger records were found on this device. Import them into your signed-in NDC Cloud account?",
@@ -271,7 +276,7 @@
         catch (err) { throw new Error("Legacy import failed: " + err.message); }
       } else { view(result); }
     } else { view(result); }
-    banner("Connected to NDC Cloud");
+    banner(access.isOwner ? "Connected to NDC Cloud" : "Connected as sub ID: " + access.username);
   }
   async function initialize() {
     document.documentElement.classList.add("vault-loading");
@@ -299,6 +304,6 @@
       location.reload();
     } finally { logoutInProgress = false; }
   }
-  window.VaultCloud = { storage, validName, transactionId, attachTransactionId, refreshTransactionCells, exportTransactions, escape(value) { return String(value ?? "").replace(/[&<>"\x27]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\x27":"&#39;"})[ch]); }, get ready() { return ready; }, flush, logout };
+  window.VaultCloud = { get isOwner() { return access.isOwner; }, get username() { return access.username || ""; }, can, listSubUsers: () => api("/sub-users"), createSubUser: payload => api("/sub-users", "POST", payload), updateSubUser: (username, payload) => api("/sub-users/" + encodeURIComponent(username), "PATCH", payload), storage, validName, transactionId, attachTransactionId, refreshTransactionCells, exportTransactions, escape(value) { return String(value ?? "").replace(/[&<>"\x27]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\x27":"&#39;"})[ch]); }, get ready() { return ready; }, flush, logout };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initialize, { once: true }); else void initialize();
 })();

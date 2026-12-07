@@ -60,6 +60,7 @@
     return Object.hasOwn(saved, KEY) ? validate(saved[KEY]?.value) : defaults();
   }
   async function save(groups) {
+    if (!VaultCloud.can("masters")) throw new Error("Masters are read-only for this sub ID.");
     if (!VaultCloud.ready) throw new Error("Sign in before saving account masters.");
     const normalized = validate(groups);
     protectExisting(normalized);
@@ -85,6 +86,7 @@
     return validate(groups.map(group => group.name === master ? {...group, accounts: group.accounts.map(name => name === account ? next : name)} : group));
   }
   async function saveRenamedAccount(groups, master, account, raw) {
+    if (!VaultCloud.can("masters")) throw new Error("Masters are read-only for this sub ID.");
     if (!VaultCloud.ready) throw new Error("Sign in before saving account masters.");
     const next = nameOf(raw), normalized = renameAccount(groups, master, account, next);
     if (next === account) return;
