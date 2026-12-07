@@ -44,9 +44,10 @@
       const entries = parse(state[name], []);
       state[name] = JSON.stringify(normalizeEntries(entries));
     }
-    for (const cell of document.querySelectorAll("[data-transaction-key]")) {
-      cell.textContent = assignedNumbers.get(cell.dataset.transactionKey) || "Pending";
-    }
+    refreshTransactionCells(document);
+  }
+  function refreshTransactionCells(root) {
+    for (const cell of root.querySelectorAll("[data-transaction-key]")) cell.textContent = assignedNumbers.get(cell.dataset.transactionKey) || "Pending";
   }
   function csvCell(value) {
     let text = String(value ?? "").trim();
@@ -57,11 +58,11 @@
   async function exportTransactions(table, filename) {
     if (!table || !ready) return;
     if (!await flush()) { alert("Please resolve the cloud save error before exporting."); return; }
-    if (Array.from(table.querySelectorAll("[data-transaction-key]")).some(cell => !validTransactionId(cell.textContent))) {
+    const rows = window.VaultPreview?.exportRows(table) ?? Array.from(table.querySelectorAll("tbody tr"));
+    if (rows.some(row => Array.from(row.querySelectorAll("[data-transaction-key]")).some(cell => !validTransactionId(cell.textContent)))) {
       alert("Transaction IDs are not confirmed by the server yet. Please try again after syncing.");
       return;
     }
-    const rows = Array.from(table.querySelectorAll("tbody tr"));
     if (!rows.length) { alert("No transactions to export."); return; }
     const header = table.querySelector("thead tr");
     const csvRow = row => Array.from(row.cells)
@@ -240,6 +241,6 @@
     try { if (!token()) throw new Error("Sign in required"); await load(); document.documentElement.classList.remove("vault-loading"); document.dispatchEvent(new Event("vault-ready")); }
     catch (error) { sessionStorage.removeItem(AUTH_KEY); document.documentElement.classList.remove("vault-loading"); authUI(); if (error.message !== "Sign in required") banner(error.message, true); }
   }
-  window.VaultCloud = { storage, validName, transactionId, attachTransactionId, exportTransactions, escape(value) { return String(value ?? "").replace(/[&<>"\x27]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\x27":"&#39;"})[ch]); }, get ready() { return ready; }, flush, async logout() { if (!await flush()) return; try { await api("/logout", "POST"); } catch (error) { banner("Sign-out failed: " + error.message, true); return; } sessionStorage.removeItem(AUTH_KEY); location.reload(); } };
+  window.VaultCloud = { storage, validName, transactionId, attachTransactionId, refreshTransactionCells, exportTransactions, escape(value) { return String(value ?? "").replace(/[&<>"\x27]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\x27":"&#39;"})[ch]); }, get ready() { return ready; }, flush, async logout() { if (!await flush()) return; try { await api("/logout", "POST"); } catch (error) { banner("Sign-out failed: " + error.message, true); return; } sessionStorage.removeItem(AUTH_KEY); location.reload(); } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initialize, { once: true }); else void initialize();
 })();

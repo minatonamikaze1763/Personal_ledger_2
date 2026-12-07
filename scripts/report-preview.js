@@ -1,0 +1,161 @@
+/* Shared NDC-style report previews. All paging/search is in memory. */
+(function () {
+  "use strict";
+  const previews = new WeakMap();
+  const PAGE_SIZE = 10;
+  let activeMenu = null, owner = null;
+  function closeMenu(restoreFocus = false) {
+    if (!activeMenu) return;
+    activeMenu.remove();
+    owner.setAttribute("aria-expanded", "false");
+    if (restoreFocus && owner.isConnected) owner.focus();
+    activeMenu = owner = null;
+  }
+  document.addEventListener("click", e => {
+    if (activeMenu && !activeMenu.contains(e.target) && !owner.contains(e.target)) closeMenu();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && activeMenu) { e.preventDefault(); closeMenu(true); }
+  });
+  window.addEventListener("resize", () => closeMenu());
+  window.addEventListener("scroll", e => { if (activeMenu && !activeMenu.contains(e.target)) closeMenu(); }, true);
+  function actionCell(row, actions) {
+    let cell = row.querySelector(".actions");
+    if (!cell) { cell = row.insertCell(); cell.className = "actions"; }
+    cell.replaceChildren();
+    if (!actions.length) { cell.textContent = "—"; return; }
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "preview-menu-trigger";
+    trigger.setAttribute("aria-label", "Row actions");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.innerHTML = '<i class="fa-solid fa-ellipsis" aria-hidden="true"></i>';
+    cell.append(trigger);
+    trigger.addEventListener("click", () => {
+      const alreadyOpen = owner === trigger;
+      closeMenu();
+      if (alreadyOpen) return;
+      const menu = document.createElement("div");
+      menu.className = "preview-action-menu";
+      menu.setAttribute("role", "group");
+      menu.setAttribute("aria-label", "Row actions");
+      for (const action of actions) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = action.danger ? "preview-action-danger" : "";
+        const icon = document.createElement("i");
+        icon.className = "fa-solid " + action.icon;
+        icon.setAttribute("aria-hidden", "true");
+        button.append(icon, document.createTextNode(action.label));
+        button.addEventListener("click", () => { closeMenu(true); action.run(); });
+        menu.append(button);
+      }
+      document.body.append(menu);
+      activeMenu = menu; owner = trigger;
+      trigger.setAttribute("aria-expanded", "true");
+      const r = trigger.getBoundingClientRect(), m = menu.getBoundingClientRect();
+      menu.style.left = Math.max(8, Math.min(r.right - m.width, window.innerWidth - m.width - 8)) + "px";
+      menu.style.top = Math.max(8, r.bottom + m.height + 8 <= window.innerHeight ? r.bottom + 4 : r.top - m.height - 4) + "px";
+      menu.querySelector("button").focus();
+    });
+  }
+  function details(fields) {
+    const dialog = document.createElement("dialog");
+    dialog.className = "preview-dialog";
+    const title = document.createElement("h2"); title.textContent = "Transaction details";
+    const list = document.createElement("dl");
+    fields.forEach(([label, value]) => {
+      const term = document.createElement("dt"), definition = document.createElement("dd");
+      term.textContent = label; definition.textContent = String(value ?? "—");
+      list.append(term, definition);
+    });
+    const close = document.createElement("button"); close.type = "button"; close.textContent = "Close";
+    close.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => dialog.remove(), { once: true });
+    dialog.append(title, list, close); document.body.append(dialog); dialog.showModal();
+  }
+  async function openLedger(name, id, action = "edit") {
+    if (!await VaultCloud.flush()) return;
+    // Tab-scoped, one-time navigation intent: no ledger data in the URL.
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(name));
+    const ledgerKey = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+    sessionStorage.setItem("vault-report-target", JSON.stringify({ ledgerKey, id, action }));
+    location.assign("../index.html");
+  }
+  function transactionActions(ledger, tx) {
+    return [
+      { label: "View details", icon: "fa-eye", run: () => details([
+        ["Transaction ID", VaultCloud.transactionId(tx) || "Pending"], ["Ledger", ledger],
+        ["Date", tx.date], ["Account", tx.account], ["Type", tx.type], ["Amount", Number(tx.amount || 0).toFixed(2)],
+        ["Description", tx.desc], ...(tx.transactionType === "linked-transaction" ? [["From", tx.transferredFrom], ["To", tx.transferredTo]] : [])
+      ]) },
+      { label: "Edit transaction", icon: "fa-pen", run: () => openLedger(ledger, tx.id) },
+      { label: "Delete transaction", icon: "fa-trash", danger: true, run: () => openLedger(ledger, tx.id, "delete") }
+    ];
+  }
+  function ledgerActions(name) {
+    return [{ label: "Open ledger", icon: "fa-arrow-up-right-from-square", run: () => openLedger(name) }];
+  }
+  function mount(table, { search = true } = {}) {
+    if (previews.has(table)) return previews.get(table);
+    const body = table.tBodies[0], wrapper = table.parentElement;
+    const toolbar = document.createElement("div");
+    toolbar.className = "preview-toolbar";
+    const heading = document.createElement("div"); heading.className = "preview-heading";
+    heading.innerHTML = '<strong>Report preview</strong><span>10 records per page</span>';
+    toolbar.append(heading);
+    const input = document.createElement("input");
+    input.type = "search"; input.placeholder = "Search records…"; input.setAttribute("aria-label", "Search report records");
+    if (search) toolbar.append(input);
+    if (table.tFoot) heading.querySelector("span").textContent = "10 records per page · Totals for the generated report";
+    wrapper.before(toolbar);
+    const footer = document.createElement("div");
+    footer.className = "preview-pagination";
+    const status = document.createElement("span"); status.setAttribute("aria-live", "polite");
+    const controls = document.createElement("div");
+    const previous = document.createElement("button"); previous.type = "button"; previous.textContent = "Previous";
+    const next = document.createElement("button"); next.type = "button"; next.textContent = "Next";
+    const pageLabel = document.createElement("span");
+    controls.append(previous, pageLabel, next); footer.append(status, controls); wrapper.after(footer);
+    table.classList.add("workspace-preview-table");
+    let cache = [], matched = [], page = 1;
+    function refreshIds(rows) {
+      rows.forEach(row => VaultCloud.refreshTransactionCells(row));
+    }
+    function refilter() {
+      refreshIds(cache);
+      const q = input.value.trim().toLowerCase();
+      matched = cache.filter(row => !q || Array.from(row.cells).some(cell => !cell.classList.contains("actions") && !cell.hasAttribute("data-preview-number") && cell.textContent.toLowerCase().includes(q)));
+    }
+    function render() {
+      closeMenu();
+      const q = input.value.trim().toLowerCase();
+      const pages = Math.max(1, Math.ceil(matched.length / PAGE_SIZE));
+      page = Math.max(1, Math.min(page, pages));
+      const start = (page - 1) * PAGE_SIZE;
+      const visible = matched.slice(start, start + PAGE_SIZE);
+      refreshIds(visible);
+      body.replaceChildren(...visible);
+      if (!matched.length) {
+        const row = body.insertRow(), cell = row.insertCell();
+        cell.colSpan = table.tHead.rows[0].cells.length;
+        cell.className = "preview-empty";
+        cell.textContent = q ? "No matching records." : "No records to display.";
+      }
+      status.textContent = matched.length ? `Showing ${start + 1}–${Math.min(start + PAGE_SIZE, matched.length)} of ${matched.length} records` : "0 records";
+      pageLabel.textContent = `Page ${page} of ${pages}`;
+      previous.disabled = page === 1; next.disabled = page >= pages;
+    }
+    previous.addEventListener("click", () => { page--; render(); });
+    next.addEventListener("click", () => { page++; render(); });
+    input.addEventListener("input", () => { page = 1; refilter(); render(); });
+    const api = {
+      capture() { cache = Array.from(body.rows); page = 1; input.value = ""; refilter(); render(); },
+      exportRows() { refilter(); return matched.slice(); }
+    };
+    previews.set(table, api);
+    render();
+    return api;
+  }
+  window.VaultPreview = { mount, actionCell, transactionActions, ledgerActions, details, exportRows(table) { return previews.get(table)?.exportRows(); } };
+})();

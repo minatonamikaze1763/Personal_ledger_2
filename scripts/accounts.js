@@ -4,14 +4,16 @@ document.addEventListener("vault-ready", () => {
   const reportBtn = document.getElementById("generateTransactionReport");
   const transactionTableBody = document.querySelector("#transactionTable tbody");
   
+  const preview = VaultPreview.mount(document.getElementById("transactionTable"));
   // 🔹 Get ledgers list
   let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
   
+  const cached = new Map(ledgers.map(name => [name, JSON.parse(VaultCloud.storage.getItem(name) || "[]")]));
   // 🔹 Collect all accounts across ledgers
   function getAllAccounts() {
     let accountsSet = new Set();
     ledgers.forEach(ledgerName => {
-      let data = JSON.parse(VaultCloud.storage.getItem(ledgerName) || "[]");
+      let data = cached.get(ledgerName) || [];
       data.forEach(tx => {
         if (tx.account) accountsSet.add(tx.account);
       });
@@ -36,7 +38,7 @@ document.addEventListener("vault-ready", () => {
     if (selectedAccounts.length === 0) return;
     
     ledgers.forEach(ledgerName => {
-      let transactions = JSON.parse(VaultCloud.storage.getItem(ledgerName) || "[]");
+      let transactions = cached.get(ledgerName) || [];
       
       // Check if ledger has at least one transaction for the selected accounts
       let hasMatch = transactions.some(tx => selectedAccounts.includes(tx.account));
@@ -56,6 +58,7 @@ document.addEventListener("vault-ready", () => {
     transactionTableBody.innerHTML = "";
     
     if (selectedAccounts.length === 0 || selectedLedgers.length === 0) {
+      preview.capture();
       alert("Please select at least one account and one ledger.");
       return;
     }
@@ -63,13 +66,13 @@ document.addEventListener("vault-ready", () => {
     let count = 1;
     
     selectedLedgers.forEach(ledgerName => {
-      let transactions = JSON.parse(VaultCloud.storage.getItem(ledgerName) || "[]");
+      let transactions = cached.get(ledgerName) || [];
       
       transactions.forEach(tx => {
         if (selectedAccounts.includes(tx.account)) {
           let row = document.createElement("tr");
           row.innerHTML = `
-            <td>${count++}</td>
+            <td data-preview-number>${count++}</td>
             <td>${VaultCloud.escape(ledgerName)}</td>
             <td>${VaultCloud.escape(tx.account || "-")}</td>
             <td>${VaultCloud.escape(tx.date || "-")}</td>
@@ -78,10 +81,12 @@ document.addEventListener("vault-ready", () => {
             <td>${VaultCloud.escape(tx.desc || "")}</td>
           `;
           VaultCloud.attachTransactionId(row, tx);
+          VaultPreview.actionCell(row, VaultPreview.transactionActions(ledgerName, tx));
           transactionTableBody.appendChild(row);
         }
       });
     });
+    preview.capture();
   }
   
   // 🔹 Event Listeners
@@ -97,3 +102,4 @@ document.addEventListener("vault-ready", () => {
   populateAccounts();
 });
 // 🔹 Download Transactions Table as PNG
+

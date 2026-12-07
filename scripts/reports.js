@@ -6,9 +6,11 @@ document.addEventListener("vault-ready", () => {
   const reportTableBody = document.querySelector("#reportTable tbody");
   const finalBalanceCell = document.getElementById("finalBalance");
   
+  const preview = VaultPreview.mount(document.getElementById("reportTable"));
   // 🔹 Get saved ledger names
   let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
   
+  const cached = new Map(ledgers.map(name => [name, JSON.parse(VaultCloud.storage.getItem(name) || "[]")]));
   // Populate both dropdowns
   function populateDropdowns() {
     includeSelect.innerHTML = "";
@@ -41,7 +43,7 @@ document.addEventListener("vault-ready", () => {
   // 🔹 Calculate closing balance from transactions (income - expense)
   function getLedgerBalance(ledgerName) {
     try {
-      let data = JSON.parse(VaultCloud.storage.getItem(ledgerName) || "[]");
+      let data = cached.get(ledgerName) || [];
       if (!Array.isArray(data) || data.length === 0) return 0;
       
       let income = 0;
@@ -81,18 +83,21 @@ document.addEventListener("vault-ready", () => {
     
     let finalBalance = 0;
     
-    selectedLedgers.forEach(l => {
+    selectedLedgers.forEach((l, index) => {
       let balance = getLedgerBalance(l);
       finalBalance += balance;
       
       let row = document.createElement("tr");
       row.innerHTML = `
+        <td data-preview-number>${index + 1}</td>
         <td>${VaultCloud.escape(l)}</td>
         <td>${balance.toFixed(2)}</td>
       `;
+      VaultPreview.actionCell(row, VaultPreview.ledgerActions(l));
       reportTableBody.appendChild(row);
     });
     
+    preview.capture();
     // Update final balance
     finalBalanceCell.textContent = finalBalance.toFixed(2);
   }
@@ -101,29 +106,5 @@ document.addEventListener("vault-ready", () => {
   reportBtn.addEventListener("click", generateReport);
 });
 
-
-
-// Handle ledger filter type change
-document.querySelectorAll("input[name='ledgerFilter']").forEach(radio => {
-  radio.addEventListener("change", function() {
-    const selectionBox = document.getElementById("ledgerSelection");
-    if (this.value === "custom" || this.value === "exclude") {
-      selectionBox.style.display = "block";
-    } else {
-      selectionBox.style.display = "none";
-    }
-  });
-});
-
-// On load, make sure dropdown is hidden unless custom/exclude is chosen
-window.addEventListener("DOMContentLoaded", () => {
-  const selected = document.querySelector("input[name='ledgerFilter']:checked");
-  const selectionBox = document.getElementById("includeLedgers");
-  if (selected && (selected.value === "custom" || selected.value === "exclude")) {
-    selectionBox.style.display = "block";
-  } else {
-    selectionBox.style.display = "none";
-  }
-});
 
 

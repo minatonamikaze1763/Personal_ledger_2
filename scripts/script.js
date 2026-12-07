@@ -270,6 +270,7 @@ function renderTable(data = ledger, showRecurringOnly = false) {
   const totalExpenseSpan = document.getElementById("totalExpense");
   const finalBalanceSpan = document.getElementById("finalBalance");
   
+  const preview = VaultPreview.mount(table.closest("table"), { search: false });
   table.innerHTML = "";
   
   let openingBalance = 0;
@@ -330,7 +331,7 @@ function renderTable(data = ledger, showRecurringOnly = false) {
     
     const row = document.createElement("tr");
     row.innerHTML = `
-      <td>${index + 1}</td>
+      <td data-preview-number>${index + 1}</td>
       <td>${VaultCloud.escape(entry.date)}</td>
       <td>${VaultCloud.escape(entry.account)}</td>
       <td>
@@ -361,16 +362,19 @@ function renderTable(data = ledger, showRecurringOnly = false) {
       </td>
       <td>${balance.toFixed(2)}</td>
       <td class="actions">
-        <button class="edit-entry">Edit</button><button class="delete-btn">Delete</button>
+        
       </td>
     `;
-    if (entry.type === "opening") row.querySelector(".actions")?.replaceChildren();
-    row.querySelector(".edit-entry")?.addEventListener("click", () => editEntry(entry.id));
-    row.querySelector(".delete-btn")?.addEventListener("click", () => deleteEntry(entry.id, entry.desc));
+    VaultPreview.actionCell(row, entry.type === "opening" ? [] : [
+      { label: "View details", icon: "fa-eye", run: VaultPreview.transactionActions(currentLedgerKey, entry)[0].run },
+      { label: "Edit", icon: "fa-pen", run: () => editEntry(entry.id) },
+      { label: "Delete", icon: "fa-trash", danger: true, run: () => deleteEntry(entry.id, entry.desc) }
+    ]);
     VaultCloud.attachTransactionId(row, entry);
     table.appendChild(row);
   });
   
+  preview.capture();
   // ===== SUMMARY UI =====
   openingBalanceSpan.textContent = openingBalance.toFixed(2);
   totalIncomeSpan.textContent = totalIncome.toFixed(2);
@@ -1642,6 +1646,21 @@ document.addEventListener("vault-ready", async function() {
   
   // Load the current ledger
   currentLedgerKey = VaultCloud.storage.getItem("currentLedgerKey") || "Untitled";
+  let reportTarget = null;
+  try {
+    reportTarget = JSON.parse(sessionStorage.getItem("vault-report-target") || "null");
+    sessionStorage.removeItem("vault-report-target");
+    if (reportTarget?.ledgerKey) {
+      let found = false;
+      for (const name of savedLedgers) {
+        const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(name));
+        const key = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+        if (key === reportTarget.ledgerKey) { currentLedgerKey = name; found = true; break; }
+      }
+      if (found) VaultCloud.storage.setItem("currentLedgerKey", currentLedgerKey);
+      else { reportTarget = null; alert("This ledger is no longer available."); }
+    }
+  } catch { reportTarget = null; }
   ledger = JSON.parse(VaultCloud.storage.getItem(currentLedgerKey) || "[]");
   
   fileName = currentLedgerKey;
@@ -1655,5 +1674,10 @@ document.addEventListener("vault-ready", async function() {
   renderCharts(ledger);
   buildFilterAccounts()
   handleDateRangeChange()
-  
+  if (reportTarget?.id) {
+    const targetEntry = ledger.find(tx => tx.id === reportTarget.id);
+    if (!targetEntry) alert("This transaction is no longer available in the selected ledger.");
+    else if (reportTarget.action === "delete") deleteEntry(targetEntry.id, targetEntry.desc);
+    else editEntry(targetEntry.id);
+  }
 });

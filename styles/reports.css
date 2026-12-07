@@ -22,3 +22,7 @@
 .date-range-box input { flex:1 1 160px; }
 #ledgerSelection { display:none; }
 @media(max-width:600px) { .report-filter-options,.ledger-options { flex-wrap:wrap; gap:7px; } .report-filter-options label,.ledger-options label { flex:1 1 135px; padding:9px 11px; } .report-btn.primary { width:100%; } .date-range-box { gap:8px; } }
+
+.report-table.workspace-preview-table th[data-export-ignore],.report-table.workspace-preview-table td.actions { text-align:right; }
+#reportTable.workspace-preview-table td:nth-last-child(2),#reportTable.workspace-preview-table th:nth-last-child(2),
+#ledgerTable.workspace-preview-table td:nth-last-child(2),#ledgerTable.workspace-preview-table th:nth-last-child(2) { text-align:right; }

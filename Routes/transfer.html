@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <meta name="theme-color" content="#0c0c0c">
   <title>Transfer Funds</title>
-  <script src="../scripts/cloud.js?v=20261207-workspace" defer></script>
+  <script src="../scripts/cloud.js?v=20261207-preview" defer></script>
 
-  <link rel="stylesheet" href="../styles/style.css?v=20261207-workspace" />
-  <link rel="stylesheet" href="../styles/reports.css?v=20261207-workspace" />
+  <link rel="stylesheet" href="../styles/style.css?v=20261207-preview" />
+  <link rel="stylesheet" href="../styles/reports.css?v=20261207-preview" />
   <link rel="stylesheet" href="../styles/transfer.css?v=20261207-workspace" />
 
   <!-- Font Awesome -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <script src="../scripts/report-preview.js?v=20261207-preview"></script>
 </head>
 <body>
 <header class="vault-shell">
@@ -77,15 +77,17 @@
       <div class="table-scroll"><table class="report-table" id="ledgerTable">
         <thead>
           <tr>
+            <th>Sl.No</th>
             <th>Ledger Name</th>
             <th>Total Balance</th>
+            <th data-export-ignore>Actions</th>
           </tr>
         </thead>
         <tbody></tbody>
         <tfoot>
           <tr>
-            <td><strong>Final Balance</strong></td>
-            <td id="finalBalance">0</td>
+            <td colspan="2"><strong>Final Balance</strong></td>
+            <td id="finalBalance">0</td><td></td>
           </tr>
         </tfoot>
       </table></div>
@@ -93,7 +95,7 @@
 
   
 </main>
-<script src="../scripts/transfer.js"></script>
+<script src="../scripts/transfer.js?v=20261207-preview"></script>
   <script src="../scripts/navigation.js?v=20261207-workspace" defer></script>
 
 </body>

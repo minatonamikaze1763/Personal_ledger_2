@@ -3,16 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <meta name="theme-color" content="#0c0c0c">
   <title>Reports</title>
-  <script src="../scripts/cloud.js?v=20261207-workspace" defer></script>
+  <script src="../scripts/cloud.js?v=20261207-preview" defer></script>
 
-  <link rel="stylesheet" href="../styles/style.css?v=20261207-workspace" />
-  <link rel="stylesheet" href="../styles/reports.css?v=20261207-workspace" />
+  <link rel="stylesheet" href="../styles/style.css?v=20261207-preview" />
+  <link rel="stylesheet" href="../styles/reports.css?v=20261207-preview" />
   <!-- Font Awesome for Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
+  <script src="../scripts/report-preview.js?v=20261207-preview"></script>
 </head>
 <body>
 <header class="vault-shell">
@@ -62,7 +62,7 @@
 
       <!-- Dropdowns -->
       <div class="report-filter-dropdowns">
-        <select id="includeLedgers" class="report-dropdown" multiple>
+        <select id="includeLedgers" class="report-dropdown" multiple style="display:none;">
           <!-- Populated by JS -->
         </select>
 
@@ -82,8 +82,10 @@
       <table class="report-table" id="reportTable">
         <thead>
           <tr>
+            <th>Sl.No</th>
             <th>Ledger Name</th>
             <th>Total Balance</th>
+            <th data-export-ignore>Actions</th>
           </tr>
         </thead>
         <tbody>
@@ -91,8 +93,8 @@
         </tbody>
         <tfoot>
           <tr>
-            <td><strong>Final Balance</strong></td>
-            <td id="finalBalance">0</td>
+            <td colspan="2"><strong>Final Balance</strong></td>
+            <td id="finalBalance">0</td><td></td>
           </tr>
         </tfoot>
       </table></div>
@@ -104,6 +106,6 @@
   
 </main>
 <script src="../scripts/navigation.js?v=20261207-workspace" defer></script>
-  <script src="../scripts/reports.js"></script>
+  <script src="../scripts/reports.js?v=20261207-preview"></script>
 </body>
 </html>

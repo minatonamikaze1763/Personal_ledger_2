@@ -4,14 +4,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0c0c0c">
   
   <title>Advanced Reports</title>
   
-  <script src="../scripts/cloud.js?v=20261207-workspace" defer></script>
+  <script src="../scripts/cloud.js?v=20261207-preview" defer></script>
   
-  <link rel="stylesheet" href="../styles/style.css?v=20261207-workspace">
-  <link rel="stylesheet" href="../styles/reports.css?v=20261207-workspace">
+  <link rel="stylesheet" href="../styles/style.css?v=20261207-preview">
+  <link rel="stylesheet" href="../styles/reports.css?v=20261207-preview">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   
   
@@ -19,6 +18,7 @@
   
   
   
+  <script src="../scripts/report-preview.js?v=20261207-preview"></script>
 </head>
 
 <body>
@@ -127,8 +127,11 @@
         <thead>
           
           <tr>
+            <th>Sl.No</th>
+            <th class="transaction-id">Transaction ID</th>
             <th>Description</th>
             <th>Amount</th>
+            <th data-export-ignore>Actions</th>
           </tr>
           
         </thead>
@@ -140,13 +143,13 @@
         <tfoot>
           
           <tr>
-            <td>
+            <td colspan="3">
               <strong>Closing Balance</strong>
             </td>
             
             <td id="finalBalance">
               0.00
-            </td>
+            </td><td></td>
             
           </tr>
           
@@ -162,501 +165,7 @@
   
 </main>
 <script src="../scripts/navigation.js?v=20261207-workspace" defer></script>
-  <script type="text/javascript" charset="utf-8">
-    document.addEventListener("vault-ready", () => {
-      
-      const includeSelect = document.getElementById("includeLedgers");
-      const excludeSelect = document.getElementById("excludeLedgers");
-      
-      const reportTableBody =
-        document.querySelector("#reportTable tbody");
-      
-      const finalBalanceCell =
-        document.getElementById("finalBalance");
-      const startDateInput =
-        document.getElementById("startDate");
-      
-      const endDateInput =
-        document.getElementById("endDate");
-      
-      
-      const generateBtn =
-        document.getElementById("generateReport");
-      
-      const dateRangeBox =
-        document.getElementById("dateRangeBox");
-      
-      
-      let ledgers =
-        JSON.parse(
-          VaultCloud.storage.getItem("ledgers") || "[]"
-        );
-      
-      
-      
-      // =========================
-      // Populate Dropdowns
-      // =========================
-      
-      function populateDropdowns() {
-        
-        includeSelect.innerHTML = "";
-        excludeSelect.innerHTML = "";
-        
-        ledgers.forEach(ledger => {
-          
-          includeSelect.add(
-            new Option(ledger, ledger)
-          );
-          
-          excludeSelect.add(
-            new Option(ledger, ledger)
-          );
-          
-        });
-        
-      }
-      
-      populateDropdowns();
-      
-      
-      
-      // =========================
-      // Ledger Filter Toggle
-      // =========================
-      
-      document
-        .querySelectorAll("input[name='ledgerMode']")
-        .forEach(radio => {
-          
-          radio.addEventListener("change", () => {
-            
-            const mode =
-              document.querySelector(
-                "input[name='ledgerMode']:checked"
-              ).value;
-            
-            includeSelect.style.display = "none";
-            excludeSelect.style.display = "none";
-            
-            if (mode === "custom") {
-              includeSelect.style.display = "block";
-            }
-            
-            if (mode === "exclude") {
-              excludeSelect.style.display = "block";
-            }
-            
-          });
-          
-        });
-      
-      
-      
-      // =========================
-      // Report Type Toggle
-      // =========================
-      
-      document
-        .querySelectorAll("input[name='reportType']")
-        .forEach(radio => {
-          
-          radio.addEventListener("change", () => {
-            
-            const type =
-              document.querySelector(
-                "input[name='reportType']:checked"
-              ).value;
-            
-            if (type === "statement") {
-              dateRangeBox.style.display = "flex";
-            } else {
-              dateRangeBox.style.display = "none";
-            }
-            
-          });
-          
-        });
-      
-      
-      
-      // =========================
-      // Get Selected Ledgers
-      // =========================
-      
-      function getSelectedLedgers() {
-        
-        const mode =
-          document.querySelector(
-            "input[name='ledgerMode']:checked"
-          ).value;
-        
-        let selected = [...ledgers];
-        
-        if (mode === "custom") {
-          
-          selected =
-            Array.from(
-              includeSelect.selectedOptions
-            ).map(o => o.value);
-          
-        }
-        
-        if (mode === "exclude") {
-          
-          const excluded =
-            Array.from(
-              excludeSelect.selectedOptions
-            ).map(o => o.value);
-          
-          selected =
-            ledgers.filter(
-              l => !excluded.includes(l)
-            );
-          
-        }
-        
-        return selected;
-        
-      }
-      
-      
-      
-      // =========================
-      // Opening Balance
-      // =========================
-      
-      function getOpeningBalance(
-        ledgerName,
-        startDate
-      ) {
-        
-        const txs =
-          JSON.parse(
-            VaultCloud.storage.getItem(ledgerName) || "[]"
-          );
-        
-        let balance = 0;
-        
-        txs.forEach(tx => {
-          
-          if (
-            new Date(tx.date) <
-            new Date(startDate)
-          ) {
-            
-            const amount =
-              Number(tx.amount) || 0;
-            
-            if (
-              tx.type?.toLowerCase() ===
-              "income"
-            ) {
-              balance += amount;
-            }
-            else {
-              balance -= amount;
-            }
-            
-          }
-          
-        });
-        
-        return balance;
-        
-      }
-      
-      
-      
-      // =========================
-      // Transactions In Range
-      // =========================
-      
-      function getTransactionsInRange(
-        ledgerName,
-        startDate,
-        endDate
-      ) {
-        
-        const txs =
-          JSON.parse(
-            VaultCloud.storage.getItem(ledgerName) || "[]"
-          );
-        
-        return txs.filter(tx => {
-          
-          const d =
-            new Date(tx.date);
-          
-          return (
-            d >= new Date(startDate) &&
-            d <= new Date(endDate)
-          );
-          
-        });
-        
-      }
-      
-      
-      
-      // =========================
-      // Add Row
-      // =========================
-      
-      function addRow(
-        description,
-        amount
-      ) {
-        
-        const row =
-          document.createElement("tr");
-        
-        row.innerHTML = `
-            <td>${VaultCloud.escape(description)}</td>
-            <td>${amount.toFixed(2)}</td>
-        `;
-        
-        reportTableBody.appendChild(row);
-        
-      }
-      
-      
-      
-      // =========================
-      // Balance Summary Report
-      // =========================
-      
-      function generateSummary() {
-        
-        reportTableBody.innerHTML = "";
-        
-        let total = 0;
-        
-        const selectedLedgers =
-          getSelectedLedgers();
-        
-        selectedLedgers.forEach(ledger => {
-          
-          const txs =
-            JSON.parse(
-              VaultCloud.storage.getItem(ledger) || "[]"
-            );
-          
-          let balance = 0;
-          
-          txs.forEach(tx => {
-            
-            const amount =
-              Number(tx.amount) || 0;
-            
-            if (
-              tx.type?.toLowerCase() ===
-              "income"
-            ) {
-              balance += amount;
-            }
-            else {
-              balance -= amount;
-            }
-            
-          });
-          
-          total += balance;
-          
-          addRow(
-            ledger,
-            balance
-          );
-          
-        });
-        
-        finalBalanceCell.textContent =
-          total.toFixed(2);
-        
-      }
-      
-      
-      
-      // =========================
-      // Date Statement Report
-      // =========================
-      
-      function generateStatement() {
-        
-        reportTableBody.innerHTML = "";
-        
-        const startDate =
-          startDateInput.value;
-        
-        const endDate =
-          endDateInput.value;
-        
-        if (
-          !startDate ||
-          !endDate
-        ) {
-          
-          alert(
-            "Select Start Date and End Date"
-          );
-          
-          return;
-          
-        }
-        
-        const selectedLedgers =
-          getSelectedLedgers();
-        
-        
-        
-        let openingBalance = 0;
-        
-        selectedLedgers.forEach(ledger => {
-          
-          openingBalance +=
-            getOpeningBalance(
-              ledger,
-              startDate
-            );
-          
-        });
-        
-        let totalIncome = 0;
-        let totalExpense = 0;
-        
-        let closingBalance = openingBalance;
-        
-        addRow(
-          "Opening Balance",
-          openingBalance
-        );
-        
-        
-        
-        let allTransactions = [];
-        
-        selectedLedgers.forEach(ledger => {
-          
-          const txs =
-            getTransactionsInRange(
-              ledger,
-              startDate,
-              endDate
-            );
-          
-          txs.forEach(tx => {
-            
-            allTransactions.push({
-              ledger,
-              ...tx
-            });
-            
-          });
-          
-        });
-        
-        
-        
-        allTransactions.sort(
-          (a, b) =>
-          new Date(a.date) -
-          new Date(b.date)
-        );
-        
-        
-        
-        closingBalance =
-          openingBalance;
-        
-        
-        
-        allTransactions.forEach(tx => {
-          const isCredit =
-            tx.type?.toLowerCase() === "income";
-          
-          const amount =
-            Number(tx.amount) || 0;
-          
-          if (isCredit) {
-            
-            totalIncome += amount;
-            closingBalance += amount;
-            
-            addRow(
-              `${tx.date} • ${tx.ledger} •  ${tx.account} • ${tx.desc || "No Description"} • Income`,
-              amount
-            );
-            
-          } else {
-            
-            totalExpense += amount;
-            closingBalance -= amount;
-            
-            addRow(
-              `${tx.date} • ${tx.ledger} •  ${tx.account} • ${tx.desc || "No Description"} • Expense`,
-              -amount
-            );
-            
-          }
-          
-        });
-        
-        function addSummaryRow(title, amount) {
-          
-          const row =
-            document.createElement("tr");
-          
-          row.innerHTML = `
-        <td><strong>${VaultCloud.escape(title)}</strong></td>
-        <td><strong>${amount.toFixed(2)}</strong></td>
-    `;
-          
-          reportTableBody.appendChild(row);
-          
-        }
-        addSummaryRow("Total Income", totalIncome);
-        addSummaryRow("Total Expense", -totalExpense);
-        addSummaryRow("Closing Balance", closingBalance);
-        const difference = closingBalance - openingBalance;
-        
-        addSummaryRow(
-          difference < 0 ? "Extra Expense" : "Extra Income",
-          difference
-        );
-        
-        finalBalanceCell.textContent =
-          closingBalance.toFixed(2);
-        
-      }
-      
-      
-      
-      // =========================
-      // Generate Button
-      // =========================
-      
-      generateBtn.addEventListener(
-        "click",
-        () => {
-          
-          const reportType =
-            document.querySelector(
-              "input[name='reportType']:checked"
-            ).value;
-          
-          if (
-            reportType === "summary"
-          ) {
-            generateSummary();
-          }
-          else {
-            generateStatement();
-          }
-          
-        }
-      );
-    });
-  </script>
+  <script src="../scripts/advreports.js?v=20261207-preview"></script>
 </body>
 
 </html>

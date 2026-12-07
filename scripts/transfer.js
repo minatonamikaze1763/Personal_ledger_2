@@ -71,15 +71,18 @@ function getSetting(key, fallback) {
   }
   // ✅ Refresh balances table
   function refreshLedgerTable() {
+    const preview = VaultPreview.mount(document.getElementById("ledgerTable"));
     ledgerTableBody.innerHTML = "";
     let total = 0;
-    ledgers.forEach(l => {
+    ledgers.forEach((l, index) => {
       let bal = getLedgerBalance(l);
       total += bal;
       let row = document.createElement("tr");
-      row.innerHTML = `<td>${VaultCloud.escape(l)}</td><td>${bal.toFixed(2)}</td>`;
+      row.innerHTML = `<td data-preview-number>${index + 1}</td><td>${VaultCloud.escape(l)}</td><td>${bal.toFixed(2)}</td>`;
+      VaultPreview.actionCell(row, VaultPreview.ledgerActions(l));
       ledgerTableBody.appendChild(row);
     });
+    preview.capture();
     finalBalanceCell.textContent = total.toFixed(2);
   }
   // ✅ Balance calculation
@@ -193,3 +196,4 @@ function getSetting(key, fallback) {
   });
   
   
+
