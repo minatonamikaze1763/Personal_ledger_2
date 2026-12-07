@@ -18,6 +18,17 @@
   <script src="../vendor/qrcode-generator.js?v=20261207-receipt2"></script>
   <script src="../vendor/receipt-fonts.js?v=20261207-receipt2"></script>
   <script src="../scripts/transaction-receipt.js?v=20261207-amountwords"></script>
+<style>
+#ledgerPeriodForm{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:start;padding:0;border:0;box-shadow:none;background:transparent}
+#ledgerPeriodForm .ledger-period-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+#ledgerPeriodForm .ledger-period-field>label{margin:0}
+#ledgerPeriodForm .ledger-period-field>select,#ledgerPeriodForm .ledger-period-field>input{width:100%;min-width:0;box-sizing:border-box;margin:0}
+#ledgerPeriodForm .ledger-period-submit{grid-column:1/-1;display:flex;justify-content:flex-start}
+#ledgerPeriodForm .ledger-period-submit>button{margin:0}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-selection{grid-column:span 3}
+@media(max-width:1000px){#ledgerPeriodForm{grid-template-columns:repeat(2,minmax(0,1fr))}#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-selection{grid-column:span 1}}
+@media(max-width:600px){#ledgerPeriodForm{grid-template-columns:minmax(0,1fr)}#ledgerPeriodForm .ledger-period-submit>button{width:100%}}
+</style>
 </head>
 <body data-vault-layout="report">
 <header class="vault-shell">
@@ -129,13 +140,13 @@
     <section class="report-filter">
       <h3>Ledger transactions report</h3>
       <form id="ledgerPeriodForm">
-        <label for="ledgerPeriodMode">Report type</label>
-        <select id="ledgerPeriodMode"><option value="single">Single ledger</option><option value="multi">Multi ledger</option></select>
-        <label for="ledgerPeriodSelection">Select ledger(s)</label>
-        <select id="ledgerPeriodSelection" required></select>
-        <label for="ledgerPeriodStart">From date</label><input type="date" id="ledgerPeriodStart" required>
-        <label for="ledgerPeriodEnd">To date</label><input type="date" id="ledgerPeriodEnd" required>
-        <button class="report-btn primary" type="submit">Generate Report</button>
+        <div class="ledger-period-field"><label for="ledgerPeriodMode">Report type</label>
+        <select id="ledgerPeriodMode"><option value="single">Single ledger</option><option value="multi">Multi ledger</option></select></div>
+        <div class="ledger-period-field ledger-period-selection"><label for="ledgerPeriodSelection">Select ledger(s)</label>
+        <select id="ledgerPeriodSelection" required></select></div>
+        <div class="ledger-period-field"><label for="ledgerPeriodStart">From date</label><input type="date" id="ledgerPeriodStart" required></div>
+        <div class="ledger-period-field"><label for="ledgerPeriodEnd">To date</label><input type="date" id="ledgerPeriodEnd" required></div>
+        <div class="ledger-period-submit"><button class="report-btn primary" type="submit">Generate Report</button></div>
       </form>
       <p id="ledgerPeriodStatus" role="status"></p>
       <div id="ledgerPeriodResults"></div>
