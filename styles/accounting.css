@@ -9,3 +9,6 @@
 .accounting-page #module{overflow:hidden;text-overflow:ellipsis}
 .accounting-page .vault-status{position:static;max-width:none;width:max-content;max-width:100%;margin:0 0 14px;box-shadow:none;overflow-wrap:anywhere}
 @media(max-width:680px){.accounting-page .report-filter .accounting-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.accounting-page .report-filter .accounting-grid>label:first-child{grid-column:1/-1}.accounting-page .report-filter .accounting-grid>label>input,.accounting-page .report-filter .accounting-grid>label>select{font-size:16px}}
+
+/* Report summary labels use the VaultSphere accent for readability. */
+.report-table-section .section-header #summary { color: var(--gold2, #f0cb55); font-weight: 600; margin-top: 6px; }
