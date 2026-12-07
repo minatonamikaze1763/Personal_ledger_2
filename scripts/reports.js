@@ -11,6 +11,40 @@ document.addEventListener("vault-ready", () => {
   let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
   
   const cached = new Map(ledgers.map(name => [name, JSON.parse(VaultCloud.storage.getItem(name) || "[]")]));
+  const searchForm = document.getElementById("transactionLookup");
+  if (searchForm) {
+    const input = document.getElementById("transactionQuery");
+    const table = document.getElementById("transactionSearchTable");
+    const results = document.getElementById("transactionSearchResults");
+    const status = document.getElementById("transactionSearchStatus");
+    const txPreview = VaultPreview.mount(table);
+    searchForm.addEventListener("submit", event => {
+      event.preventDefault();
+      const query = input.value.trim().toLowerCase();
+      if (!query) { results.hidden = true; status.textContent = "Enter a transaction number or description."; return; }
+      const matches = [];
+      for (const [ledger, entries] of cached) {
+        if (!Array.isArray(entries)) continue;
+        for (const tx of entries) {
+          const id = VaultCloud.transactionId(tx) || "";
+          if (id.toLowerCase().includes(query) || String(tx.desc || "").toLowerCase().includes(query)) matches.push({ledger,tx,id});
+        }
+      }
+      matches.sort((a,b) => String(b.tx.date || "").localeCompare(String(a.tx.date || "")));
+      table.tBodies[0].replaceChildren();
+      for (const {ledger,tx,id} of matches) {
+        const row = document.createElement("tr");
+        const values = [id || "Pending",ledger,tx.date,tx.account,tx.type,Number(tx.amount || 0).toFixed(2),tx.desc];
+        row.insertCell().setAttribute("data-preview-number","");
+        for (const v of values) row.insertCell().textContent = String(v ?? "");
+        VaultPreview.actionCell(row,VaultPreview.transactionActions(ledger,tx));
+        table.tBodies[0].append(row);
+      }
+      results.hidden = false;
+      txPreview.capture();
+      status.textContent = matches.length + (matches.length === 1 ? " matching transaction" : " matching transactions") + " across all ledgers.";
+    });
+  }
   // Populate both dropdowns
   function populateDropdowns() {
     includeSelect.innerHTML = "";
