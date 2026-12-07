@@ -7,15 +7,15 @@
   
   <title>Advanced Reports</title>
   
-  <script src="../scripts/auth.js"></script>
+  <script src="../scripts/cloud.js" defer></script>
   
   <link rel="stylesheet" href="../styles/style.css">
   <link rel="stylesheet" href="../styles/reports.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
+  
+  
+  
   <style>
     .date-range-box {
       display: none;
@@ -52,9 +52,10 @@
 </head>
 
 <body>
+<div class="vault-account-bar"><span>VAULT LEDGER · NDC CLOUD</span><button type="button" onclick="VaultCloud.logout()">Sign out</button></div>
   
   <nav class="navbar">
-    <h1 class="nav-brand">Vault Ledger</h1>
+    <h1 class="nav-brand">VAULT <span>LEDGER</span><small>NEXT DIMENSION CUSTOMS</small></h1>
     
     <button class="hamburger" id="hamburger">
       ☰
@@ -70,31 +71,7 @@
       <li><a href="../Routes/settings.html" class="">Settings</a></li>
     </ul>
   </nav>
-  <div class="theme-selector" style="display: none;">
-    <label for="themeSelect">🎨 Theme:</label>
-    <select id="themeSelect">
-      <option value="light">🌞 Light</option>
-      <option value="dark">🌙 Dark</option>
-      <option value="blue">🔵 Blue</option>
-      <option value="green">🟢 Green</option>
-      <option value="sunset">🌅 Sunset</option>
-      <option value="neon">💡 Neon</option>
-      <option value="pastel">🎨 Pastel</option>
-      <option value="coffee">☕ Coffee</option>
-      <option value="solarized">🌐 Solarized</option>
-      <option value="purple">💜 Purple</option>
-      <option value="mono">⚪ Mono</option>
-      <option value="gradient">🌈 Gradient</option>
-      <option value="rose">🌹 Rose</option>
-      <option value="aqua">💧 Aqua</option>
-      <option value="forest">🌲 Forest</option>
-      <option value="gold">🥇 Gold</option>
-      <option value="silver">🥈 Silver</option>
-      <option value="crimson">❤️ Crimson</option>
-      <option value="indigo">🔮 Indigo</option>
-      <option value="cyberpunk">⚡ Cyberpunk</option>
-    </select>
-  </div>
+  
   
   <main class="report-main">
     
@@ -172,16 +149,8 @@
         Generate Report
         
       </button>
-      <button id="downloadPngBtn" class="export-btn">
       
-        <i class="fa-solid fa-image"></i>
-        Download as PNG
-        
-      </button>
-      <button id="downloadPdfBtn" class="export-btn">
-        <i class="fa-solid fa-file-pdf"></i>
-        Download as PDF
-      </button>
+      
     </section>
     
     <section class="report-table-section">
@@ -223,7 +192,7 @@
     
   </main>
   
-  <script src="../scripts/utilitys.js"></script>
+  <script src="../scripts/navigation.js" defer></script>
   <script type="text/javascript" charset="utf-8">
     document.addEventListener("DOMContentLoaded", () => {
       
@@ -720,320 +689,13 @@
       
       
       
-      // =========================
-      // Download PNG
-      // =========================
-      
-      document
-        .getElementById("downloadPngBtn")
-        .addEventListener(
-          "click",
-          () => {
-            
-            const table =
-              document.getElementById(
-                "reportTable"
-              );
-            
-            html2canvas(
-              table, { scale: 2 }
-            ).then(canvas => {
-              
-              const link =
-                document.createElement("a");
-              
-              link.download =
-                "advanced-report.png";
-              
-              link.href =
-                canvas.toDataURL(
-                  "image/png"
-                );
-              
-              link.click();
-              
-            });
+    });
             
           }
         );
       
     });
     
-    document
-      .getElementById("downloadPdfBtn")
-      .addEventListener("click", () => {
-        const startDateInput =
-          document.getElementById("startDate");
-        
-        const endDateInput =
-          document.getElementById("endDate");
-        
-        const pdf =
-          new window.jspdf.jsPDF(
-            "p",
-            "mm",
-            "a4"
-          );
-        
-        const reportType =
-          document.querySelector(
-            "input[name='reportType']:checked"
-          ).value;
-        
-        const now =
-          new Date();
-        
-        let y = 15;
-        
-        pdf.setFontSize(18);
-        pdf.text(
-          "Advanced Report",
-          14,
-          y
-        );
-        
-        y += 10;
-        
-        pdf.setFontSize(11);
-        
-        if (reportType === "statement") {
-          
-          pdf.text(
-            "Report Type: Date Range Statement",
-            14,
-            y
-          );
-          
-          y += 7;
-          
-          pdf.text(
-            `From: ${startDateInput.value}`,
-            14,
-            y
-          );
-          
-          y += 7;
-          
-          pdf.text(
-            `To: ${endDateInput.value}`,
-            14,
-            y
-          );
-          
-          y += 7;
-          
-        } else {
-          
-          pdf.text(
-            "Report Type: Ledger Balance",
-            14,
-            y
-          );
-          
-          y += 7;
-          
-        }
-        
-        pdf.text(
-          `Generated On: ${now.toLocaleString()}`,
-          14,
-          y
-        );
-        
-        y += 10;
-        
-        const rows = [];
-        
-        let rowNumber = 1;
-        
-        document
-          .querySelectorAll("#reportTable tbody tr")
-          .forEach(row => {
-            
-            const cols = row.querySelectorAll("td");
-            
-            if (cols.length >= 2) {
-              
-              rows.push([
-                rowNumber++,
-                cols[0].innerText,
-                cols[1].innerText
-              ]);
-              
-            }
-            
-          });
-        let openingBalance = "0.00";
-        let totalIncome = "0.00";
-        let totalExpense = "0.00";
-        let closingBalance =
-          document.getElementById(
-            "finalBalance"
-          ).innerText;
-        
-        let extraLabel =
-          "Extra Income";
-        
-        let extraAmount =
-          "0.00";
-        
-        if (reportType === "statement") {
-          
-          openingBalance =
-            rows[0]?.[2] || "0.00";
-          const summaryRows =
-            rows.slice(-4);
-          
-          totalIncome =
-            summaryRows[0]?.[2] || "0.00";
-          
-          totalExpense =
-            summaryRows[1]?.[2] || "0.00";
-          
-          closingBalance =
-            summaryRows[2]?.[2] || "0.00";
-          
-          extraLabel =
-            summaryRows[3]?.[1] || "Extra Income";
-          
-          extraAmount =
-            summaryRows[3]?.[2] || "0.00";
-          rows.splice(-4);
-        }
-        
-        pdf.autoTable(
-          
-          {
-            head: [
-              [
-                "Sl.No",
-                "Description",
-                "Amount"
-              ]
-            ],
-            
-            body: rows,
-            
-            startY: y,
-            
-            theme: "grid",
-            
-            margin: {
-              top: 15,
-              bottom: 20,
-              left: 10,
-              right: 10
-            },
-            
-            styles: {
-              fontSize: 9,
-              cellPadding: 3
-            },
-            
-            headStyles: {
-              fillColor: [
-                156,
-                39,
-                176
-              ]
-            },
-            
-            didDrawPage: function(data) {
-              
-             /* pdf.setFontSize(10);
-              
-              pdf.text(
-                `Page ${data.pageNumber}`,
-                pdf.internal.pageSize.width - 30,
-                pdf.internal.pageSize.height - 8
-              );
-              */
-            }
-            
-          }
-        );
-        
-        if (reportType === "statement") {
-          
-          const summaryStartY =
-            pdf.lastAutoTable.finalY + 10;
-          
-          pdf.autoTable(
-          {
-            startY: summaryStartY,
-            
-            head: [
-              [
-                "Summary",
-                "Amount"
-              ]
-            ],
-            
-            body: [
-              
-              [
-                "Opening Balance",
-                openingBalance
-              ],
-              
-              [
-                "Total Income",
-                totalIncome
-              ],
-              
-              [
-                "Total Expense",
-                totalExpense
-              ],
-              
-              [
-                "Closing Balance",
-                closingBalance
-              ],
-              
-              [
-                extraLabel,
-                extraAmount
-              ]
-              
-            ],
-            
-            theme: "grid",
-            
-            styles: {
-              fontStyle: "bold"
-            },
-            
-            headStyles: {
-              fillColor: [
-                76,
-                175,
-                80
-              ]
-            }
-            
-          });
-          
-        }
-        const totalPages = pdf.internal.getNumberOfPages();
-        
-        for (let i = 1; i <= totalPages; i++) {
-          
-          pdf.setPage(i);
-          
-          pdf.setFontSize(10);
-          
-          pdf.text(
-            `Page ${i}/${totalPages}`,
-            pdf.internal.pageSize.width - 30,
-            pdf.internal.pageSize.height - 8
-          );
-          
-        }
-        pdf.save(
-          "advanced-report.pdf"
-        );
-      });
   </script>
 </body>
 
