@@ -35,9 +35,13 @@
       if (!text) return;
       const group = document.createElement("div");
       if (wide) group.className = "profile-address";
+      if (label === "Email" || label === "Business email") {
+        group.classList.add("profile-email");
+      }
       const term = document.createElement("dt"), detail = document.createElement("dd");
       term.textContent = label;
       detail.textContent = text;
+      if (group.classList.contains("profile-email")) detail.title = text;
       group.append(term, detail);
       fields.append(group);
     }
