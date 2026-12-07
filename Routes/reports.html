@@ -126,6 +126,81 @@
        
 
   
+    <section class="report-filter">
+      <h3>Ledger transactions report</h3>
+      <form id="ledgerPeriodForm">
+        <label for="ledgerPeriodMode">Report type</label>
+        <select id="ledgerPeriodMode"><option value="single">Single ledger</option><option value="multi">Multi ledger</option></select>
+        <label for="ledgerPeriodSelection">Select ledger(s)</label>
+        <select id="ledgerPeriodSelection" required></select>
+        <label for="ledgerPeriodStart">From date</label><input type="date" id="ledgerPeriodStart" required>
+        <label for="ledgerPeriodEnd">To date</label><input type="date" id="ledgerPeriodEnd" required>
+        <button class="report-btn primary" type="submit">Generate Report</button>
+      </form>
+      <p id="ledgerPeriodStatus" role="status"></p>
+      <div id="ledgerPeriodResults"></div>
+    </section>
+<script>
+document.addEventListener("vault-ready", () => {
+  const byId = id => document.getElementById(id);
+  const form = byId("ledgerPeriodForm"), mode = byId("ledgerPeriodMode"), selection = byId("ledgerPeriodSelection");
+  const start = byId("ledgerPeriodStart"), end = byId("ledgerPeriodEnd"), status = byId("ledgerPeriodStatus"), results = byId("ledgerPeriodResults");
+  const today = new Date();
+  const localDate = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
+  start.value = end.value = localDate(today);
+  const names = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
+  names.forEach(name => selection.add(new Option(name,name)));
+  mode.addEventListener("change", () => {
+    selection.multiple = mode.value === "multi";
+    selection.size = selection.multiple ? Math.min(6,Math.max(2,names.length)) : 1;
+    if (!selection.multiple && selection.selectedIndex < 0 && names.length) selection.selectedIndex = 0;
+  });
+  const money = n => n.toFixed(2);
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const selected = Array.from(selection.selectedOptions, option => option.value);
+    if (!selected.length || start.value > end.value) {
+      status.textContent = "Select ledger(s) and a valid date range."; return;
+    }
+    results.replaceChildren();
+    selected.forEach((name,index) => {
+      const entries = JSON.parse(VaultCloud.storage.getItem(name) || "[]");
+      const ordered = entries.slice().sort((a,b) => new Date(a.date)-new Date(b.date));
+      const day = tx => String(tx.date || "").slice(0,10);
+      const amount = tx => Number(tx.amount) || 0;
+      const change = tx => tx.type === "income" ? amount(tx) : tx.type === "expense" ? -amount(tx) : 0;
+      const opening = ordered.filter(tx => day(tx) && day(tx)<start.value).reduce((sum,tx)=>sum+change(tx),0);
+      const rows = ordered.filter(tx => day(tx)>=start.value && day(tx)<=end.value);
+      let balance = opening, debit = 0, credit = 0;
+      const section = document.createElement("section"); section.className = "report-table-section";
+      const title = document.createElement("h2"); title.textContent = name;
+      const summary = document.createElement("p");
+      const wrapper = document.createElement("div"); wrapper.className = "table-scroll";
+      const table = document.createElement("table"); table.className = "report-table"; table.id = "ledger-period-"+(index+1);
+      table.innerHTML = '<thead><tr><th>Sl.No</th><th>Transaction ID</th><th>Date</th><th>Account</th><th>Description</th><th>Type</th><th>Debit</th><th>Credit</th><th>Closing Balance</th><th data-export-ignore>Actions</th></tr></thead><tbody></tbody>';
+      wrapper.append(table); section.append(title,summary,wrapper); results.append(section);
+      const preview = VaultPreview.mount(table);
+      table.tBodies[0].replaceChildren();
+      rows.forEach(tx => {
+        const isDebit = tx.type === "expense", isCredit = tx.type === "income";
+        if (isDebit) debit += amount(tx);
+        if (isCredit) credit += amount(tx);
+        balance += change(tx);
+        const row = table.tBodies[0].insertRow();
+        row.insertCell().setAttribute("data-preview-number","");
+        const desc = String(tx.desc || "") + (tx.transactionType === "linked-transaction" ? (tx.transferredFrom === name ? " · to Ledger: "+tx.transferredTo : " · from Ledger: "+tx.transferredFrom) : "");
+        const values = [VaultCloud.transactionId(tx)||"Pending",tx.date,tx.account,desc,isDebit?"Debit":isCredit?"Credit":tx.type,isDebit?"-"+money(amount(tx)):"-",isCredit?"+"+money(amount(tx)):"-",money(balance)];
+        values.forEach((value,i) => {const cell = row.insertCell(); cell.textContent = String(value ?? ""); if(i===6 && isDebit) cell.className="expense-label"; if(i===7 && isCredit) cell.className="income-label";});
+        VaultPreview.actionCell(row, VaultPreview.transactionActions(name,tx));
+      });
+      summary.textContent = start.value+" to "+end.value+" · Opening balance: "+money(opening)+" · Debit: "+money(debit)+" · Credit: "+money(credit)+" · Closing balance: "+money(balance);
+      preview.capture();
+    });
+    status.textContent = selected.length+" ledger report(s) generated.";
+  });
+});
+</script>
+
 </main>
 <script src="../scripts/navigation.js?v=20261207-global-layout" defer></script>
   <script src="../scripts/reports.js?v=20261207-transaction-search"></script>
