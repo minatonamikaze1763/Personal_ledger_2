@@ -54,7 +54,7 @@ function addLine(){const div=document.createElement("div");div.className="accoun
 function open(k,record=null){if(k==="approvals")k="approval";if(k==="recurring")k="schedule";if(k==="funds")k="funds-receipt";kind=k;selected=record;const simple=["centre","year","reconciliation"].includes(k);$("dialogTitle").textContent="New "+k.replaceAll("-"," ");$("formError").textContent="";$("lines").innerHTML="";
  let h=k==="centre"?input("name","Cost centre","text","required maxlength=80"):k==="year"?input("year","Year starting April","number","required min=1900 max=2200"):input("date","Date","date","required value="+today());
  if(k==="reconciliation")h+=select("ledger","Bank ledger",banks())+input("statement","Statement closing balance (₹)","number","required step=0.01")+input("reference","Statement reference","text","required maxlength=120");
- if(!simple){h+=input("description","Description","text","required maxlength=300")+input("reference","Reference / UTR","text","maxlength=120")+select("entryCentre","Cost centre",option("","None")+book.centres.map(c=>option(c)).join(""))+input("proof","Payment proof (image/PDF, max 120 KB)","file",'accept="image/png,image/jpeg,image/webp,application/pdf"');
+ if(!simple){h+=input("description","Description","text","required maxlength=300")+input("reference","Reference / UTR","text","maxlength=120")+select("entryCentre","Cost centre",option("","None")+book.centres.map(c=>option(c)).join(""))+input("proof","Payment proof (images auto-compressed; PDFs max 120 KB)","file",'accept="image/png,image/jpeg,image/webp,application/pdf"');
  if(!["journal","approval","schedule"].includes(k)){if(!record)h+=input("party",k==="asset"?"Asset name":"Party / investor","text","required maxlength=120");h+=amount();}
  if(["receivable","payable"].includes(k))h+=input("due","Due date","date","required")+select("counter","Income / expense account",accounts());
  if(["settlement","investor","asset","gst","funds-receipt","funds-return"].includes(k))h+=select("ledger","Bank / cash ledger",banks());
@@ -72,7 +72,7 @@ function open(k,record=null){if(k==="approvals")k="approval";if(k==="recurring")
  $("entryDialog").showModal();
 }
 const val=n=>$(n)?.value||"", num=n=>E.money(val(n)), chosen=n=>JSON.parse(val(n));
-async function proof(field="proof"){const f=$(field)?.files[0];if(!f)return undefined;if(f.size>120000||!["image/png","image/jpeg","image/webp","application/pdf"].includes(f.type))throw Error("Select an image or PDF under 120 KB.");return {name:f.name.slice(0,150),data:await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f);})};}
+async function proof(field="proof"){const f=await VaultAttachments.selectedFile($(field));if(!f)return undefined;if(f.size>120000||!["image/png","image/jpeg","image/webp","application/pdf"].includes(f.type))throw Error("Select an image or PDF under 120 KB.");return {name:f.name.slice(0,150),data:await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f);})};}
 async function save(event){event.preventDefault();if(busy||(!VaultCloud.isOwner&&!(kind==="approval"&&VaultCloud.can("entries"))))return;busy=true;const submit=event.target.querySelector('[type=submit]');submit.disabled=true;try{
  const next=structuredClone(book);
  if(kind==="centre")next.centres.push(val("name").trim());
