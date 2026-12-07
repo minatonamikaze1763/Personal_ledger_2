@@ -100,6 +100,8 @@
     if (this === nativeStorage && isDataKey(String(key))) { if (!ready) throw new Error("Vault data is not loaded. Sign in first."); delete state[String(key)]; schedule(); return; }
     return originalRemove.call(this, key);
   };
+  // Keep the historical browser data available only for an explicit authenticated import.
+  // Never expose previously stored ledgers to the new account automatically.
   function authUI() {
     const overlay = document.createElement("div");
     overlay.id = "vault-auth-overlay";
