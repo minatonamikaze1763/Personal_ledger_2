@@ -201,6 +201,7 @@ document.addEventListener("vault-ready", () => {
       status.textContent = "Select ledger(s) and a valid date range."; return;
     }
     results.replaceChildren();
+    const totals = {opening:0,debit:0,credit:0,closing:0};
     selected.forEach((name,index) => {
       const entries = JSON.parse(VaultCloud.storage.getItem(name) || "[]");
       const ordered = entries.slice().sort((a,b) => new Date(a.date)-new Date(b.date));
@@ -232,6 +233,7 @@ document.addEventListener("vault-ready", () => {
         values.forEach((value,i) => {const cell = row.insertCell(); cell.textContent = String(value ?? ""); if(i===6 && isDebit) cell.className="expense-label"; if(i===7 && isCredit) cell.className="income-label";});
         VaultPreview.actionCell(row, VaultPreview.transactionActions(name,tx));
       });
+      totals.opening += opening; totals.debit += debit; totals.credit += credit; totals.closing += balance;
       const period = document.createElement("p"); period.className = "vault-report-period";
       period.textContent = "Report period: " + start.value + " — " + end.value;
       const metrics = document.createElement("dl"); metrics.className = "vault-stat-grid";
@@ -245,6 +247,21 @@ document.addEventListener("vault-ready", () => {
       summary.append(period,metrics);
       preview.capture();
     });
+    if (mode.value === "multi") {
+      const combined = document.createElement("section"); combined.className = "report-table-section";
+      const heading = document.createElement("h2"); heading.className = "vault-ledger-heading"; heading.textContent = "All ledgers summary";
+      const period = document.createElement("p"); period.className = "vault-report-period";
+      period.textContent = selected.length + " selected ledger(s) · " + start.value + " — " + end.value;
+      const metrics = document.createElement("dl"); metrics.className = "vault-stat-grid";
+      const currency = new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"});
+      [["Total opening balance",totals.opening,"neutral"],["Total debit",totals.debit,"debit"],["Total credit",totals.credit,"credit"],["Total closing balance",totals.closing,"closing"]].forEach(([label,amount,tone])=>{
+        const item=document.createElement("div"); item.className="vault-stat vault-stat-"+tone;
+        const term=document.createElement("dt"); term.textContent=label;
+        const value=document.createElement("dd"); value.textContent=currency.format(amount);
+        item.append(term,value); metrics.append(item);
+      });
+      combined.append(heading,period,metrics); results.prepend(combined);
+    }
     status.textContent = selected.length+" ledger report(s) generated.";
   });
 });
