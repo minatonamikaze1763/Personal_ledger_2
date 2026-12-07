@@ -127,7 +127,7 @@
     <label><strong><i class="fa-solid fa-filter"></i> Filter:</strong></label>
     
     <div class="filter-row">
-      <input type="text" id="searchDesc" placeholder="Search Description" oninput="applyFilters()" />
+      <input type="text" id="searchDesc" placeholder="Search description or transaction ID" oninput="applyFilters()" />
     </div>
     
     <div class="filter-row">
@@ -201,12 +201,14 @@
   <div class="changes-container">
     <button onclick="undoChange()"><i class="fa-solid fa-undo"></i> Undo Last Action</button>
     <button onclick="redoChange()"><i class="fa-solid fa-redo"></i> Redo Last Action</button>
+    <button type="button" id="exportLedgerTransactions"><i class="fa-solid fa-file-csv"></i> Export transactions (CSV)</button>
   </div>
   <div class="table-wrapper">
-    <table>
+    <table id="ledgerTransactionTable">
       <thead>
         <tr>
           <th>Sl.No</th>
+          <th class="transaction-id">Transaction ID</th>
           <th>Date <span class="sort-indicator" data-col="date">⇅</span></th>
           <th>Account <span class="sort-indicator" data-col="account">⇅</span></th>
           <th>Description <span class="sort-indicator" data-col="description">⇅</span></th>
@@ -214,7 +216,7 @@
           <th>Debit <span class="sort-indicator" data-col="amount">⇅</span></th>
           <th>Credit <span class="sort-indicator" data-col="amount">⇅</span></th>
           <th>Closing Balance</th>
-          <th>Actions</th>
+          <th data-export-ignore>Actions</th>
         </tr>
       </thead>
       <tbody id="tableBody"></tbody>

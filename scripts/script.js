@@ -247,6 +247,7 @@ ${ entry.type === 'income' ? '+' + entry.amount.toFixed(2) : '-' }
     if (entry.type === "opening") row.querySelector(".actions")?.replaceChildren();
     row.querySelector(".edit-entry")?.addEventListener("click", () => editEntry(entry.id));
     row.querySelector(".delete-btn")?.addEventListener("click", () => deleteEntry(entry.id, entry.desc));
+    VaultCloud.attachTransactionId(row, entry);
     table.appendChild(row);
   });
   
@@ -366,6 +367,7 @@ function renderTable(data = ledger, showRecurringOnly = false) {
     if (entry.type === "opening") row.querySelector(".actions")?.replaceChildren();
     row.querySelector(".edit-entry")?.addEventListener("click", () => editEntry(entry.id));
     row.querySelector(".delete-btn")?.addEventListener("click", () => deleteEntry(entry.id, entry.desc));
+    VaultCloud.attachTransactionId(row, entry);
     table.appendChild(row);
   });
   
@@ -772,7 +774,7 @@ function applyFilters() {
   const selectedAccount = document.getElementById('filter-accounts').value;
   
   const filtered = ledger.filter(entry => {
-    const matchesDesc = desc ? entry.desc.toLowerCase().includes(desc) : true;
+    const matchesDesc = desc ? String(entry.desc || '').toLowerCase().includes(desc) || VaultCloud.transactionId(entry).toLowerCase().includes(desc) : true;
     const matchesType = type ? entry.type === type : true;
     const matchesStart = startDate ? entry.date >= startDate : true;
     const matchesEnd = endDate ? entry.date <= endDate : true;
@@ -1640,6 +1642,7 @@ document.addEventListener("vault-ready", async function() {
   
   fileName = currentLedgerKey;
   document.getElementById("filename").value = fileName;
+  document.getElementById("exportLedgerTransactions").addEventListener("click", () => VaultCloud.exportTransactions(document.getElementById("ledgerTransactionTable"), currentLedgerKey + "-transactions"));
   
   setToday();
   setDeafults()

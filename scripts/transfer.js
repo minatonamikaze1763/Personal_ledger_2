@@ -169,7 +169,7 @@ function getSetting(key, fallback) {
     VaultCloud.storage.setItem(to, JSON.stringify(toData));
     
     const saved = await VaultCloud.flush();
-    if (saved) alert(`Transferred ${amount} (${acc}) from ${from} ➝ ${to}`);
+    if (saved) alert(`Transferred ${amount} (${acc}) from ${from} ➝ ${to}\nDebit ID: ${VaultCloud.transactionId(txOut) || "Pending"}\nCredit ID: ${VaultCloud.transactionId(txIn) || "Pending"}`);
     
     transferForm.reset();
     populateAccounts();

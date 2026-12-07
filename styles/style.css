@@ -942,3 +942,7 @@ th,td { padding:12px 14px; border-bottom:1px solid #453c2b!important; }
 .navbar { top: 50px!important; }
 body { padding-top:160px!important; }
 input[type=radio],input[type=checkbox] { min-height:0!important; width:auto!important; accent-color:#d9b75d; padding:0!important; }
+
+/* Public transaction numbers are consistently readable in every transaction table. */
+th.transaction-id,td.transaction-id { font-variant-numeric:tabular-nums; font-family:"DM Sans",sans-serif; white-space:nowrap; color:#eac875; font-weight:600; }
+#exportAccountTransactions { margin-bottom:12px; }

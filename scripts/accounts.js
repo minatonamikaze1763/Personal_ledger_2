@@ -77,6 +77,7 @@ document.addEventListener("vault-ready", () => {
             <td>${(parseFloat(tx.amount) || 0).toFixed(2)}</td>
             <td>${VaultCloud.escape(tx.desc || "")}</td>
           `;
+          VaultCloud.attachTransactionId(row, tx);
           transactionTableBody.appendChild(row);
         }
       });
@@ -90,6 +91,7 @@ document.addEventListener("vault-ready", () => {
   });
   
   reportBtn.addEventListener("click", generateTransactionReport);
+  document.getElementById("exportAccountTransactions").addEventListener("click", () => VaultCloud.exportTransactions(document.getElementById("transactionTable"), "account-transactions"));
   
   // Initial load
   populateAccounts();

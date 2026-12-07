@@ -7,6 +7,82 @@
   const token = () => sessionStorage.getItem(AUTH_KEY) || "";
   let ready = false, revision = 0, flushing = null, pending = false, suspended = false, lastError = "", writeTimer = 0;
   const state = Object.create(null);
+  const assignedNumbers = new Map();
+  const validTransactionId = value => typeof value === "string" && /^TRAN\d{7}$/.test(value);
+  function transactionIdentity(entry) {
+    return JSON.stringify([entry.id, entry.transactionType === "linked-transaction" ? String(entry.type).toLowerCase() : "entry"]);
+  }
+  function transactionId(entry) {
+    return entry && typeof entry.id === "string" ? assignedNumbers.get(transactionIdentity(entry)) || "" : "";
+  }
+  function attachTransactionId(row, entry) {
+    const cell = document.createElement("td");
+    cell.className = "transaction-id";
+    if (typeof entry.id === "string") {
+      cell.dataset.transactionKey = transactionIdentity(entry);
+      cell.textContent = transactionId(entry) || "Pending";
+    } else {
+      cell.textContent = "—"; // Calculated opening-balance row, not an actual transaction.
+    }
+    row.insertBefore(cell, row.cells[1] || null);
+  }
+  function normalizeEntries(entries) {
+    if (!Array.isArray(entries)) return entries;
+    return entries.map(entry => {
+      if (!entry || typeof entry !== "object" || typeof entry.id !== "string") return entry;
+      const id = transactionId(entry);
+      if (id && entry.transactionId !== id) return { ...entry, transactionId: id };
+      return entry;
+    });
+  }
+  function applyAssignments(assignments) {
+    if (!Array.isArray(assignments)) return;
+    for (const pair of assignments) {
+      if (Array.isArray(pair) && typeof pair[0] === "string" && validTransactionId(pair[1])) assignedNumbers.set(pair[0], pair[1]);
+    }
+    for (const name of parse(state.ledgers, [])) {
+      const entries = parse(state[name], []);
+      state[name] = JSON.stringify(normalizeEntries(entries));
+    }
+    for (const cell of document.querySelectorAll("[data-transaction-key]")) {
+      cell.textContent = assignedNumbers.get(cell.dataset.transactionKey) || "Pending";
+    }
+  }
+  function csvCell(value) {
+    let text = String(value ?? "").trim();
+    // Prevent spreadsheet formula execution for user-entered descriptions/accounts.
+    if (/^[=+\-@]/.test(text) && !/^[+-]?\d+(?:\.\d+)?$/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+  async function exportTransactions(table, filename) {
+    if (!table || !ready) return;
+    if (!await flush()) { alert("Please resolve the cloud save error before exporting."); return; }
+    if (Array.from(table.querySelectorAll("[data-transaction-key]")).some(cell => !validTransactionId(cell.textContent))) {
+      alert("Transaction IDs are not confirmed by the server yet. Please try again after syncing.");
+      return;
+    }
+    const rows = Array.from(table.querySelectorAll("tbody tr"));
+    if (!rows.length) { alert("No transactions to export."); return; }
+    const header = table.querySelector("thead tr");
+    const csvRow = row => Array.from(row.cells)
+      .filter(cell => !cell.classList.contains("actions") && !cell.hasAttribute("data-export-ignore"))
+      .map(cell => {
+        const clone = cell.cloneNode(true);
+        clone.querySelectorAll(".sort-indicator").forEach(n => n.remove());
+        return csvCell(clone.textContent === "—" ? "" : clone.textContent);
+      }).join(",");
+    const csv = [csvRow(header), ...rows.map(csvRow)].join("\r\n");
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = String(filename || "transactions").replace(/[\\/:*?"<>|]/g, "_") + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   const oldValue = key => { try { return window.localStorage.getItem(key); } catch { return null; } };
   const validName = key => typeof key === "string" && !!key.trim() && key.length <= 80 && !LEGACY_KEYS.includes(key) && !["__proto__", "constructor", "prototype", "lastSavedTxnCount"].includes(key);
   function parse(value, fallback) { try { return JSON.parse(value) ?? fallback; } catch { return fallback; } }
@@ -33,7 +109,13 @@
     suspended = true;
     Object.keys(state).forEach(key => delete state[key]);
     state.ledgers = JSON.stringify(snapshot.ledgers || []);
-    for (const name of snapshot.ledgers || []) state[name] = JSON.stringify((snapshot.data || {})[name] || []);
+    assignedNumbers.clear();
+    for (const name of snapshot.ledgers || []) {
+      const entries = (snapshot.data || {})[name] || [];
+      for (const entry of entries) if (validTransactionId(entry.transactionId)) assignedNumbers.set(transactionIdentity(entry), entry.transactionId);
+      state[name] = JSON.stringify(entries);
+    }
+    applyAssignments(snapshot.transactionIds);
     state.currentLedgerKey = snapshot.currentLedgerKey || (snapshot.ledgers || [])[0] || "";
     state.vaultSettings = JSON.stringify(snapshot.settings || {});
     state.lastSelectedAccount = snapshot.lastSelectedAccount || "";
@@ -64,6 +146,7 @@
         try {
           const result = await api("/state", "PUT", snapshot());
           revision = result.revision;
+          applyAssignments(result.transactionIds);
           lastError = "";
           banner("Saved securely to NDC Cloud");
           const retry = document.getElementById("vault-retry");
@@ -94,6 +177,10 @@
     setItem(key, value) {
       if (!ready) throw new Error("Vault data is not loaded. Sign in first.");
       key = String(key); value = String(value);
+      if (!LEGACY_KEYS.includes(key)) {
+        const entries = parse(value, null);
+        if (Array.isArray(entries)) value = JSON.stringify(normalizeEntries(entries));
+      }
       if (state[key] === value) return;
       state[key] = value; schedule();
     },
@@ -141,7 +228,7 @@
     if (result.revision === 0 && oldHasData) {
       const approve = confirm("Existing browser ledgers were found. Import them securely into this account? They will not be deleted from this device.");
       if (approve) {
-        try { const saved = await api("/state", "PUT", { ...old, revision: 0 }); view({ ...old, revision: saved.revision }); }
+        try { const saved = await api("/state", "PUT", { ...old, revision: 0 }); view({ ...old, revision: saved.revision, transactionIds: saved.transactionIds }); }
         catch (err) { throw new Error("Legacy import failed: " + err.message); }
       } else { view(result); }
     } else { view(result); }
@@ -152,6 +239,6 @@
     try { if (!token()) throw new Error("Sign in required"); await load(); document.documentElement.classList.remove("vault-loading"); document.dispatchEvent(new Event("vault-ready")); }
     catch (error) { sessionStorage.removeItem(AUTH_KEY); document.documentElement.classList.remove("vault-loading"); authUI(); if (error.message !== "Sign in required") banner(error.message, true); }
   }
-  window.VaultCloud = { storage, validName, escape(value) { return String(value ?? "").replace(/[&<>"\x27]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\x27":"&#39;"})[ch]); }, get ready() { return ready; }, flush, async logout() { if (!await flush()) return; try { await api("/logout", "POST"); } catch (error) { banner("Sign-out failed: " + error.message, true); return; } sessionStorage.removeItem(AUTH_KEY); location.reload(); } };
+  window.VaultCloud = { storage, validName, transactionId, attachTransactionId, exportTransactions, escape(value) { return String(value ?? "").replace(/[&<>"\x27]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\x27":"&#39;"})[ch]); }, get ready() { return ready; }, flush, async logout() { if (!await flush()) return; try { await api("/logout", "POST"); } catch (error) { banner("Sign-out failed: " + error.message, true); return; } sessionStorage.removeItem(AUTH_KEY); location.reload(); } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initialize, { once: true }); else void initialize();
 })();

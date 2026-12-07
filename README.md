@@ -6,6 +6,7 @@ Vault Ledger is a cloud-backed income and expense tracker with the NDC black-and
 - Username/password registration and sign-in, with account-scoped MongoDB storage.
 - Multiple named ledgers; add, edit, delete, filter, and search transactions.
 - Linked transfers between ledgers; income, expense, balance, and account reports.
+- Server-assigned, account-specific transaction IDs in the format `TRAN0000001`, visible in ledger and account transaction tables and their CSV downloads. IDs are retained through edits and are never reassigned to another transaction.
 - Charts, budget preferences, and wealth insights.
 - Automatic cloud saves and visible save status; navigation and sign-out wait for pending changes.
 - Optional one-time migration of existing browser ledgers after signing in. The old data is not deleted automatically.
@@ -22,6 +23,6 @@ The server implementation is in [ndcserver](https://github.com/minatonamikaze176
 
 The app requires internet access for saving. If a save fails, use **Retry save** before leaving the page. Do not dismiss a pending-save warning until the server confirms the changes.
 
-Manual JSON/Excel/PDF import/export, browser-local vault locking, and the old theme selector have been retired.
+Manual JSON/Excel/PDF import/export, browser-local vault locking, and the old theme selector have been retired. Transaction tables support CSV downloads with transaction IDs.
 
 Made by **Nandhu** · Next Dimension Customs
