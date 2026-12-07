@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8" />
-  <script src="../scripts/auth.js"></script>
+  <script src="../scripts/cloud.js" defer></script>
   
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Ledger App - Documentation</title>
@@ -13,8 +13,9 @@
 </head>
 
 <body>
+<div class="vault-account-bar"><span>VAULT LEDGER · NDC CLOUD</span><button type="button" onclick="VaultCloud.logout()">Sign out</button></div>
   <nav class="navbar">
-    <h1 class="nav-brand">Vault Ledger</h1>
+    <h1 class="nav-brand">VAULT <span>LEDGER</span><small>NEXT DIMENSION CUSTOMS</small></h1>
     <button class="hamburger" id="hamburger">&#9776;</button>
     <ul class="nav-links" id="navLinks">
       <li><a href="../index.html">Home</a></li>
@@ -28,31 +29,7 @@
   </nav>
   
   <!-- Theme Selector -->
-  <div class="theme-selector" style="display: none;">
-    <label for="themeSelect">🎨 Theme:</label>
-    <select id="themeSelect">
-      <option value="light">🌞 Light</option>
-      <option value="dark">🌙 Dark</option>
-      <option value="blue">🔵 Blue</option>
-      <option value="green">🟢 Green</option>
-      <option value="sunset">🌅 Sunset</option>
-      <option value="neon">💡 Neon</option>
-      <option value="pastel">🎨 Pastel</option>
-      <option value="coffee">☕ Coffee</option>
-      <option value="solarized">🌐 Solarized</option>
-      <option value="purple">💜 Purple</option>
-      <option value="mono">⚪ Mono</option>
-      <option value="gradient">🌈 Gradient</option>
-      <option value="rose">🌹 Rose</option>
-      <option value="aqua">💧 Aqua</option>
-      <option value="forest">🌲 Forest</option>
-      <option value="gold">🥇 Gold</option>
-      <option value="silver">🥈 Silver</option>
-      <option value="crimson">❤️ Crimson</option>
-      <option value="indigo">🔮 Indigo</option>
-      <option value="cyberpunk">⚡ Cyberpunk</option>
-    </select>
-  </div>
+  
   
   <div class="container">
     <h1><i class="fa-solid fa-book"></i> Vault Ledger - User Guide</h1>
@@ -93,15 +70,7 @@
     </section>
     
     <!-- Import / Export -->
-    <section class="card" id="import-export">
-      <h2><i class="fa-solid fa-file-export"></i> Import / Export</h2>
-      <ul>
-        <li><strong>Import:</strong> Restore data from a <code>.json</code> file.</li>
-        <li><strong>Export:</strong> Save to <code>JSON</code>, <code>Excel</code>, or <code>PDF</code>.</li>
-        <li>Exports support <strong>custom filenames</strong>.</li>
-        <li>PDF excludes action buttons and shows ledger balances.</li>
-      </ul>
-    </section>
+    <section class="card" id="cloud-storage"><h2>Cloud Storage</h2><p>Sign in using your Vault Ledger username and password. Data is saved to the NDC server's MongoDB and isolated per account. Existing browser ledgers can be imported once after login.</p></section>
     
     <!-- Balance Summary -->
     <section class="card" id="balance">
@@ -137,7 +106,7 @@
       <ul>
         <li>Interactive <strong>Pie</strong>, <strong>Bar</strong>, and <strong>Line</strong> charts.</li>
         <li>Charts update live with your transactions.</li>
-        <li>Download charts as <code>PNG</code>.</li>
+        <li>View charts directly in your dashboard.</li>
         <li>All charts adapt to current theme (dark/light/neon etc.).</li>
       </ul>
     </section>
@@ -172,7 +141,7 @@
         <li>✅ Added: <strong>Settings Page</strong> with Theme Changer, Vault Password, and Plan Limit.</li>
         <li>✅ Added: <strong>Wealth Indicators</strong> & monthly savings insights.</li>
         <li>✅ Added: <strong>Fund Transfer</strong> between ledgers.</li>
-        <li>✅ Added: <strong>Ledger Balances</strong> in Reports export (Excel/PDF).</li>
+        <li>✅ Added: <strong>Ledger Balances</strong> in reports.</li>
         <li>✅ Enhanced: Multi-ledger filters with include/exclude & selected count.</li>
         <li>✅ Enhanced: Charts auto-adapt fully to themes.</li>
         <li>🔧 Fixed: Vault reset issue when empty.</li>
@@ -186,7 +155,7 @@
       <p>Made by Nandhu | Fully offline & secure | All data stored locally via JSON</p>
     </footer>
   </div>
-  <script src="../scripts/utilitys.js"></script>
+  <script src="../scripts/navigation.js" defer></script>
 </body>
 
 </html>
