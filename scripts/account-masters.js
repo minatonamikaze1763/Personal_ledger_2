@@ -5,7 +5,7 @@
   const MAX_GROUPS = 50, MAX_ACCOUNTS = 500, MAX_NAME = 100;
   const defaultGroups = [
     { name: "Assets", accounts: ["Bank", "Cash", "Mutual Funds", "Accounts Receivable", "Fixed Assets", "Investments", "Prepaid Expenses", "Inventory", "Savings", "Office"] },
-    { name: "Liabilities", accounts: ["Accounts Payable", "Credit Card", "Loans", "Taxes Payable"] },
+    { name: "Liabilities", accounts: ["Accounts Payable", "Credit Card", "Loans", "Taxes Payable", "Funds Held on Behalf of Others"] },
     { name: "Equity", accounts: ["Capital", "Owner’s Equity", "Retained Earnings"] },
     { name: "Income", accounts: ["Bonus", "Business Income", "Commission", "Interest", "Other Income", "Salary", "Incentive"] },
     { name: "Expenses", accounts: ["Bills", "Education", "Entertainment", "Food", "Healthcare", "Insurance", "Miscellaneous", "Rent", "Shopping", "Subscriptions", "Taxes", "Travel", "Utilities", "Business Partners", "Refunds", "Repairs & Maintenance", "Fuel", "Telecom", "Service Charges", "Family Support", "Vehicle", "Cash Reimbursement", "Household", "Bank Charges", "Attendence", "Exchange", "Leave", "Sunday or Extra duty", "Half-day", "Balance Diff", "Rapido", "Orders"] }
