@@ -4,6 +4,7 @@
   const masterForm = $("masterForm"), accountForm = $("accountForm");
   const masterName = $("masterName"), accountMaster = $("accountMaster"), accountName = $("accountName");
   const search = $("masterSearch"), list = $("masterGroups"), status = $("masterStatus"), retry = $("masterRetry");
+  const createLedger = $("createLedger"), ledgerSearch = $("ledgerSearch"), ledgerList = $("ledgerMasterList");
   let groups = [], counts = new Map(), busy = false, pending = false, initialized = false;
   function el(tag, cls, content) {
     const node = document.createElement(tag);
@@ -33,6 +34,9 @@
     retry.hidden = !pending;
     retry.disabled = busy;
     renderList();
+    createLedger.disabled = locked();
+    ledgerSearch.disabled = !initialized;
+    renderLedgers();
   }
   function renderList() {
     list.replaceChildren();
@@ -72,22 +76,75 @@
     }
     if (!list.children.length) list.append(el("p", "master-empty", initialized ? "No masters or accounts match your search." : "Account masters are not available yet."));
   }
-  async function persist(next, after) {
+  function renderLedgers() {
+    ledgerList.replaceChildren();
+    if (!initialized) return;
+    const rows = VaultLedgers.summary().sort((a,b) => a.name.localeCompare(b.name,"en-IN"));
+    $("ledgerCount").textContent = rows.length;
+    const query = VaultMasters.key(ledgerSearch.value);
+    const currency = JSON.parse(VaultCloud.storage.getItem("vaultSettings") || "{}").currencySymbol?.value || "₹";
+    for (const item of rows.filter(row => VaultMasters.key(row.name).includes(query))) {
+      const card = el("article", "ledger-master-row");
+      const name = el("div","ledger-master-name");
+      const title = el("div","ledger-master-title");
+      title.append(icon("fa-book"),el("strong","",item.name));
+      if (item.selected) title.append(el("span","ledger-selected-chip","Selected"));
+      name.append(title,el("p","",item.count+" transaction"+(item.count===1?"":"s")+(item.linked?" · Linked transfers":"")));
+      const balance = el("div","ledger-master-balance");
+      balance.append(el("small","","Balance"),el("strong",item.balance < 0 ? "danger" : "",currency+" "+new Intl.NumberFormat("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2}).format(item.balance)));
+      const controls = el("div","master-row-actions");
+      const edit = button("Edit", "fa-pen", () => editLedger(item.name), locked());
+      edit.setAttribute("aria-label","Edit ledger "+item.name);
+      const remove = button("Delete","fa-trash",() => deleteLedger(item.name),locked(),"danger-button");
+      remove.setAttribute("aria-label","Delete ledger "+item.name);
+      controls.append(edit,remove); card.append(name,balance,controls); ledgerList.append(card);
+    }
+    if (!ledgerList.children.length) ledgerList.append(el("p","master-empty",rows.length?"No ledgers match your search.":"No ledgers yet. Select New ledger to create one."));
+  }
+  async function newLedger() {
+    if (locked()) return;
+    const name = await VaultDialog.input({title:"Create new ledger",message:"Name the ledger to organize its transactions and balance separately.",detail:"A zero-value Capital opening balance is created automatically.",confirmLabel:"Create ledger",icon:"fa-folder-plus",input:{label:"Ledger name",placeholder:"e.g. Business Bank",maxLength:80,validate:name=>VaultLedgers.validateName(name)}});
+    if (name === null || locked()) return;
+    try { const plan = VaultLedgers.planCreate(name); await persistOperation(() => VaultLedgers.save(plan)); }
+    catch(error) { warn(error); }
+  }
+  async function editLedger(old) {
+    if (locked()) return;
+    const name = await VaultDialog.input({title:"Edit ledger details",message:"Rename this ledger without changing its transactions or transaction IDs.",confirmLabel:"Save changes",icon:"fa-pen",input:{label:"Ledger name",value:old,maxLength:80,validate:name=>VaultLedgers.validateName(name,old)}});
+    if (name === null || locked() || name === old) return;
+    try { const plan = VaultLedgers.planRename(old,name); await persistOperation(() => VaultLedgers.save(plan)); }
+    catch(error) { warn(error); }
+  }
+  async function deleteLedger(name) {
+    if (locked()) return;
+    try {
+      const impact = VaultLedgers.deletionImpact(name);
+      if (impact.linked && !impact.allowed) return VaultDialog.notice({title:"Ledger contains linked transfers",message:"Delete linked transfers first, or enable linked-ledger deletion in Settings."});
+      const detail = name + " · " + impact.count + " transaction(s) will be permanently removed." +
+        (impact.counterpartCount ? "\n" + impact.counterpartCount + " linked transfer record(s) in other ledgers will also be removed to avoid broken references." : "") +
+        (VaultLedgers.names().length === 1 ? "\nThis is the last ledger. You will need to create another before posting transactions." : "");
+      const approved = await VaultDialog.confirm({title:"Delete ledger?",message:"Deleting this ledger removes its transaction history. This action cannot be undone.",detail,confirmLabel:"Delete ledger",variant:"danger",icon:"fa-trash"});
+      if (approved && !locked()) { const plan = VaultLedgers.planDelete(name); await persistOperation(() => VaultLedgers.save(plan)); }
+    } catch(error) { warn(error); }
+  }
+  function persist(next, after) { return persistOperation(() => VaultMasters.save(next), after); }
+  async function persistOperation(operation, after) {
     if (locked()) return;
     busy = true; setStatus("Saving changes…"); render();
     try {
-      await VaultMasters.save(next);
+      await operation();
       groups = VaultMasters.read();
+      counts = VaultMasters.usage();
       setStatus("All changes saved to NDC Cloud.", "saved");
       if (after) after();
     } catch (error) {
       // The adapter updates its cached snapshot before syncing. Keep that state visible.
-      try { groups = VaultMasters.read(); } catch {}
+      try { groups = VaultMasters.read(); counts = VaultMasters.usage(); } catch {}
       pending = true;
       setStatus("Changes are pending cloud sync. Retry before making further changes.", "error");
     } finally { busy = false; render(); }
   }
-  function warn(error) { VaultDialog.notice({title:"Unable to update masters",message:error.message || "Please try again."}); }
+  function warn(error) { VaultDialog.notice({title:"Unable to update configuration",message:error.message || "Please try again."}); }
   async function deleteMaster(group) {
     if (locked()) return;
     const approved = await VaultDialog.confirm({title:"Delete master?",message:"Remove “" + group.name + "” and its " + group.accounts.length + " account(s) from new transaction options?",detail:historyMessage(group.accounts.reduce((sum, account) => sum + usage(account), 0)),confirmLabel:"Delete master",variant:"danger",icon:"fa-trash"});
@@ -111,6 +168,8 @@
     catch(error) { warn(error); }
   });
   search.addEventListener("input", renderList);
+  createLedger.addEventListener("click", newLedger);
+  ledgerSearch.addEventListener("input", renderLedgers);
   retry.addEventListener("click", async () => {
     if (!pending || busy) return;
     busy = true; setStatus("Retrying cloud sync…"); render();
@@ -121,7 +180,7 @@
   document.addEventListener("vault-ready", () => {
     try {
       groups = VaultMasters.read(); counts = VaultMasters.usage(); initialized = true;
-      setStatus("Account masters ready.", "saved"); render();
+      setStatus("Workspace configuration ready.", "saved"); render();
     } catch(error) { setStatus(error.message, "error"); }
   });
 })();

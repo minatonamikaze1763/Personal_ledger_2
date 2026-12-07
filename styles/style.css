@@ -431,3 +431,22 @@ th.transaction-id { white-space:nowrap; }
 .docs-example p { margin:0; }
 .docs-footer { color:var(--muted); font-size:.82rem; }
 @media(max-width:600px) { .docs-quick-start { grid-template-columns:repeat(2,minmax(0,1fr)); } .docs-links { grid-template-columns:1fr; } .docs-definition { grid-template-columns:minmax(90px,1fr) 2fr; } .docs-definition > * { padding:8px; } }
+
+/* Ledger master management uses the same neutral hierarchy as account masters. */
+.ledger-selection-hint { font-size:.82rem; color:var(--muted); margin:12px 0 0; }
+.ledger-selection-hint a { color:var(--muted); text-decoration-color:var(--line-strong); }
+.ledger-selection-hint a:hover { color:var(--gold2); }
+.ledger-master-panel { scroll-margin-top:15px; }
+.ledger-count-chip,.ledger-selected-chip { display:inline-block; color:var(--muted); background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:2px 7px; font:.75rem/1.4 "DM Sans",system-ui,sans-serif; vertical-align:middle; }
+.ledger-selected-chip { border-color:#635522; color:var(--gold2); }
+.ledger-master-toolbar { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; margin:12px 0; flex-wrap:wrap; }
+.ledger-master-toolbar p { font-size:.78rem; color:var(--muted); margin:0; }
+.ledger-master-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(90px,auto) auto; align-items:center; gap:14px; border:1px solid var(--line); border-radius:8px; background:var(--panel2); padding:12px 14px; }
+.ledger-master-name,.ledger-master-balance { min-width:0; overflow-wrap:anywhere; }
+.ledger-master-title { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.ledger-master-title i,.ledger-master-name p,.ledger-master-balance small { color:var(--muted); }
+.ledger-master-name p { margin:4px 0 0; font-size:.77rem; }
+.ledger-master-balance { display:grid; gap:2px; text-align:right; }
+.ledger-master-balance strong { font-variant-numeric:tabular-nums; }
+.ledger-master-panel .master-note { margin:14px 0 0; }
+@media(max-width:600px) { .ledger-master-row { grid-template-columns:minmax(0,1fr) auto; gap:10px; padding:11px; } .ledger-master-row .master-row-actions { grid-column:1/-1; } }

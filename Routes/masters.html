@@ -7,13 +7,14 @@
   <script src="../scripts/cloud.js?v=20261207-receipt2" defer></script>
   
   <title>Vault Ledger Masters</title>
-  <link rel="stylesheet" href="../styles/style.css?v=20261207-receipt2" />
+  <link rel="stylesheet" href="../styles/style.css?v=20261207-ledgermasters" />
   
   <!-- Font Awesome -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <link rel="icon" type="image/png" href="../logo.png?v=0a9af5732321">
   <script src="../scripts/dialogs.js?v=20261207-receipt2"></script>
   <script src="../scripts/account-masters.js?v=20261207-masters"></script>
+  <script src="../scripts/ledger-masters.js?v=20261207-ledgermasters"></script>
 </head>
 
 <body data-vault-layout="masters">
@@ -35,11 +36,11 @@
   </div>
 </header>
 <main class="vault-main masters-page" id="workspace" tabindex="-1">
-  <header class="page-header"><div><p class="page-eyebrow">WORKSPACE CONFIGURATION</p><h1>Masters</h1><p>Manage your account masters and the individual accounts available when posting transactions or transfers.</p></div></header>
+  <header class="page-header"><div><p class="page-eyebrow">WORKSPACE CONFIGURATION</p><h1>Masters</h1><p>Manage account categories, their nodes and the ledgers used to record transactions and transfers.</p></div></header>
   <section class="master-overview" aria-label="Account master overview">
     <div class="card master-metric"><span><i class="fa-solid fa-sitemap" aria-hidden="true"></i> Account masters</span><strong id="masterCount">—</strong></div>
     <div class="card master-metric"><span><i class="fa-solid fa-list" aria-hidden="true"></i> Active accounts</span><strong id="accountCount">—</strong></div>
-    <div class="card master-sync"><span class="master-sync-caption">NDC CLOUD SETTINGS</span><p id="masterStatus" role="status" aria-live="polite">Loading account masters…</p><button type="button" id="masterRetry" hidden>Retry sync</button></div>
+    <div class="card master-sync"><span class="master-sync-caption">NDC CLOUD SYNC</span><p id="masterStatus" role="status" aria-live="polite">Loading workspace configuration…</p><button type="button" id="masterRetry" hidden>Retry sync</button></div>
   </section>
   <div class="master-forms">
     <form id="masterForm">
@@ -54,13 +55,22 @@
       <button class="primary" type="submit" disabled><i class="fa-solid fa-plus" aria-hidden="true"></i> Add account</button>
     </form>
   </div>
+  <section class="card ledger-master-panel" id="ledgerManagement" aria-labelledby="ledgerManagementTitle">
+    <div class="section-header">
+      <div><span class="page-eyebrow">LEDGER CREATION &amp; MANAGEMENT</span><h2 id="ledgerManagementTitle">Ledgers <span class="ledger-count-chip" id="ledgerCount">—</span></h2><p>Create, rename or remove ledgers. Transaction entry remains on the Ledger page.</p></div>
+      <button type="button" id="createLedger" class="primary" disabled><i class="fa-solid fa-folder-plus" aria-hidden="true"></i> New ledger</button>
+    </div>
+    <div class="ledger-master-toolbar"><div class="master-search"><label for="ledgerSearch">Search ledgers</label><input type="search" id="ledgerSearch" placeholder="Search by ledger name…" disabled></div><p>Balances are calculated from saved credits and debits.</p></div>
+    <div id="ledgerMasterList" class="master-groups" aria-live="polite"></div>
+    <p class="master-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Each new ledger starts with a zero-value Capital opening balance. Renaming retains transaction IDs and linked references. Deleting a ledger removes its records; linked transfers are protected by default.</p>
+  </section>
   <section class="card master-list-panel" aria-labelledby="masterListHeading">
     <div class="section-header"><div><h2 id="masterListHeading">Accounts master</h2><p>Browse your category and account hierarchy.</p></div><div class="master-search"><label for="masterSearch">Search masters or accounts</label><input type="search" id="masterSearch" placeholder="Search…" disabled></div></div>
     <p class="master-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Removing an account or master hides it from new entries. Historical transactions and reports are preserved. Capital is protected because it is required for automatic opening balances.</p>
     <div id="masterGroups" class="master-groups"></div>
   </section>
 </main>
-<script src="../scripts/masters.js?v=20261207-masters"></script>
+<script src="../scripts/masters.js?v=20261207-ledgermasters"></script>
 <script src="../scripts/navigation.js?v=20261207-workspace" defer></script>
 </body>
 </html>

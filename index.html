@@ -44,7 +44,7 @@
   
   
   
-  <link rel="stylesheet" href="styles/style.css?v=20261207-receipt2">
+  <link rel="stylesheet" href="styles/style.css?v=20261207-ledgermasters">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="scripts/cloud.js?v=20261207-receipt2" defer></script>
   <script src="scripts/report-preview.js?v=20261207-receipt"></script>
@@ -109,20 +109,12 @@
     <div class="summary" id="balance">Balance : 0.00</div>
   </div></div>
 <div class="entry-grid"><div class="entry-section white-card"><h2>Ledger selection</h2>
-    <div class="form-row" style="display:none;">
-      <label for="filename">Ledger Name:</label>
-      <input type="text" id="filename" placeholder="Untitled" value="Untitled" maxlength="80" disabled />
-    </div>
     <div class="form-row">
-      <label for="ledgerSelect">Selected Ledger:</label>
-      <select id="ledgerSelect">
-        <option value="">Untitled</option>
-      </select>
+      <label for="ledgerSelect">Selected ledger</label>
+      <select id="ledgerSelect" disabled><option value="">Select ledger</option></select>
     </div>
-    
-    <div class="ledger-actions"><button class="primary-button" id="newLedgerBtn"><i class="fa-solid fa-plus"></i> New Ledger</button>
-    <button id="deleteLedgerBtn" class="primary-button delete-btn">Delete Current Ledger</button></div>
-    
+    <p id="noLedgerMessage" class="ledger-selection-hint" hidden>No ledgers available. Create a ledger in <a href="Routes/masters.html#ledgerManagement">Masters</a> before posting transactions.</p>
+    <p class="ledger-selection-hint"><a href="Routes/masters.html#ledgerManagement">Manage ledgers in Masters <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a></p>
   </div>
   <form id="entryForm">
     <h2>Add transaction</h2>
@@ -142,7 +134,7 @@
       </select></div>
     </div>
     
-    <div class="form-actions"><button class="submit" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add entry</button>
+    <div class="form-actions"><button class="submit" type="submit" disabled><i class="fa-solid fa-plus" aria-hidden="true"></i> Add entry</button>
     <button id="clearEntryBtn" type="button" onclick="clearEntry()" class=" delete-btn">Clear Entry</button></div>
   </form></div>
   
@@ -330,7 +322,7 @@
  
 </main>
 <script src="scripts/dashboard-profile.js?v=20261207-profile-card"></script>
-<script src="scripts/script.js?v=20261207-receipt2"></script>
+<script src="scripts/script.js?v=20261207-ledgermasters"></script>
   <script src="scripts/navigation.js?v=20261207-workspace" defer></script>
   <!-- <script src="drive.js"></script> -->
   

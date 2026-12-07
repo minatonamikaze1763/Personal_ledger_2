@@ -1,7 +1,6 @@
 let lastState = null, redoState = null, transactions = [];
 let ledger = [];
 let editingId = null; // replace editingIndex
-let fileName = "Untitled";
 let currentLedgerKey = "";
 let isUsingFilter = false;
 let globalFilterData = [];
@@ -402,6 +401,7 @@ document.querySelectorAll(".sort-indicator").forEach(indicator => {
 });
 document.getElementById("entryForm").addEventListener("submit", async function(e) {
   e.preventDefault();
+  if (!VaultCloud.ready || !currentLedgerKey) return VaultDialog.notice({title:"No ledger selected",message:"Create a ledger in Masters before posting transactions."});
   const account = document.getElementById("account").value;
   const date = document.getElementById("date").value;
   const description = document.getElementById("desc").value.trim();
@@ -776,6 +776,7 @@ function clearFilters() {
 }
 
 function saveToLocalStorage() {
+  if (!VaultCloud.ready || !currentLedgerKey) return;
   VaultCloud.storage.setItem(currentLedgerKey, JSON.stringify(ledger));
 
   
@@ -1000,87 +1001,17 @@ function renderBudgetPlan() {
   
 }
 
-document.getElementById("filename").addEventListener("input", function() {
-  fileName = this.value; // Update global var
-});
-
 function updateLedgerSelect() {
-  clearFilters();
   const select = document.getElementById("ledgerSelect");
-  let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
-  
-  // ✅ Remove duplicates
-  ledgers = [...new Set(ledgers)].sort((a, b) => a.localeCompare(b));
-  
-  // ✅ Save cleaned list
-  VaultCloud.storage.setItem("ledgers", JSON.stringify(ledgers));
-  
-  // ✅ Clear existing options
-  select.innerHTML = "";
-  
-  // ✅ Re-populate options
-  ledgers.forEach(name => {
-    const option = document.createElement("option");
-    option.value = name;
-    option.textContent = name;
-    if (name === currentLedgerKey) option.selected = true;
-    select.appendChild(option);
-  });
-  
-  // ✅ Update global var + UI
-  fileName = currentLedgerKey;
-  document.getElementById("filename").value = currentLedgerKey;
-}
-
-let creatingLedger = false;
-async function createNewLedger() {
-  if (!VaultCloud.ready || creatingLedger) return;
-  creatingLedger = true;
-  try {
-  const ledgerName = await VaultDialog.input({
-    title: "Create new ledger",
-    message: "Give this ledger a name to organize its transactions and balance separately.",
-    detail: "A zero-value Capital opening balance is created automatically.",
-    confirmLabel: "Create ledger", icon: "fa-folder-plus",
-    input: { label: "Ledger name", placeholder: "e.g. Business Bank", maxLength: 80, validate(name) {
-      if (!VaultCloud.validName(name)) return "Choose a valid ledger name (1–80 characters; no reserved names).";
-      const names = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
-      if (names.includes(name)) return "A ledger with that name already exists.";
-      return "";
-    }}
-  });
-  if (ledgerName === null) return;
-  let ledgers = [...new Set(JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]"))];
-  if (ledgers.includes(ledgerName) || !VaultCloud.validName(ledgerName)) return;
-  if (editingId !== null) clearEntry();
+  const ledgers = [...new Set(JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]"))].sort((a,b) => a.localeCompare(b));
+  select.replaceChildren();
+  if (!ledgers.length) select.append(new Option("No ledgers available", ""));
+  ledgers.forEach(name => select.append(new Option(name, name)));
+  select.value = currentLedgerKey;
+  select.disabled = !ledgers.length;
+  document.getElementById("noLedgerMessage").hidden = !!ledgers.length;
+  document.querySelectorAll("#entryForm input, #entryForm select, #entryForm button").forEach(control => { control.disabled = !ledgers.length; });
   clearFilters();
-
-  const newLedger = [{
-    id: await generateTransactionId(getCurrentDate(), "Opening Balance", 0),
-    createdAt: new Date().toISOString(),
-    account: 'Capital',
-    date: getCurrentDate(),
-    desc: "Opening Balance",
-    type: "income",
-    amount: 0
-  }];
-  
-  ledgers.push(ledgerName);
-  VaultCloud.storage.setItem("ledgers", JSON.stringify(ledgers));
-  VaultCloud.storage.setItem(ledgerName, JSON.stringify(newLedger));
-  
-  currentLedgerKey = ledgerName;
-  fileName = ledgerName;
-  document.getElementById("filename").value = fileName;
-  
-  VaultCloud.storage.setItem("currentLedgerKey", currentLedgerKey);
-  ledger = newLedger;
-  lastState = redoState = null;
-  
-  updateLedgerSelect();
-  renderTable();
-  renderCharts(ledger);
-  } finally { creatingLedger = false; }
 }
 // 📥 Change selected ledger
 document.getElementById("ledgerSelect").addEventListener("change", function(e) {
@@ -1093,7 +1024,6 @@ document.getElementById("ledgerSelect").addEventListener("change", function(e) {
   VaultCloud.storage.setItem("currentLedgerKey", currentLedgerKey);
   ledger = data;
   lastState = redoState = null;
-  document.getElementById("filename").value = currentLedgerKey;
   
   renderTable();
   applyFilters();
@@ -1109,127 +1039,11 @@ function applySettings() {
   currencySymbol = getSetting('currencySymbol', "₹");
   
 }
-// ▶️ Init on load
-// 🧠 Bind + New Ledger button
-document.getElementById("newLedgerBtn").addEventListener("click", createNewLedger);
 
 // 🕒 Helper: get today's date in yyyy-mm-dd
 function getCurrentDate() {
   return new Date().toISOString().split("T")[0];
 }
-
-document.getElementById("filename").addEventListener("change", function() {
-  const newName = this.value.trim();
-  if (!VaultCloud.validName(newName)) { this.value = currentLedgerKey; return VaultDialog.notice({title:"Invalid ledger name",message:"Choose a valid ledger name (1–80 characters; no reserved names)."}); }
-  if (newName === currentLedgerKey) return; // No change
-  
-  let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
-  if (ledgers.includes(newName)) {
-    VaultDialog.notice({title:"Ledger already exists",message:"Choose a different name for this ledger."});
-    this.value = currentLedgerKey;
-    return;
-  }
-  
-  // Rename in VaultCloud.storage
-  const data = VaultCloud.storage.getItem(currentLedgerKey);
-  VaultCloud.storage.setItem(newName, data);
-  VaultCloud.storage.removeItem(currentLedgerKey);
-  
-  // Update ledger list
-  ledgers = ledgers.map(name => name === currentLedgerKey ? newName : name);
-  VaultCloud.storage.setItem("ledgers", JSON.stringify(ledgers));
-  
-  // Keep linked transfer references and budget preferences consistent after a rename.
-  for (const name of ledgers) {
-    const entries = JSON.parse(VaultCloud.storage.getItem(name) || "[]");
-    for (const entry of entries) {
-      if (entry.transferredFrom === currentLedgerKey) entry.transferredFrom = newName;
-      if (entry.transferredTo === currentLedgerKey) entry.transferredTo = newName;
-    }
-    VaultCloud.storage.setItem(name, JSON.stringify(entries));
-  }
-  if (settings.budgetPreferredLedgers?.selected) {
-    settings.budgetPreferredLedgers.selected = settings.budgetPreferredLedgers.selected.map(name => name === currentLedgerKey ? newName : name);
-    VaultCloud.storage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-  }
-  lastState = redoState = null;
-  ledger = JSON.parse(VaultCloud.storage.getItem(newName) || "[]");
-  // Update key trackers
-  currentLedgerKey = newName;
-  fileName = newName;
-  VaultCloud.storage.setItem("currentLedgerKey", newName);
-  
-  // Update UI
-  updateLedgerSelect();
-});
-
-function deleteLedger(ledgerName) {
-  // Remove from VaultCloud.storage
-  VaultCloud.storage.removeItem(ledgerName);
-  
-  // Remove from ledger list
-  let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
-  ledgers = ledgers.filter(key => key !== ledgerName);
-  VaultCloud.storage.setItem("ledgers", JSON.stringify(ledgers));
-  
-  // Reset variables and UI
-  ledger = [];
-  currentLedgerKey = "";
-  fileName = "";
-  
-  const ledgerSelect = document.getElementById("ledgerSelect");
-  
-  // If no ledgers left, create new untitled
-  if (ledgers.length === 0) {
-    const untitledKey = "Untitled";
-    VaultCloud.storage.setItem("ledgers", JSON.stringify([untitledKey]));
-    VaultCloud.storage.setItem(untitledKey, JSON.stringify([]));
-    
-    fileName = untitledKey;
-    currentLedgerKey = untitledKey;
-    ledger = [];
-    VaultCloud.storage.setItem("currentLedgerKey", currentLedgerKey);
-    renderTable();
-    renderCharts();
-  } else {
-    // Load first remaining ledger
-    currentLedgerKey = ledgers[0];
-    fileName = currentLedgerKey.replace("ledger_", "");
-    ledger = JSON.parse(VaultCloud.storage.getItem(currentLedgerKey)) || [];
-    VaultCloud.storage.setItem("currentLedgerKey", currentLedgerKey);
-    renderTable();
-    renderCharts();
-  }
-  
-  VaultCloud.storage.setItem("currentLedgerKey", currentLedgerKey);
-  lastState = redoState = null;
-  // ✅ Update UI elements
-  ledgerSelect.value = currentLedgerKey; // ← set selected <option>
-  updateLedgerSelect();
-  document.getElementById("filename").value = fileName; // ← update filename input
-  transactions.push(1);
-  hasUnsavedChanges = true;
-}
-document.getElementById("deleteLedgerBtn").addEventListener("click", async () => {
-  const name = currentLedgerKey;
-  if (!name) return VaultDialog.notice({ title: "No ledger selected", message: "Select a ledger before deleting it." });
-  const hasLinked = ledger.some(tx => tx.transactionType === "linked-transaction");
-  if (hasLinked && !getSetting('allowDeleteLedger', false)) {
-    return VaultDialog.notice({ title: "Ledger contains linked transfers", message: "Delete the linked transfers before deleting this ledger." });
-  }
-  const confirmed = await VaultDialog.confirm({
-    title: "Delete ledger?",
-    message: "This will remove the selected ledger and its transactions.",
-    detail: name + (hasLinked ? "\nThis ledger contains linked transfers." : ""),
-    confirmLabel: "Delete ledger",
-    variant: "danger",
-    icon: "fa-trash"
-  });
-  if (confirmed && currentLedgerKey === name) deleteLedger(name);
-});
-
-
-
 
 function generateReports(data) {
   let dailyTotals = {};
@@ -1590,32 +1404,12 @@ document.addEventListener("vault-ready", async function() {
   
   let savedLedgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
   
-  // Remove duplicates
   savedLedgers = [...new Set(savedLedgers)];
-  
-  // Save cleaned version
-  VaultCloud.storage.setItem("ledgers", JSON.stringify(savedLedgers));
-  
-  // If no ledgers, create only one "Untitled"
-  if (savedLedgers.length === 0) {
-    const defaultLedger = [{
-      id: await generateTransactionId(getCurrentDate(), "Opening Balance", 0),
-      createdAt: new Date().toISOString(),
-      date: getCurrentDate(),
-      account: 'Capital',
-      desc: "Opening Balance",
-      type: "income",
-      amount: 0
-    }];
-    const defaultName = "Untitled";
-    savedLedgers.push(defaultName);
-    VaultCloud.storage.setItem("ledgers", JSON.stringify(savedLedgers));
-    VaultCloud.storage.setItem(defaultName, JSON.stringify(defaultLedger));
-    VaultCloud.storage.setItem("currentLedgerKey", defaultName);
-  }
-  
-  // Load the current ledger
-  currentLedgerKey = VaultCloud.storage.getItem("currentLedgerKey") || "Untitled";
+
+  // Ledger lifecycle is managed exclusively in Masters. An empty workspace remains empty.
+  const selected = VaultCloud.storage.getItem("currentLedgerKey");
+  currentLedgerKey = savedLedgers.includes(selected) ? selected : savedLedgers[0] || "";
+  if (currentLedgerKey && currentLedgerKey !== selected) VaultCloud.storage.setItem("currentLedgerKey", currentLedgerKey);
   let reportTarget = null;
   try {
     reportTarget = JSON.parse(sessionStorage.getItem("vault-report-target") || "null");
@@ -1633,8 +1427,6 @@ document.addEventListener("vault-ready", async function() {
   } catch { reportTarget = null; }
   ledger = JSON.parse(VaultCloud.storage.getItem(currentLedgerKey) || "[]");
   
-  fileName = currentLedgerKey;
-  document.getElementById("filename").value = fileName;
   document.getElementById("exportLedgerTransactions").addEventListener("click", () => VaultCloud.exportTransactions(document.getElementById("ledgerTransactionTable"), currentLedgerKey + "-transactions"));
   
   setToday();

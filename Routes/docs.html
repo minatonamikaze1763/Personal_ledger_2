@@ -7,7 +7,7 @@
   
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vault Ledger | Help & documentation</title>
-  <link rel="stylesheet" href="../styles/style.css?v=20261207-receipt2" />
+  <link rel="stylesheet" href="../styles/style.css?v=20261207-ledgermasters" />
   <!-- Font Awesome for Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <link rel="icon" type="image/png" href="../logo.png?v=0a9af5732321">
@@ -38,7 +38,7 @@
     <div><span class="page-eyebrow">GET STARTED</span><h2 id="start-title">Your financial workspace, organized</h2><p>Start with your profile, create your ledgers, set up account masters, then record transactions.</p></div>
     <div class="docs-quick-start">
       <a href="settings.html"><span>01</span><strong>Set up profile</strong><small>Individual or organization</small></a>
-      <a href="../index.html"><span>02</span><strong>Create a ledger</strong><small>Bank, cash or project</small></a>
+      <a href="masters.html#ledgerManagement"><span>02</span><strong>Create a ledger</strong><small>Bank, cash or project</small></a>
       <a href="masters.html"><span>03</span><strong>Configure masters</strong><small>Account categories</small></a>
       <a href="../index.html#entryForm"><span>04</span><strong>Post a transaction</strong><small>Credit or debit</small></a>
     </div>
@@ -57,8 +57,8 @@
   </section>
   <section class="card docs-section" id="ledgers">
     <span class="page-eyebrow">03 · LEDGER OPERATIONS</span><h2>Create and manage ledgers</h2>
-    <ol><li>Go to <a href="../index.html">Ledger</a> and select New Ledger.</li><li>Enter a unique ledger name in the custom dialog and select Create ledger. A zero-value Capital opening balance is created automatically.</li><li>Switch ledgers using Selected Ledger. Each ledger has its own transaction history and running balance.</li><li>Use the ledger name field when rename is enabled, or Delete Current Ledger to remove the selected ledger after confirming the warning.</li></ol>
-    <p class="docs-callout"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Deleting a ledger removes its transactions. Linked transfers are protected by default; review both sides before deleting a ledger. Use transfers rather than posting duplicate manual entries.</p>
+    <ol><li>Go to <a href="masters.html#ledgerManagement">Masters → Ledgers</a> and select New ledger.</li><li>Enter a unique ledger name in the custom dialog and select Create ledger. A zero-value Capital opening balance is created automatically.</li><li>On the Ledger page, switch ledgers using Selected ledger. Each ledger has its own transaction history and running balance.</li><li>In Masters → Ledgers, search by name and use Edit to rename a ledger or Delete to remove it after confirming the warning. Renaming preserves transactions and linked transfer references.</li></ol>
+    <p class="docs-callout"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Deleting a ledger removes its transactions. Linked transfers are protected by default. If linked-ledger deletion is enabled, the confirmation also warns about removing counterpart transfer records from other ledgers. Deleting the last ledger leaves the workspace empty until a new ledger is created in Masters.</p>
   </section>
   <section class="card docs-section" id="masters">
     <span class="page-eyebrow">04 · ACCOUNT CONFIGURATION</span><h2>Manage account masters</h2>

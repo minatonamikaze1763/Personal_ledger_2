@@ -52,7 +52,7 @@ const settings = {
   value: false,
   type: "checkbox",
   label: "Allow deleting linked Ledgers",
-  desc: "Allow deleting Ledgers those has linked transactions."
+  desc: "Allow deletion of ledgers containing linked transfers. Matching transfer records in other ledgers are also removed after confirmation."
 },
   chartShowPie: {
     value: true,
@@ -312,3 +312,4 @@ function initProfileSettings() {
 }
 
 document.addEventListener("vault-ready", () => { addLedgers(); loadSettings(); buildSettingsForm(); initProfileSettings(); });
+
