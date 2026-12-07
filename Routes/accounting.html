@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8" />
-  <script src="../scripts/cloud.js?v=20261207-txn-permissions" defer></script>
+  <script src="../scripts/cloud.js?v=20261207-audit" defer></script>
   
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Accounting | VaultSphere</title>
@@ -36,7 +36,7 @@
   <script src="../vendor/qrcode-generator.js?v=20261207-receipt2"></script>
   <script src="../vendor/receipt-fonts.js?v=20261207-receipt2"></script>
   <script src="../scripts/transaction-receipt.js?v=20261207-attribution"></script>
-<link rel="stylesheet" href="../styles/accounting.css"></head>
+<link rel="stylesheet" href="../styles/accounting.css?v=20261207-audit"></head>
 
 <body data-vault-layout="report">
 <header class="vault-shell">
@@ -59,12 +59,12 @@
 <main class="vault-main report-page" id="workspace" tabindex="-1">
 <header class="page-header"><div><p class="page-eyebrow">FINANCIAL MANAGEMENT</p><h1>Accounting workspace</h1><p>Journal vouchers, financial statements and operating registers.</p></div></header>
 <section class="report-filter"><h3>Report and register filters</h3><div class="report-filter-dropdowns accounting-grid">
-<label>Module<select id="module" class="report-dropdown"><option value="journal">Journal vouchers</option><option value="trial">Trial balance</option><option value="balance">Balance sheet</option><option value="profit">Profit &amp; loss</option><option value="receivable">Receivables</option><option value="payable">Payables</option><option value="reconciliation">Bank reconciliation</option><option value="gst">GST register</option><option value="investor">Investors</option><option value="asset">Fixed assets</option><option value="centre">Cost centres</option><option value="year">Financial years</option></select></label>
+<label>Module<select id="module" class="report-dropdown"><option value="outstanding">Outstanding balances</option><option value="journal">Journal vouchers</option><option value="funds">Funds held on behalf of others</option><option value="audit">Transaction edit history</option><option value="trial">Trial balance</option><option value="balance">Balance sheet</option><option value="profit">Profit &amp; loss</option><option value="receivable">Receivables</option><option value="payable">Payables</option><option value="reconciliation">Bank reconciliation</option><option value="gst">GST register</option><option value="investor">Investors</option><option value="asset">Fixed assets</option><option value="centre">Cost centres</option><option value="year">Financial years</option></select></label>
 <label>From<input type="date" id="from"></label><label>To<input type="date" id="to"></label><label>Financial year<select id="fy"><option value="">All years</option></select></label>
 <label>Cost centre<select id="centre"><option value="">All centres</option></select></label><label>Search<input id="query" placeholder="Search results"></label></div>
 <button class="report-btn primary" id="generate">Generate report</button></section>
-<section class="report-table-section"><div class="section-header"><div><h2 id="heading">Journal vouchers</h2><p id="summary" role="status"></p></div><div class="accounting-actions"><button class="report-btn primary" id="add">New entry</button><button class="report-btn" id="export"><i class="fa-solid fa-file-csv"></i> Export transactions (CSV)</button></div></div>
+<div id="outstandingCards" class="accounting-grid" hidden></div><section class="report-table-section"><div class="section-header"><div><h2 id="heading">Journal vouchers</h2><p id="summary" role="status"></p></div><div class="accounting-actions"><button class="report-btn primary" id="add">New entry</button><button class="report-btn" id="export"><i class="fa-solid fa-file-csv"></i> Export transactions (CSV)</button></div></div>
 <div class="table-scroll"><table class="report-table" id="results"><thead></thead><tbody></tbody></table></div><div class="accounting-actions"><button class="report-btn" id="prev">Previous</button><span id="page"></span><button class="report-btn" id="next">Next</button></div></section>
 <p id="legacyNote" class="page-eyebrow"></p></main>
 <dialog id="entryDialog" class="vault-confirm-dialog accounting-dialog"><form id="entryForm"><h2 id="dialogTitle">New entry</h2><div id="fields" class="accounting-grid"></div><div id="lines"></div><p id="formError" role="alert"></p><div class="accounting-actions"><button type="button" class="report-btn" id="cancel">Cancel</button><button type="submit" class="report-btn primary">Save entry</button></div></form></dialog>
-<script src="../scripts/account-masters.js?v=20261207-accounting"></script><script src="../scripts/accounting-engine.js"></script><script src="../scripts/accounting-workspace.js" defer></script><script src="../scripts/navigation.js?v=20261207-accounting" defer></script></body></html>
+<script src="../scripts/account-masters.js?v=20261207-accounting"></script><script src="../scripts/accounting-engine.js?v=20261207-audit"></script><script src="../scripts/accounting-workspace.js?v=20261207-audit" defer></script><script src="../scripts/navigation.js?v=20261207-accounting" defer></script></body></html>
