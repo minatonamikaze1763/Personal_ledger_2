@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="../scripts/cloud.js?v=20261207-confirm" defer></script>
+  
+  <title>Vault Ledger Masters</title>
+  <link rel="stylesheet" href="../styles/style.css?v=20261207-masters" />
+  
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <link rel="icon" type="image/png" href="../logo.png?v=0a9af5732321">
+  <script src="../scripts/dialogs.js?v=20261207-confirm"></script>
+  <script src="../scripts/account-masters.js?v=20261207-masters"></script>
+</head>
+
+<body data-vault-layout="masters">
+<header class="vault-shell">
+  <a class="skip-link" href="#workspace">Skip to content</a>
+  <div class="vault-shell-inner">
+    <a class="vault-brand" href="../index.html" aria-label="Vault Ledger home">
+      <span class="vault-brand-mark" aria-hidden="true"><img src="../logo.png?v=0a9af5732321" alt="" width="38" height="38"></span>
+      <span class="vault-brand-copy"><strong>Vault Ledger</strong><small>NEXT DIMENSION CUSTOMS</small></span>
+    </a>
+    <div class="vault-shell-actions">
+      <span class="vault-cloud-label">NDC Cloud</span>
+      <button type="button" class="sign-out" onclick="VaultCloud.logout()"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Sign out</button>
+      <button type="button" id="hamburger" class="hamburger" aria-label="Open navigation" aria-expanded="false" aria-controls="vaultNavigation"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+    </div>
+    <nav id="vaultNavigation" class="vault-navigation" aria-label="Main navigation">
+      <ul class="nav-links" id="navLinks"><li><a href="../index.html"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Ledger</span></a></li><li><a href="accounts.html"><i class="fa-solid fa-address-book" aria-hidden="true"></i><span>Accounts</span></a></li><li><a href="masters.html" class="active" aria-current="page"><i class="fa-solid fa-sitemap" aria-hidden="true"></i><span>Masters</span></a></li><li><a href="transfer.html"><i class="fa-solid fa-right-left" aria-hidden="true"></i><span>Transfers</span></a></li><li><a href="reports.html"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span>Reports</span></a></li><li><a href="advreports.html"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>Advanced reports</span></a></li><li><a href="settings.html"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>Settings</span></a></li><li><a href="docs.html"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Help</span></a></li></ul>
+    </nav>
+  </div>
+</header>
+<main class="vault-main masters-page" id="workspace" tabindex="-1">
+  <header class="page-header"><div><p class="page-eyebrow">WORKSPACE CONFIGURATION</p><h1>Masters</h1><p>Manage your account masters and the individual accounts available when posting transactions or transfers.</p></div></header>
+  <section class="master-overview" aria-label="Account master overview">
+    <div class="card master-metric"><span><i class="fa-solid fa-sitemap" aria-hidden="true"></i> Account masters</span><strong id="masterCount">—</strong></div>
+    <div class="card master-metric"><span><i class="fa-solid fa-list" aria-hidden="true"></i> Active accounts</span><strong id="accountCount">—</strong></div>
+    <div class="card master-sync"><span class="master-sync-caption">NDC CLOUD SETTINGS</span><p id="masterStatus" role="status" aria-live="polite">Loading account masters…</p><button type="button" id="masterRetry" hidden>Retry sync</button></div>
+  </section>
+  <div class="master-forms">
+    <form id="masterForm">
+      <h2>Add master</h2><p>Create a new account category.</p>
+      <label for="masterName">Master name</label><input id="masterName" maxlength="100" required placeholder="e.g. Projects" disabled>
+      <button class="primary" type="submit" disabled><i class="fa-solid fa-plus" aria-hidden="true"></i> Add master</button>
+    </form>
+    <form id="accountForm">
+      <h2>Add account</h2><p>Add an account node to any master.</p>
+      <label for="accountMaster">Parent master</label><select id="accountMaster" required disabled><option value="">Select master</option></select>
+      <label for="accountName">Account name</label><input id="accountName" maxlength="100" required placeholder="e.g. Project expenses" disabled>
+      <button class="primary" type="submit" disabled><i class="fa-solid fa-plus" aria-hidden="true"></i> Add account</button>
+    </form>
+  </div>
+  <section class="card master-list-panel" aria-labelledby="masterListHeading">
+    <div class="section-header"><div><h2 id="masterListHeading">Accounts master</h2><p>Browse your category and account hierarchy.</p></div><div class="master-search"><label for="masterSearch">Search masters or accounts</label><input type="search" id="masterSearch" placeholder="Search…" disabled></div></div>
+    <p class="master-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Removing an account or master hides it from new entries. Historical transactions and reports are preserved. Capital is protected because it is required for automatic opening balances.</p>
+    <div id="masterGroups" class="master-groups"></div>
+  </section>
+</main>
+<script src="../scripts/masters.js?v=20261207-masters"></script>
+<script src="../scripts/navigation.js?v=20261207-workspace" defer></script>
+</body>
+</html>

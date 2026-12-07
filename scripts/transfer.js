@@ -18,21 +18,6 @@ function getSetting(key, fallback) {
   return settings[key]?.value ?? fallback;
 }
   
-  const accounts = [
-    "Bank",
-    
-    "Mutual funds", 
-    "Cash", 
-    
-    "Accounts Receivable", "Fixed Assets", "Investments", "Prepaid Expenses", "Inventory", "Savings",
-    "Accounts Payable", "Credit Card", "Loans", "Taxes Payable",
-    "Capital", "Owner’s Equity", "Retained Earnings",
-    "Bonus", "Business Income", "Commission", "Interest", "Other Income", "Salary",
-    "Bills", "Education", "Entertainment", "Food", "Healthcare", "Insurance", "Miscellaneous", "Rent", "Shopping",
-    "Subscriptions", "Taxes", "Travel", "Utilities", "Business Partners", "Refunds", "Repairs & Maintenance", "Fuel",
-    "Telecom", "Service Charges", "Family Support", "Vehicle", "Cash Reimbursement", "Household", "Bank Charges"
-  ].sort();
-  
   const fromLedger = document.getElementById("fromLedger");
   const toLedger = document.getElementById("toLedger");
   const txnAccount = document.getElementById("txnAccount");
@@ -105,8 +90,7 @@ function getSetting(key, fallback) {
   }
   // ✅ Populate transaction accounts dropdown
   function populateAccounts() {
-    txnAccount.innerHTML = "<option value=''>Select Transaction Account</option>";
-    accounts.forEach(acc => txnAccount.add(new Option(acc, acc)));
+    VaultMasters.populate(txnAccount, { placeholder: "Select Transaction Account" });
   }
   
   
@@ -131,7 +115,7 @@ function getSetting(key, fallback) {
     const desc = document.getElementById("desc").value;
     const acc = txnAccount.value;
     
-    if (!from || !to || from === to || !acc || isNaN(amount) || amount <= 0) {
+    if (!from || !to || from === to || !acc || !VaultMasters.isActive(acc) || isNaN(amount) || amount <= 0) {
       return alert("Please fill all fields correctly.");
     }
     if (amount > getLedgerBalance(from)) return alert("Insufficient funds ")

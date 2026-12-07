@@ -1,0 +1,127 @@
+(function () {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const masterForm = $("masterForm"), accountForm = $("accountForm");
+  const masterName = $("masterName"), accountMaster = $("accountMaster"), accountName = $("accountName");
+  const search = $("masterSearch"), list = $("masterGroups"), status = $("masterStatus"), retry = $("masterRetry");
+  let groups = [], counts = new Map(), busy = false, pending = false, initialized = false;
+  function el(tag, cls, content) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (content !== undefined) node.textContent = content;
+    return node;
+  }
+  function icon(name) { const node = el("i", "fa-solid " + name); node.setAttribute("aria-hidden", "true"); return node; }
+  function button(label, glyph, handler, disabled = false, cls = "") {
+    const node = el("button", cls); node.type = "button"; node.disabled = disabled;
+    node.append(icon(glyph), document.createTextNode(" " + label));
+    node.addEventListener("click", handler); return node;
+  }
+  function setStatus(message, state = "") { status.textContent = message; status.dataset.state = state; }
+  function locked() { return !initialized || busy || pending; }
+  function usage(account) { return counts.get(VaultMasters.key(account)) || 0; }
+  function historyMessage(n) { return n ? n + " historical transaction record" + (n === 1 ? "" : "s") + " will remain unchanged." : "Existing ledger records will not be changed."; }
+  function render() {
+    $("masterCount").textContent = groups.length;
+    $("accountCount").textContent = groups.reduce((n, group) => n + group.accounts.length, 0);
+    const selection = accountMaster.value;
+    accountMaster.replaceChildren(new Option("Select master", ""));
+    groups.forEach(group => accountMaster.append(new Option(group.name, group.name)));
+    if (groups.some(group => group.name === selection)) accountMaster.value = selection;
+    for (const form of [masterForm, accountForm]) for (const control of form.elements) control.disabled = locked();
+    search.disabled = !initialized;
+    retry.hidden = !pending;
+    retry.disabled = busy;
+    renderList();
+  }
+  function renderList() {
+    list.replaceChildren();
+    const query = VaultMasters.key(search.value);
+    for (const group of groups) {
+      const groupMatches = VaultMasters.key(group.name).includes(query);
+      const visible = group.accounts.filter(account => groupMatches || VaultMasters.key(account).includes(query)).sort((a,b) => a.localeCompare(b,"en-IN"));
+      if (!groupMatches && !visible.length) continue;
+      const card = el("article", "master-group");
+      const header = el("div", "master-group-header");
+      const heading = el("div", "master-group-heading");
+      heading.append(el("h3", "", group.name), el("p", "", group.accounts.length + " account" + (group.accounts.length === 1 ? "" : "s")));
+      const controls = el("div", "master-row-actions");
+      controls.append(button("Add account", "fa-plus", () => { accountMaster.value = group.name; accountName.focus(); }, locked()));
+      const protectedGroup = group.accounts.some(VaultMasters.isSystem);
+      const deleteGroup = button("Delete master", "fa-trash", () => deleteMaster(group), locked() || protectedGroup, "danger-button");
+      if (protectedGroup) deleteGroup.title = "This master contains the required Capital system account.";
+      controls.append(deleteGroup);
+      header.append(heading, controls); card.append(header);
+      const nodes = el("ul", "master-nodes");
+      visible.forEach(account => {
+        const row = el("li", "master-node"), name = el("span", "master-node-name");
+        name.append(icon("fa-arrow-turn-up"), el("span", "", account));
+        const n = usage(account);
+        row.append(name, el("span", "master-node-meta", n + " transaction" + (n === 1 ? "" : "s")));
+        if (VaultMasters.isSystem(account)) row.append(el("span","master-protected","System account"));
+        else {
+          const remove = button("Delete", "fa-trash", () => deleteAccount(group, account), locked(), "danger-button");
+          remove.setAttribute("aria-label", "Delete account " + account);
+          row.append(remove);
+        }
+        nodes.append(row);
+      });
+      if (visible.length) card.append(nodes);
+      else card.append(el("p", "master-empty", "No accounts in this master yet."));
+      list.append(card);
+    }
+    if (!list.children.length) list.append(el("p", "master-empty", initialized ? "No masters or accounts match your search." : "Account masters are not available yet."));
+  }
+  async function persist(next, after) {
+    if (locked()) return;
+    busy = true; setStatus("Saving changes…"); render();
+    try {
+      await VaultMasters.save(next);
+      groups = VaultMasters.read();
+      setStatus("All changes saved to NDC Cloud.", "saved");
+      if (after) after();
+    } catch (error) {
+      // The adapter updates its cached snapshot before syncing. Keep that state visible.
+      try { groups = VaultMasters.read(); } catch {}
+      pending = true;
+      setStatus("Changes are pending cloud sync. Retry before making further changes.", "error");
+    } finally { busy = false; render(); }
+  }
+  function warn(error) { VaultDialog.notice({title:"Unable to update masters",message:error.message || "Please try again."}); }
+  async function deleteMaster(group) {
+    if (locked()) return;
+    const approved = await VaultDialog.confirm({title:"Delete master?",message:"Remove “" + group.name + "” and its " + group.accounts.length + " account(s) from new transaction options?",detail:historyMessage(group.accounts.reduce((sum, account) => sum + usage(account), 0)),confirmLabel:"Delete master",variant:"danger",icon:"fa-trash"});
+    if (approved && !locked()) { try { await persist(VaultMasters.removeMaster(groups, group.name)); } catch (error) { warn(error); } }
+  }
+  async function deleteAccount(group, account) {
+    if (locked()) return;
+    const approved = await VaultDialog.confirm({title:"Delete account?",message:"Remove “" + account + "” from the active accounts in “" + group.name + "”?",detail:historyMessage(usage(account)),confirmLabel:"Delete account",variant:"danger",icon:"fa-trash"});
+    if (approved && !locked()) { try { await persist(VaultMasters.removeAccount(groups, group.name, account)); } catch (error) { warn(error); } }
+  }
+  masterForm.addEventListener("submit", async event => {
+    event.preventDefault(); if (locked()) return;
+    try {
+      const next = VaultMasters.addMaster(groups, masterName.value), name = next[next.length-1].name;
+      await persist(next, () => { masterName.value = ""; accountMaster.append(new Option(name,name)); accountMaster.value = name; });
+    } catch(error) { warn(error); }
+  });
+  accountForm.addEventListener("submit", async event => {
+    event.preventDefault(); if (locked()) return;
+    try { await persist(VaultMasters.addAccount(groups, accountMaster.value, accountName.value), () => { accountName.value = ""; }); }
+    catch(error) { warn(error); }
+  });
+  search.addEventListener("input", renderList);
+  retry.addEventListener("click", async () => {
+    if (!pending || busy) return;
+    busy = true; setStatus("Retrying cloud sync…"); render();
+    try { if (!await VaultCloud.flush()) throw new Error("Sync failed"); pending = false; setStatus("All changes saved to NDC Cloud.", "saved"); }
+    catch { setStatus("Cloud sync is still pending. Please retry.", "error"); }
+    finally { busy = false; render(); }
+  });
+  document.addEventListener("vault-ready", () => {
+    try {
+      groups = VaultMasters.read(); counts = VaultMasters.usage(); initialized = true;
+      setStatus("Account masters ready.", "saved"); render();
+    } catch(error) { setStatus(error.message, "error"); }
+  });
+})();

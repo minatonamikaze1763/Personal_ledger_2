@@ -30,84 +30,8 @@ function getSetting(key, fallback) {
 // Usage:
 const settings = {};
 
-const accounts = [
-  // Assets
-  "Bank",
-  "Cash",
-  "Mutual Funds",
-  "Accounts Receivable",
-  "Fixed Assets",
-  "Investments",
-  "Prepaid Expenses",
-  "Inventory",
-  "Savings",
-  "Office",
-  
-  // Liabilities
-  "Accounts Payable",
-  "Credit Card",
-  "Loans",
-  "Taxes Payable",
-  
-  // Equity
-  "Capital",
-  "Owner’s Equity",
-  "Retained Earnings",
-  
-  // Income
-  "Bonus",
-  "Business Income",
-  "Commission",
-  "Interest",
-  "Other Income",
-  "Salary",
-  'Incentive',
-  
-  // Expenses
-  "Bills",
-  "Education",
-  "Entertainment",
-  "Food",
-  "Healthcare",
-  "Insurance",
-  "Miscellaneous",
-  "Rent",
-  "Shopping",
-  "Subscriptions",
-  "Taxes",
-  "Travel",
-  "Utilities",
-  "Business Partners",
-  "Refunds",
-  "Repairs & Maintenance",
-  "Fuel",
-  "Telecom",
-  "Service Charges",
-  "Family Support",
-  "Vehicle",
-  "Cash Reimbursement",
-  "Household",
-  "Bank Charges",
-  "Attendence",
-  "Exchange",
-  "Leave",
-  "Sunday or Extra duty",
-  "Half-day",
-  "Balance Diff",
-  "Rapido",
-  "Orders"
-].sort();
-
-function buildAccountSelector() {
-  const accountSelector = document.getElementById("account");
-  
-  accountSelector.innerHTML = `<option value="" disabled selected>Select Account</option>`;
-  accounts.forEach(acc => {
-    const option = document.createElement("option");
-    option.value = acc;
-    option.textContent = acc;
-    accountSelector.appendChild(option);
-  });
+function buildAccountSelector(historical = "") {
+  VaultMasters.populate(document.getElementById("account"), { historical });
 }
 
 function buildFilterAccounts() {
@@ -414,7 +338,8 @@ function getRecurringIndices(data) {
 
 function setDeafults() {
   const account = document.getElementById("account");
-  account.value = VaultCloud.storage.getItem("lastSelectedAccount") || ''
+  const saved = VaultCloud.storage.getItem("lastSelectedAccount") || "";
+  account.value = saved && VaultMasters.isActive(saved) ? saved : "";
 }
 
 // Sort function triggered from indicators
@@ -477,12 +402,19 @@ document.querySelectorAll(".sort-indicator").forEach(indicator => {
 });
 document.getElementById("entryForm").addEventListener("submit", async function(e) {
   e.preventDefault();
-  saveLastState();
   const account = document.getElementById("account").value;
   const date = document.getElementById("date").value;
   const description = document.getElementById("desc").value.trim();
   const amount = parseFloat(document.getElementById("amount").value);
   const type = document.getElementById("type").value;
+  const existing = editingId !== null ? ledger.find(tx => tx.id === editingId) : null;
+  if (editingId !== null && !existing) {
+    return VaultDialog.notice({ title: "Transaction unavailable", message: "The entry you were editing is no longer available. Clear the form and try again." });
+  }
+  if (!account || (!VaultMasters.isActive(account) && existing?.account !== account)) {
+    return VaultDialog.notice({ title: "Select an active account", message: "Choose an account from Masters before posting a new transaction." });
+  }
+  saveLastState();
   
   if (editingId !== null) {
     const idx = ledger.findIndex(tx => tx.id === editingId);
@@ -521,6 +453,7 @@ document.getElementById("entryForm").addEventListener("submit", async function(e
   document.getElementById("type").disabled = false
   saveToLocalStorage();
   e.target.reset();
+  buildAccountSelector();
   setDeafults();
   renderTable();
   renderCharts(ledger);
@@ -531,6 +464,9 @@ document.getElementById("entryForm").addEventListener("submit", async function(e
 });
 
 function clearEntry() {
+  editingId = null;
+  buildAccountSelector();
+  document.getElementById("type").disabled = false;
   const account = document.getElementById("account");
   const date = document.getElementById("date");
   const description = document.getElementById("desc");
@@ -603,11 +539,11 @@ function editEntry(id) {
   // Fill form with entry values
   document.getElementById("date").value = entry.date;
   document.getElementById("desc").value = entry.desc;
-  document.getElementById("account").value = entry.account;
+  buildAccountSelector(entry.account);
   document.getElementById("amount").value = entry.amount;
   document.getElementById("type").value = entry.type.toLowerCase();
   
-  if (entry.transactionType) document.getElementById("type").disabled = true
+  document.getElementById("type").disabled = Boolean(entry.transactionType);
   // Store ID instead of index
   editingId = id;
   focusInput();
@@ -1142,6 +1078,7 @@ async function createNewLedger() {
 document.getElementById("ledgerSelect").addEventListener("change", function(e) {
   const selected = e.target.value;
   if (!selected) return;
+  if (editingId !== null) clearEntry();
   
   const data = JSON.parse(VaultCloud.storage.getItem(selected) || "[]");
   currentLedgerKey = selected;
