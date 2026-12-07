@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("vault-ready", () => {
   const accountSelect = document.getElementById("accountSelect");
   const ledgerSelect = document.getElementById("ledgerSelect");
   const reportBtn = document.getElementById("generateTransactionReport");
@@ -95,13 +95,3 @@ document.addEventListener("DOMContentLoaded", () => {
   populateAccounts();
 });
 // 🔹 Download Transactions Table as PNG
-document.getElementById("downloadTransactionsPngBtn").addEventListener("click", () => {
-  const table = document.getElementById("transactionTable");
-  
-  html2canvas(table, { scale: 2 }).then(canvas => {
-    const link = document.createElement("a");
-    link.download = "transactions_report.png";
-    link.href = canvas.toDataURL("image/png");
-    link.click();
-  });
-});
