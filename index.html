@@ -4,10 +4,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vault Ledger By MinaByte</title>
+  <title>Vault Ledger | Next Dimension Customs</title>
   <link rel="manifest" href="manifest.json" />
   <!-- Description -->
-  <meta name="description" content="Track your expenses, income, and closing balances easily with this personal ledger web app. Import/Export data, visualize with charts, and stay in control of your finances." />
+  <meta name="description" content="Track your expenses, income, and closing balances easily with this personal ledger web app. Securely manage your ledgers, visualize reports, and stay in control of your finances." />
   
   <!-- Author -->
   <meta name="author" content="Nandhu Adepu" />
@@ -16,44 +16,46 @@
   <meta name="keywords" content="personal ledger, expense tracker, money manager, finance tracker, budget app, ledger app, income expense, financial app" />
   
   <!-- Theme color (for mobile browsers) -->
-  <meta name="theme-color" content="#6a0dad" />
+  <meta name="theme-color" content="#080808" />
   
   <!-- Open Graph (Facebook & social media preview) -->
   <meta property="og:title" content="My Personal Ledger" />
-  <meta property="og:description" content="A sleek, private, and easy-to-use web app to manage your daily finances with charts and export features." />
+  <meta property="og:description" content="A sleek, private, and easy-to-use web app to manage your daily finances with secure cloud storage and financial insights." />
   <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://cuber-dev.github.io/Personal_ledger/" />
+  <meta property="og:url" content="https://minatonamikaze1763.github.io/Personal_ledger_2/" />
   <meta property="og:image" content="logo.png" />
   
   <!-- Favicon -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
-  <link rel="stylesheet" href="path/to/font-awesome/css/font-awesome.min.css">
-  <link rel="icon" href="images/logo.png" type="image/x-icon" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=search" />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=search" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Code:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
+  
+  <link rel="icon" href="logo.png" type="image/x-icon" />
+  
+  
+  
+  
+  
   <!-- Add in your <head> -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
   <!-- Add JSZip and FileSaver -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
-  <script src="https://apis.google.com/js/api.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+  
+  
+  
+  
+  
+  
+  
+  
   <link rel="stylesheet" href="styles/style.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="scripts/cloud.js" defer></script>
 </head>
 
 <body>
+<div class="vault-account-bar"><span>VAULT LEDGER · NDC CLOUD</span><button type="button" onclick="VaultCloud.logout()">Sign out</button></div>
   <!-- Add inside body (preferably at top) -->
   <nav class="navbar">
-    <h1 class="nav-brand">Vault Ledger</h1>
+    <h1 class="nav-brand">VAULT <span>LEDGER</span><small>NEXT DIMENSION CUSTOMS</small></h1>
     <button class="hamburger" id="hamburger">&#9776;</button>
     <ul class="nav-links" id="navLinks">
       <li><a href="index.html">Home</a></li>
@@ -66,31 +68,7 @@
       <li><a href="Routes/settings.html" class="">Settings</a></li>
     </ul>
   </nav>
-  <div class="theme-selector" style="display: none;">
-    <label for="themeSelect">🎨 Theme:</label>
-    <select id="themeSelect">
-      <option value="light">🌞 Light</option>
-      <option value="dark">🌙 Dark</option>
-      <option value="blue">🔵 Blue</option>
-      <option value="green">🟢 Green</option>
-      <option value="sunset">🌅 Sunset</option>
-      <option value="neon">💡 Neon</option>
-      <option value="pastel">🎨 Pastel</option>
-      <option value="coffee">☕ Coffee</option>
-      <option value="solarized">🌐 Solarized</option>
-      <option value="purple">💜 Purple</option>
-      <option value="mono">⚪ Mono</option>
-      <option value="gradient">🌈 Gradient</option>
-      <option value="rose">🌹 Rose</option>
-      <option value="aqua">💧 Aqua</option>
-      <option value="forest">🌲 Forest</option>
-      <option value="gold">🥇 Gold</option>
-      <option value="silver">🥈 Silver</option>
-      <option value="crimson">❤️ Crimson</option>
-      <option value="indigo">🔮 Indigo</option>
-      <option value="cyberpunk">⚡ Cyberpunk</option>
-    </select>
-  </div>
+  
   
   <!-- Floating Add Button (Mobile Only) -->
   <button id="scrollTopBtn" class="scroll-top-btn hide" onclick="focusInput()">
@@ -143,36 +121,7 @@
     <div class="summary" id="balance">Balance : 0.00</div>
   </div>
   
-  <hr />
-  <label>Import JSON or ZIP File: </label>
-  <label for="file-input" class="import-label"><i class="fa-solid fa-file"></i> Import Data</label>
-  <input type="file" class="import-btn" id="file-input" onchange="handleImport(event)" accept=".json,.csv,.txt,.xls,.xlsx,.pdf,.zip" hidden />
-  <!-- <button id="importDriveBtn" class="import-btn" onclick="importLedgerFromDrive()">Import from Google Drive</button> -->
-  
-  <br />
-  <br />
-  
-  <label>Export or download File: </label>
-  <div class="export-container">
-    <select id="exportFormat" class="export-select">
-      <option value="json">📑 JSON</option>
-      <option value="excel">📊 Excel</option>
-      <option value="pdf">📄 PDF</option>
-      <option value="summary">SUMMARY PDF</option>
-
-      <option value="png">🖼️ PNG</option>
-    </select>
-    <button class="export-btn" onclick="handleExport()">
-      <i class="fa-solid fa-download"></i> Download Table Data
-    </button>
-    <button class="export-btn" onclick="downloadAllLedgers()">
-      <i class="fa-solid fa-download"></i> All Ledgers as ZIP
-    </button>
-    
-    <!-- Google Drive Integration Buttons -->
-    <!-- <button id="exportDriveBtn" class="export-btn" onclick="exportLedgerToDrive()">Export to Google Drive</button> -->
-  </div>
-  
+  <div class="vault-cloud-caption">Your ledgers are saved securely in your NDC account.</div>
   <!-- Filter Section -->
   <div id="filterSection" class="filter-section">
     <label><strong><i class="fa-solid fa-filter"></i> Filter:</strong></label>
@@ -339,17 +288,17 @@
     
     <div class="chart-card" id="pieChart-container">
       <canvas id="pieChart"></canvas>
-      <button onclick="downloadChart('pieChart')" class="export-btn">Download Pie Chart</button>
+      
     </div>
     
     <div class="chart-card" id="barChart-container">
       <canvas id="barChart"></canvas>
-      <button onclick="downloadChart('barChart')" class="export-btn">Download Bar Chart</button>
+      
     </div>
     
     <div class="chart-card" id="lineChart-container">
       <canvas id="lineChart"></canvas>
-      <button onclick="downloadChart('lineChart')" class="export-btn">Download Line Chart</button>
+      
     </div>
     
   </div>
@@ -371,13 +320,9 @@
     </p>
   </header>
 
-  <div id="note">
-    <strong>Note :</strong> Please download the file as <strong>JSON</strong> after entry of transactions to import it again later. for more information please read the <a href="Routes/docs.html">Documentation</a>
-    
-  </div>
-
+  <div id="note"><strong>Vault Ledger</strong> is connected to NDC Cloud. Your existing local data can be imported after signing in.</div>
  <script src="scripts/script.js"></script>
-  <script src="scripts/utilitys.js"></script>
+  <script src="scripts/navigation.js" defer></script>
   <!-- <script src="drive.js"></script> -->
   
   <!-- <script>
