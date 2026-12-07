@@ -29,6 +29,33 @@
 @media(max-width:1000px){#ledgerPeriodForm{grid-template-columns:repeat(2,minmax(0,1fr))}#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-selection{grid-column:span 1}}
 @media(max-width:600px){#ledgerPeriodForm{grid-template-columns:minmax(0,1fr)}#ledgerPeriodForm .ledger-period-submit>button{width:100%}}
 </style>
+
+<style>
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(1){grid-column:1;grid-row:1}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(3){grid-column:2;grid-row:1}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(4){grid-column:3;grid-row:1}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-submit{grid-column:4;grid-row:1;align-self:end}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-submit>button{width:100%;min-height:42px}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-selection{grid-column:1/-1;grid-row:2}
+#ledgerPeriodForm .vault-checkbox-group{margin:0;position:relative;border-color:var(--border-color,#555)}
+#ledgerPeriodForm .vault-checkbox-options{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+#ledgerPeriodForm .vault-checkbox-options label{min-width:0;align-items:center;margin:0}
+@media(max-width:1000px){
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(1){grid-column:1;grid-row:1}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(3){grid-column:2;grid-row:1}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(4){grid-column:1;grid-row:2}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-submit{grid-column:2;grid-row:2}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-selection{grid-row:3}
+}
+@media(max-width:600px){
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(1),
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(3),
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-field:nth-child(4),
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-submit,
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-selection{grid-column:1;grid-row:auto}
+#ledgerPeriodForm:has(#ledgerPeriodSelection[multiple]) .ledger-period-submit{order:5}
+}
+</style>
 </head>
 <body data-vault-layout="report">
 <header class="vault-shell">
