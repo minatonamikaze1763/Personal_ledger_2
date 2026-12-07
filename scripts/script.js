@@ -2223,6 +2223,7 @@ function undoChange() {
     redoState = JSON.stringify(ledger);
     ledger = JSON.parse(lastState);
     lastState = null;
+    saveToLocalStorage();
     renderTable();
     applyFilters();
   } else {
@@ -2235,6 +2236,7 @@ function redoChange() {
     lastState = JSON.stringify(ledger);
     ledger = JSON.parse(redoState);
     redoState = null;
+    saveToLocalStorage();
     renderTable();
     applyFilters();
     
@@ -2429,17 +2431,6 @@ function renderBudgetPlan() {
   
 }
 
-function downloadChart(chartId) {
-  const canvas = document.getElementById(chartId);
-  if (!canvas) return;
-  
-  const image = canvas.toDataURL("image/png");
-  const link = document.createElement("a");
-  link.href = image;
-  link.download = `${fileName || "chart"}_${chartId}.png`;
-  link.click();
-}
-
 document.getElementById("filename").addEventListener("input", function() {
   fileName = this.value; // Update global var
 });
@@ -2529,8 +2520,7 @@ document.getElementById("ledgerSelect").addEventListener("change", function(e) {
 });
 
 function applySettings() {
-  const format = document.getElementById("exportFormat");
-  format.value = getSetting('exportFormat', 'json');
+  // Export settings were retired; report calculations remain unchanged.
   
   const range = document.getElementById("dateRange");
   range.value = getSetting('defaultFilter', "thisMonth");
@@ -2895,10 +2885,7 @@ function refreshReports() {
   buildFilterAccounts();
 }
 
-window.addEventListener("beforeunload", function() {
-  if (!getSetting("autoDownload", false)) return;
-  downloadAllLedgers("json");
-});
+// Auto-download retired; snapshots are saved to NDC MongoDB.
 
 // window.addEventListener("beforeunload", function() {
 //   if (!getSetting("autoDownload", false)) return;
@@ -3028,7 +3015,7 @@ async function unlockWithBiometric() {
   }
 }
 
-window.onload = async function() {
+document.addEventListener("vault-ready", async function() {
   applySettings();
   buildAccountSelector();
   
@@ -3085,4 +3072,4 @@ window.onload = async function() {
       </button>
     </div>`;
   }
-};
+});
