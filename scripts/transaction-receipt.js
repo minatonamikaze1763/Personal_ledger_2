@@ -25,6 +25,21 @@
     if (Number.isNaN(date.getTime()) || date.toISOString().slice(0,10) !== text) return text;
     return new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "2-digit", month: "short", year: "numeric" }).format(date);
   }
+  function amountInWords(amount, currency) {
+    if (!Number.isFinite(amount)) return missing;
+    const parts = new Intl.NumberFormat("en-US", {useGrouping:false,minimumFractionDigits:2,maximumFractionDigits:2}).format(Math.abs(amount)).split(".");
+    const small = ["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
+    const tens = ["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
+    function words(n) {
+      if (n < 20n) return small[Number(n)];
+      if (n < 100n) return tens[Number(n/10n)] + (n%10n ? "-" + words(n%10n) : "");
+      const scales = currency === "INR" ? [[10000000n,"Crore"],[100000n,"Lakh"],[1000n,"Thousand"],[100n,"Hundred"]] : [[1000000000000n,"Trillion"],[1000000000n,"Billion"],[1000000n,"Million"],[1000n,"Thousand"],[100n,"Hundred"]];
+      for (const [size,label] of scales) if (n >= size) return words(n/size)+" "+label+(n%size?" "+words(n%size):"");
+    }
+    const whole = BigInt(parts[0]), fraction = BigInt(parts[1]);
+    const units = ({INR:["Rupee","Rupees","Paisa","Paise"],USD:["Dollar","Dollars","Cent","Cents"],"$":["Dollar","Dollars","Cent","Cents"],EUR:["Euro","Euros","Cent","Cents"],GBP:["Pound","Pounds","Penny","Pence"]})[currency] || [currency,currency,"Hundredth","Hundredths"];
+    return (amount < 0 && (whole || fraction) ? "Minus " : "") + words(whole)+" "+units[whole===1n?0:1]+(fraction?" and "+words(fraction)+" "+units[fraction===1n?2:3]:"")+" Only";
+  }
   function buildReceipt({ ledger, transaction, settings = {}, transactionId, linkedId = "", printedAt }) {
     const profile = settings.profile?.value || {};
     const organization = profile.type === "organization";
@@ -85,7 +100,7 @@
     return {
       issuer: issuer || "Profile not configured",
       profileType: organization ? "Organization" : value(profile.name) ? "Individual" : "Not configured",
-      identity, entries, times, transactionId, direction, amount,
+      identity, entries, times, transactionId, direction, amount, amountWords: amountInWords(numericAmount, currency),
       qr: { version: 1, receipt: "Vault Ledger", id: transactionId, ref: value(transaction.id),
         date: value(transaction.date), ledger, account: value(transaction.account), type: direction,
         amount, description: value(transaction.desc), issuer: issuer || "",
@@ -263,7 +278,9 @@
       y += 3;
     }
     function summary() {
-      const start = y, height = 58, qSize = 49, qX = right - qSize - 4, qY = start + 2;
+      const start = y, qSize = 49, qX = right - qSize - 4, qY = start + 2;
+      const wordsLines = wrap(model.amountWords, contentWidth - 10, 9);
+      const height = 64 + wordsLines.length * 4;
       pdf.setFillColor("#f6f5f1"); pdf.setDrawColor("#dedbd2");
       pdf.roundedRect(left, start, contentWidth, height, 2.5, 2.5, "FD");
       const debit = model.direction === "Debit";
@@ -292,6 +309,8 @@
         }
       }
       textAt("SCAN RECEIPT DETAILS", qX + 4, start + 52, 7.5, true, muted);
+      textAt("AMOUNT IN WORDS", left + 5, start + 57, 8.2, true, muted);
+      wordsLines.forEach((part, i) => textAt(part, left + 5, start + 62 + i * 4, 9, true));
       y += height + 5;
     }
     const transactionFields = model.entries.filter(([label]) => !["Amount","Type","Description","Transaction ID"].includes(label));
@@ -369,7 +388,7 @@
       ensure(7); textAt(text, left, y, 15, true); y += 6.5;
     }
     textAt(model.profileType.toUpperCase() + " PROFILE", left, y, 8, true, gold); y += 5.5;
-    ensure(63); summary();
+    ensure(69 + wrap(model.amountWords, contentWidth - 10, 9).length * 4); summary();
     const available = bottom-y;
     let plan;
     for (const density of [1,.94,.88,.82,.76]) {
