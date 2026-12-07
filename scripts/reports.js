@@ -1,4 +1,4 @@
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("vault-ready", () => {
   const includeSelect = document.getElementById("includeLedgers");
   const excludeSelect = document.getElementById("excludeLedgers");
   const modeRadios = document.querySelectorAll("input[name='ledgerMode']");
@@ -127,14 +127,3 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 
 
-document.getElementById("downloadPngBtn").addEventListener("click", function() {
-  const table = document.getElementById("reportTable");
-  
-  // Use html2canvas to capture table
-  html2canvas(table, { scale: 2 }).then(canvas => {
-    const link = document.createElement("a");
-    link.download = "ledger_report.png";
-    link.href = canvas.toDataURL("image/png");
-    link.click();
-  });
-});
