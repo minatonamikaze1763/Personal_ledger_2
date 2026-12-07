@@ -71,6 +71,8 @@
         revision = result.revision;
         lastError = "";
         banner("Saved securely to NDC Cloud");
+        const retry = document.getElementById("vault-retry");
+        if (retry) retry.hidden = true;
       } catch (err) {
         pending = false;
         lastError = err.message;
