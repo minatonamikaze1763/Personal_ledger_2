@@ -479,6 +479,7 @@ document.getElementById("entryForm").addEventListener("submit", async function(e
 });
 
 function clearEntry() {
+  VaultAttachments.prepareHome();
   for(const id of ["txn-upi","txn-utr","txn-ref","txn-tags","txn-proof","txn-bill","txn-invoice"])document.getElementById(id).value="";
   editingId = null;
   buildAccountSelector();
@@ -562,6 +563,8 @@ function editEntry(id) {
   document.getElementById("type").value = entry.type.toLowerCase();
   
   for(const [id,value] of [["txn-upi",entry.upiId],["txn-utr",entry.utr],["txn-ref",entry.customReference],["txn-tags",(entry.tags||[]).join(", ")]])document.getElementById(id).value=value||"";
+  VaultAttachments.prepareHome(entry.attachments||[]);
+  document.getElementById("txn-reference-panel").open=Boolean(entry.attachments?.length||entry.upiId||entry.utr||entry.customReference||entry.tags?.length);
   // Store ID instead of index
   editingId = id;
   updateEntryFormAccess();
