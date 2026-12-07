@@ -51,10 +51,9 @@
       heading.append(el("h3", "", group.name), el("p", "", group.accounts.length + " account" + (group.accounts.length === 1 ? "" : "s")));
       const controls = el("div", "master-row-actions");
       controls.append(button("Add account", "fa-plus", () => { accountMaster.value = group.name; accountName.focus(); }, locked()));
-      const protectedGroup = group.accounts.some(VaultMasters.isSystem);
+      const protectedGroup = VaultMasters.isSystemMaster(group.name) || group.accounts.some(VaultMasters.isSystemGenerated);
       const deleteGroup = button("Delete master", "fa-trash", () => deleteMaster(group), locked() || protectedGroup, "danger-button");
-      if (protectedGroup) deleteGroup.title = "This master contains the required Capital system account.";
-      controls.append(deleteGroup);
+      if (protectedGroup) { const badge = el("span","master-protected"); badge.append(icon("fa-lock"), document.createTextNode(" System protected")); controls.append(badge); } else controls.append(deleteGroup);
       header.append(heading, controls); card.append(header);
       const nodes = el("ul", "master-nodes");
       visible.forEach(account => {
@@ -62,7 +61,7 @@
         name.append(icon("fa-arrow-turn-up"), el("span", "", account));
         const n = usage(account);
         row.append(name, el("span", "master-node-meta", n + " transaction" + (n === 1 ? "" : "s")));
-        if (VaultMasters.isSystem(account)) row.append(el("span","master-protected","System account"));
+        if (VaultMasters.isSystemGenerated(account)) { const badge = el("span","master-protected"); badge.append(icon("fa-lock"),document.createTextNode(" System account")); row.append(badge); }
         else {
           const actions = el("div","master-row-actions");
           if (!VaultMasters.isSystemGenerated(account)) {
@@ -152,7 +151,7 @@
   }
   function warn(error) { VaultDialog.notice({title:"Unable to update configuration",message:error.message || "Please try again."}); }
   async function deleteMaster(group) {
-    if (locked()) return;
+    if (locked() || VaultMasters.isSystemMaster(group.name) || group.accounts.some(VaultMasters.isSystemGenerated)) return;
     const approved = await VaultDialog.confirm({title:"Delete master?",message:"Remove “" + group.name + "” and its " + group.accounts.length + " account(s) from new transaction options?",detail:historyMessage(group.accounts.reduce((sum, account) => sum + usage(account), 0)),confirmLabel:"Delete master",variant:"danger",icon:"fa-trash"});
     if (approved && !locked()) { try { await persist(VaultMasters.removeMaster(groups, group.name)); } catch (error) { warn(error); } }
   }
@@ -172,7 +171,7 @@
     } catch(error) { warn(error); }
   }
   async function deleteAccount(group, account) {
-    if (locked()) return;
+    if (locked() || VaultMasters.isSystemGenerated(account)) return;
     const approved = await VaultDialog.confirm({title:"Delete account?",message:"Remove “" + account + "” from the active accounts in “" + group.name + "”?",detail:historyMessage(usage(account)),confirmLabel:"Delete account",variant:"danger",icon:"fa-trash"});
     if (approved && !locked()) { try { await persist(VaultMasters.removeAccount(groups, group.name, account)); } catch (error) { warn(error); } }
   }
