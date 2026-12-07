@@ -1583,38 +1583,6 @@ function showLowBalancePlan(balance) {
 
 
 
-// Load credential ID
-function loadCredentialId() {
-  const stored = localStorage.getItem("vaultLedgerCredentialId");
-  if (!stored) return null;
-  return Uint8Array.from(atob(stored), c => c.charCodeAt(0));
-}
-
-
-// Step 2: Unlock with biometrics (run on app start)
-async function unlockWithBiometric() {
-  const credId = loadCredentialId();
-  if (!credId) {
-    console.log("No biometric lock set up → opening app normally.");
-    return true; // allow access if not enabled
-  }
-  
-  try {
-    const publicKey = {
-      challenge: new Uint8Array(32),
-      allowCredentials: [{ type: "public-key", id: credId }],
-      userVerification: "required"
-    };
-    
-    const assertion = await navigator.credentials.get({ publicKey });
-    console.log("Biometric unlock success:", assertion);
-    return true;
-  } catch (err) {
-    console.error("Unlock failed:", err);
-    return false;
-  }
-}
-
 document.addEventListener("vault-ready", async function() {
   applySettings();
   buildAccountSelector();
@@ -1659,17 +1627,4 @@ document.addEventListener("vault-ready", async function() {
   buildFilterAccounts()
   handleDateRangeChange()
   
-  const enabled = getSetting("unlockWithBiometric", true);
-  if (!enabled) return;
-  const ok = await unlockWithBiometric();
-  if (!ok) {
-    document.body.innerHTML = `
-    <div style="display:flex;align-items:center;justify-content:center;height:100vh;flex-direction:column;gap:10px;">
-      <h2>🔒 Access Denied</h2>
-      <p>Biometric unlock failed.</p>
-      <button class='reload-btn' onclick="location.reload()" style="">
-        Try Again
-      </button>
-    </div>`;
-  }
 });
