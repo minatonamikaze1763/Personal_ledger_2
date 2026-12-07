@@ -1,6 +1,6 @@
 {
-  "name": "Vault Ledger",
-  "short_name": "Vault Ledger",
+  "name": "VaultSphere",
+  "short_name": "VaultSphere",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#080808",
