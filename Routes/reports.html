@@ -202,7 +202,48 @@ document.addEventListener("vault-ready", () => {
 </script>
 
 </main>
-<script src="../scripts/navigation.js?v=20261207-global-layout" defer></script>
+<script src="../scripts/navigation.js?v=20261207-checkboxes" defer></script>
   <script src="../scripts/reports.js?v=20261207-transaction-search"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+(function(){
+ const results=document.getElementById("ledgerPeriodResults");
+ const actions=document.createElement("div");actions.className="ledger-bulk-actions";actions.hidden=true;
+ results.before(actions);
+ const safeName=(name)=>name.replace(/[\\/:*?"<>|\[\]]/g,"_").trim()||"Ledger";
+ const cellValue=cell=>cell.textContent.trim();
+ const csvCell=value=>'"'+(/^[\s]*[=+@-]/.test(value)&&!/^[-+]?\d+(\.\d+)?$/.test(value)?"'"+value:value).replace(/"/g,'""')+'"';
+ const data=()=>Array.from(results.querySelectorAll("table")).map((table,index)=>{
+   const cells=row=>Array.from(row.cells).filter(c=>!c.classList.contains("actions")&&!c.hasAttribute("data-export-ignore")).map(cellValue);
+   return {name:safeName(table.closest("section").querySelector("h2").textContent),index:index+1,rows:[cells(table.tHead.rows[0]),...(VaultPreview.exportRows(table)||[]).map(cells)]};
+ });
+ function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+ async function run(kind){
+   try{
+     if(!await VaultCloud.flush())throw Error("Cloud sync failed. Try again.");
+     const reports=data();if(!reports.length)return;
+     if(kind==="excel"){
+       if(!window.XLSX)throw Error("Excel export library unavailable.");
+       const book=XLSX.utils.book_new();
+       reports.forEach(r=>{const prefix=r.index+"-";const sheet=XLSX.utils.aoa_to_sheet(r.rows);XLSX.utils.book_append_sheet(book,sheet,prefix+r.name.slice(0,31-prefix.length));});
+       XLSX.writeFile(book,"ledger-transactions.xlsx");
+     }else{
+       if(!window.JSZip)throw Error("ZIP export library unavailable.");
+       const zip=new JSZip();
+       reports.forEach(r=>zip.file(r.index+"-"+r.name+".csv","\uFEFF"+r.rows.map(row=>row.map(csvCell).join(",")).join("\r\n")));
+       download(await zip.generateAsync({type:"blob"}),"ledger-transactions.zip");
+     }
+   }catch(error){VaultDialog.notice({title:"Export unavailable",message:error.message});}
+ }
+ for(const [kind,label,icon] of [["excel","Export all (Excel)","fa-file-excel"],["zip","Export all CSVs (ZIP)","fa-file-zipper"]]){
+   const b=document.createElement("button");b.type="button";b.className="report-btn";b.innerHTML='<i class="fa-solid '+icon+'" aria-hidden="true"></i> '+label;
+   b.addEventListener("click",async()=>{b.disabled=true;try{await run(kind);}finally{b.disabled=false;}});actions.append(b);
+ }
+ const refresh=()=>{actions.hidden=!results.querySelector("table");actions.style.display=actions.hidden?"none":"flex";};
+ new MutationObserver(refresh).observe(results,{childList:true});refresh();
+})();
+</script>
 </body>
 </html>
