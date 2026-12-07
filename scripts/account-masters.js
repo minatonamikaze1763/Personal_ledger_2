@@ -15,6 +15,14 @@
   // Older snapshots did not record origins. Conservatively treat all seeded names as built-in.
   const seededNames = new Set(defaultGroups.flatMap(group => group.accounts.map(key)));
   const isSystemGenerated = name => seededNames.has(key(name));
+  const isSystemMaster = name => defaultGroups.some(group => key(group.name) === key(name));
+  function protectExisting(next) {
+    for (const group of read()) {
+      const target = next.find(item => item.name === group.name);
+      if ((isSystemMaster(group.name) || group.accounts.some(isSystemGenerated)) && !target) throw new Error("System masters cannot be renamed or deleted.");
+      for (const account of group.accounts) if (isSystemGenerated(account) && !target?.accounts.includes(account)) throw new Error("System accounts cannot be edited, moved or deleted.");
+    }
+  }
   const nameOf = value => {
     if (typeof value !== "string" || !value.trim() || value.trim().length > MAX_NAME || /[\u0000-\u001f\u007f]/.test(value)) throw new Error("Enter a valid name (1–100 characters).");
     return value.trim();
@@ -54,6 +62,7 @@
   async function save(groups) {
     if (!VaultCloud.ready) throw new Error("Sign in before saving account masters.");
     const normalized = validate(groups);
+    protectExisting(normalized);
     const saved = getSettings();
     saved[KEY] = { value: normalized };
     VaultCloud.storage.setItem("vaultSettings", JSON.stringify(saved));
@@ -97,14 +106,14 @@
     if (!await VaultCloud.flush()) throw new Error("Account changes could not be synced to NDC Cloud.");
   }
   function removeAccount(groups, master, account) {
-    if (isSystem(account)) throw new Error("Capital is a system account and cannot be deleted.");
+    if (isSystemGenerated(account)) throw new Error("System accounts cannot be deleted.");
     if (!groups.some(group => group.name === master && group.accounts.includes(account))) throw new Error("This account is no longer available.");
     return validate(groups.map(group => group.name === master ? { ...group, accounts: group.accounts.filter(name => name !== account) } : group));
   }
   function removeMaster(groups, master) {
     const group = groups.find(item => item.name === master);
     if (!group) throw new Error("This master is no longer available.");
-    if (group.accounts.some(isSystem)) throw new Error("This master contains Capital, the required opening-balance account.");
+    if (isSystemMaster(group.name) || group.accounts.some(isSystemGenerated)) throw new Error("System masters and masters containing system accounts cannot be deleted.");
     return validate(groups.filter(item => item.name !== master));
   }
   function isActive(account) { return read().some(group => group.accounts.includes(account)); }
@@ -149,5 +158,5 @@
     });
     return counts;
   }
-  window.VaultMasters = { read, save, defaults, validate, addMaster, addAccount, removeMaster, removeAccount, renameAccount, saveRenamedAccount, isActive, isSystem, isSystemGenerated, populate, usage, key };
+  window.VaultMasters = { read, save, defaults, validate, addMaster, addAccount, removeMaster, removeAccount, renameAccount, saveRenamedAccount, isActive, isSystem, isSystemGenerated, isSystemMaster, populate, usage, key };
 })();
