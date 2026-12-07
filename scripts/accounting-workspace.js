@@ -64,7 +64,9 @@ function open(k,record=null){if(k==="approvals")k="approval";if(k==="recurring")
  }
  if(!simple){h+=input("upiId","UPI transaction ID","text","maxlength=120")+input("utr","Bank UTR","text","maxlength=120")+input("customReference","Custom reference","text","maxlength=120")+input("tags","Tags (comma separated)","text","maxlength=500")+input("bill","Bill (image/PDF)","file",'accept="image/png,image/jpeg,image/webp,application/pdf"')+input("invoice","Invoice (image/PDF)","file",'accept="image/png,image/jpeg,image/webp,application/pdf"');}
  if(k==="schedule")h+=select("frequency","Repeat",option("daily","Daily")+option("weekly","Weekly")+option("monthly","Monthly"));
+ VaultAttachments.cleanup($("fields"));
  $("fields").innerHTML=h;
+ for(const [field,title] of [["proof","Payment proof"],["bill","Bill"],["invoice","Invoice"]]){const input=$(field);if(input){const wrapper=input.parentElement;const div=document.createElement("div");wrapper.replaceWith(div);div.append(input);VaultAttachments.mount(input,title);}}
  if(["journal","approval","schedule"].includes(k)){$("lines").innerHTML='<button type="button" id="addLine" class="report-btn">Add posting line</button>';$("addLine").onclick=addLine;addLine();addLine();}
  if(k==="depreciation")$("amount").value=fmt(Math.min(selected.amount-selected.salvage-depreciation(selected),Math.round((selected.amount-selected.salvage)/selected.life))).replaceAll(",","");
  $("entryDialog").showModal();
