@@ -390,9 +390,23 @@ th.transaction-id { white-space:nowrap; }
   .master-sync { grid-column:1/-1; }
   .master-forms { grid-template-columns:1fr; }
   .master-search { width:100%; }
-  .master-node { padding-left:14px; gap:7px; flex-wrap:wrap; }
-  .master-node-name { min-width:45%; }
-  .master-node-meta { font-size:.7rem; }
+  .master-group-header { align-items:stretch; padding:12px; }
+  .master-group-heading { flex:1 1 100%; }
+  .master-group-header .master-row-actions { width:100%; }
+  .master-group-header .master-row-actions button { flex:1 1 auto; }
+  .master-node { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px 10px; padding:12px; }
+  .master-node-name { grid-column:1/-1; min-width:0; flex-wrap:wrap; overflow-wrap:normal; }
+  .master-node-name > span:not(.master-protected) { min-width:0; overflow-wrap:break-word; }
+  .master-protected { white-space:nowrap; flex:none; }
+  .master-node-meta { grid-column:1; text-align:left; font-size:.76rem; }
+  .master-node > .master-row-actions { grid-column:2; justify-content:flex-end; }
+  .master-node > .master-protected { justify-self:end; }
+  .master-row-actions button { min-height:40px; white-space:nowrap; }
+  .master-groups,.master-group,.ledger-master-row { min-width:0; }
+  @media(max-width:360px) {
+    .master-node > .master-row-actions { grid-column:1/-1; justify-content:flex-start; }
+    .master-node-meta { grid-column:1/-1; }
+  }
 }
 
 /* Shared input / notification dialog, including the pre-auth import confirmation. */
@@ -447,4 +461,4 @@ th.transaction-id { white-space:nowrap; }
 .ledger-master-balance { display:grid; gap:2px; text-align:right; }
 .ledger-master-balance strong { font-variant-numeric:tabular-nums; }
 .ledger-master-panel .master-note { margin:14px 0 0; }
-@media(max-width:600px) { .ledger-master-row { grid-template-columns:minmax(0,1fr) auto; gap:10px; padding:11px; } .ledger-master-row .master-row-actions { grid-column:1/-1; } }
+@media(max-width:600px) { .ledger-master-row { grid-template-columns:minmax(0,1fr); gap:10px; padding:12px; } .ledger-master-balance { text-align:left; } .ledger-master-row .master-row-actions { grid-column:1/-1; } .ledger-master-row .master-row-actions button { flex:1 1 auto; } }
