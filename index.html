@@ -44,7 +44,7 @@
   
   <link rel="stylesheet" href="styles/style.css?v=20261207-global-layout">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="scripts/cloud.js?v=20261207-txn-permissions" defer></script>
+<script src="scripts/cloud.js?v=20261208-management" defer></script>
   <script src="scripts/report-preview.js?v=20261207-txn-permissions"></script>
   <script src="scripts/dialogs.js?v=20261207-receipt2"></script>
   <script src="vendor/qrcode-generator.js?v=20261207-receipt2"></script>
@@ -132,7 +132,7 @@
       </select></div>
     </div>
     
-    <div class="form-actions"><button class="submit" type="submit" disabled><i class="fa-solid fa-plus" aria-hidden="true"></i> Add entry</button>
+    <details><summary>Transaction references and attachments</summary><div class="form-row"><div><label for="txn-upi">UPI transaction ID</label><input id="txn-upi" maxlength="120"></div><div><label for="txn-utr">Bank UTR</label><input id="txn-utr" maxlength="120"></div><div><label for="txn-ref">Custom reference</label><input id="txn-ref" maxlength="120"></div><div><label for="txn-tags">Tags (comma separated)</label><input id="txn-tags" maxlength="500"></div><div><label for="txn-proof">Payment proof</label><input type="file" id="txn-proof" accept="image/png,image/jpeg,image/webp,application/pdf"></div><div><label for="txn-bill">Bill</label><input type="file" id="txn-bill" accept="image/png,image/jpeg,image/webp,application/pdf"></div><div><label for="txn-invoice">Invoice</label><input type="file" id="txn-invoice" accept="image/png,image/jpeg,image/webp,application/pdf"></div></div><p class="ledger-selection-hint">Images or PDFs, up to 120 KB each. Existing attachments are retained unless replaced.</p></details><div class="form-actions"><button class="submit" type="submit" disabled><i class="fa-solid fa-plus" aria-hidden="true"></i> Add entry</button>
     <button id="clearEntryBtn" type="button" onclick="clearEntry()" class=" delete-btn">Clear Entry</button></div>
   </form></div>
   
@@ -320,7 +320,7 @@
  
 </main>
 <script src="scripts/dashboard-profile.js?v=20261207-profile-card"></script>
-<script src="scripts/script.js?v=20261207-txn-permissions"></script>
+<script src="scripts/script.js?v=20261208-management"></script>
   <script src="scripts/navigation.js?v=20261207-global-layout" defer></script>
   <!-- <script src="drive.js"></script> -->
   
