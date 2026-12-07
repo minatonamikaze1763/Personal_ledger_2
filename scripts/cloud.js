@@ -6,7 +6,7 @@
   const LEGACY_KEYS = ["ledgers", "currentLedgerKey", "vaultSettings", "lastSelectedAccount"];
   const PERSIST_KEY = AUTH_KEY + "_24h";
   let activeSession = null, expiryTimer = 0;
-  let access = { isOwner: false, permissions: { entries: false, masters: false } };
+  let access = { isOwner: false, permissions: { entries: false, masters: false, settings: false } };
   const can = permission => access.isOwner || access.permissions[permission] === true;
   function readSession() {
     try {
@@ -41,7 +41,9 @@
   });
   let ready = false, revision = 0, flushing = null, pending = false, suspended = false, lastError = "", writeTimer = 0;
   const state = Object.create(null);
-  const assignedNumbers = new Map();
+  const assignedNumbers = new Map(), assignedAuthors = new Map();
+  const validAuthor = value => typeof value === "string" && /^[a-z0-9_.-]{3,32}-(?:admin|sub-user)$/.test(value);
+  function entryByUser(entry) { return entry && typeof entry.id === "string" ? assignedAuthors.get(transactionIdentity(entry)) || "" : ""; }
   const validTransactionId = value => typeof value === "string" && /^TRAN\d{7}$/.test(value);
   function transactionIdentity(entry) {
     return JSON.stringify([entry.id, entry.transactionType === "linked-transaction" ? String(entry.type).toLowerCase() : "entry"]);
@@ -65,13 +67,16 @@
     return entries.map(entry => {
       if (!entry || typeof entry !== "object" || typeof entry.id !== "string") return entry;
       const id = transactionId(entry);
-      if (id && entry.transactionId !== id) return { ...entry, transactionId: id };
-      return entry;
+      const author = entryByUser(entry);
+      const { entryByUser: ignored, ...row } = entry;
+      return { ...row, ...(id ? { transactionId: id } : {}), ...(author ? { entryByUser: author } : {}) };
     });
   }
-  function applyAssignments(assignments) {
-    if (!Array.isArray(assignments)) return;
-    for (const pair of assignments) {
+  function applyAssignments(assignments, authors) {
+    for (const pair of Array.isArray(authors) ? authors : []) {
+      if (Array.isArray(pair) && typeof pair[0] === "string" && validAuthor(pair[1])) assignedAuthors.set(pair[0], pair[1]);
+    }
+    for (const pair of Array.isArray(assignments) ? assignments : []) {
       if (Array.isArray(pair) && typeof pair[0] === "string" && validTransactionId(pair[1])) assignedNumbers.set(pair[0], pair[1]);
     }
     for (const name of parse(state.ledgers, [])) {
@@ -145,13 +150,16 @@
     suspended = true;
     Object.keys(state).forEach(key => delete state[key]);
     state.ledgers = JSON.stringify(snapshot.ledgers || []);
-    assignedNumbers.clear();
+    assignedNumbers.clear(); assignedAuthors.clear();
     for (const name of snapshot.ledgers || []) {
       const entries = (snapshot.data || {})[name] || [];
-      for (const entry of entries) if (validTransactionId(entry.transactionId)) assignedNumbers.set(transactionIdentity(entry), entry.transactionId);
+      for (const entry of entries) {
+        if (validTransactionId(entry.transactionId)) assignedNumbers.set(transactionIdentity(entry), entry.transactionId);
+        if (validAuthor(entry.entryByUser)) assignedAuthors.set(transactionIdentity(entry), entry.entryByUser);
+      }
       state[name] = JSON.stringify(entries);
     }
-    applyAssignments(snapshot.transactionIds);
+    applyAssignments(snapshot.transactionIds, snapshot.entryByUsers);
     state.currentLedgerKey = snapshot.currentLedgerKey || (snapshot.ledgers || [])[0] || "";
     state.vaultSettings = JSON.stringify(snapshot.settings || {});
     state.lastSelectedAccount = snapshot.lastSelectedAccount || "";
@@ -182,7 +190,7 @@
         try {
           const result = await api("/state", "PUT", snapshot());
           revision = result.revision;
-          applyAssignments(result.transactionIds);
+          applyAssignments(result.transactionIds, result.entryByUsers);
           lastError = "";
           banner("Saved securely to NDC Cloud");
           const retry = document.getElementById("vault-retry");
@@ -272,7 +280,7 @@
         confirmLabel: "Import ledgers", cancelLabel: "Skip", icon: "fa-cloud-arrow-up"
       });
       if (approve) {
-        try { const saved = await api("/state", "PUT", { ...old, revision: 0 }); view({ ...old, revision: saved.revision, transactionIds: saved.transactionIds }); }
+        try { const saved = await api("/state", "PUT", { ...old, revision: 0 }); view({ ...old, revision: saved.revision, transactionIds: saved.transactionIds, entryByUsers: saved.entryByUsers }); }
         catch (err) { throw new Error("Legacy import failed: " + err.message); }
       } else { view(result); }
     } else { view(result); }
@@ -304,6 +312,6 @@
       location.reload();
     } finally { logoutInProgress = false; }
   }
-  window.VaultCloud = { get isOwner() { return access.isOwner; }, get username() { return access.username || ""; }, can, listSubUsers: () => api("/sub-users"), createSubUser: payload => api("/sub-users", "POST", payload), updateSubUser: (username, payload) => api("/sub-users/" + encodeURIComponent(username), "PATCH", payload), storage, validName, transactionId, attachTransactionId, refreshTransactionCells, exportTransactions, escape(value) { return String(value ?? "").replace(/[&<>"\x27]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\x27":"&#39;"})[ch]); }, get ready() { return ready; }, flush, logout };
+  window.VaultCloud = { get isOwner() { return access.isOwner; }, get username() { return access.username || ""; }, can, listSubUsers: () => api("/sub-users"), createSubUser: payload => api("/sub-users", "POST", payload), updateSubUser: (username, payload) => api("/sub-users/" + encodeURIComponent(username), "PATCH", payload), storage, validName, transactionId, entryByUser, attachTransactionId, refreshTransactionCells, exportTransactions, escape(value) { return String(value ?? "").replace(/[&<>"\x27]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\x27":"&#39;"})[ch]); }, get ready() { return ready; }, flush, logout };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initialize, { once: true }); else void initialize();
 })();

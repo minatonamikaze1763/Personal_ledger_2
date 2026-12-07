@@ -83,6 +83,7 @@
       ["Transaction date", formatDate(transaction.date)],
       ["Ledger", ledger],
       ["Account", value(transaction.account) || missing],
+      ["Entry by user", value(transaction.entryByUser) || missing],
       ["Type", direction],
       ["Amount", amount],
       ["Description", value(transaction.desc) || "No description"]
@@ -103,7 +104,7 @@
       identity, entries, times, transactionId, direction, amount, amountWords: amountInWords(numericAmount, currency),
       qr: { version: 1, receipt: "VaultSphere", id: transactionId, ref: value(transaction.id),
         date: value(transaction.date), ledger, account: value(transaction.account), type: direction,
-        amount, description: value(transaction.desc), issuer: issuer || "",
+        amount, description: value(transaction.desc), issuer: issuer || "", entryByUser: value(transaction.entryByUser),
         ...(linked ? { linkedId, from: value(transaction.transferredFrom), to: value(transaction.transferredTo) } : {}),
         createdAt: value(transaction.createdAt), updatedAt: value(transaction.updatedAt), printedAt: value(printedAt) }
     };

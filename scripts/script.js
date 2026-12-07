@@ -1437,7 +1437,7 @@ document.addEventListener("vault-ready", async function() {
   setToday();
   setDeafults()
   updateLedgerSelect();
-  if (!VaultCloud.isOwner) document.querySelectorAll(".dashboard-profile-edit").forEach(el => { el.hidden = true; });
+  if (!VaultCloud.can("settings")) document.querySelectorAll(".dashboard-profile-edit").forEach(el => { el.hidden = true; });
   if (!VaultCloud.can("entries")) {
     document.getElementById("entryForm").hidden = true;
     document.querySelectorAll('[onclick="undoChange()"],[onclick="redoChange()"],#scrollTopBtn').forEach(el => { el.hidden = true; });

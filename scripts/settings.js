@@ -113,6 +113,7 @@ function loadSettings() {
 
 /* ========= SAVE SETTINGS ========= */
 function saveSettings() {
+  if (!VaultCloud.can("settings")) return;
   // Preserve profile and other account settings when changing ledger preferences.
   const values = JSON.parse(VaultCloud.storage.getItem(SETTINGS_KEY) || "{}");
   for (const key in settings) {
@@ -271,6 +272,7 @@ function initProfileSettings() {
   form.addEventListener("input", () => say("Unsaved profile changes"));
   form.addEventListener("submit", async event => {
     event.preventDefault();
+    if (!VaultCloud.can("settings")) return;
     const type = getType();
     const profile = { type };
     for (const name of PROFILE_FIELDS) profile[name] = getValue(name);
@@ -312,16 +314,22 @@ function initProfileSettings() {
 }
 
 document.addEventListener("vault-ready", () => {
-  if (VaultCloud.isOwner) {
-    addLedgers(); loadSettings(); buildSettingsForm(); initProfileSettings(); void initSubUsers();
-  } else {
-    document.getElementById("profileSettings").hidden = true;
-    document.querySelectorAll(".preferences-heading,.preferences-description,#settingsContainer").forEach(el => { el.hidden = true; });
+  addLedgers(); loadSettings(); buildSettingsForm(); initProfileSettings();
+  if (!VaultCloud.can("settings")) {
+    document.getElementById("profileFields").disabled = true;
+    document.getElementById("saveProfile").hidden = true;
+    document.querySelectorAll("#settingsContainer input,#settingsContainer select,#settingsContainer button").forEach(el => { el.disabled = true; });
+    document.querySelector(".preferences-description").textContent = "Read-only access. Settings management permission is not enabled.";
+    document.getElementById("profileStatus").textContent = "Read-only profile access.";
+  }
+  if (VaultCloud.isOwner) void initSubUsers();
+  else {
     const info = document.getElementById("subUserAccess");
     info.hidden = false;
     info.querySelector("strong").textContent = VaultCloud.username;
     info.querySelector("[data-entry-access]").textContent = VaultCloud.can("entries") ? "Allowed" : "Read only";
     info.querySelector("[data-master-access]").textContent = VaultCloud.can("masters") ? "Allowed" : "Read only";
+    info.querySelector("[data-settings-access]").textContent = VaultCloud.can("settings") ? "Allowed" : "Read only";
   }
 });
 async function initSubUsers() {
@@ -350,15 +358,16 @@ async function initSubUsers() {
         const edit = control("form"); edit.className = "sub-user-form";
         const [entryLabel, entries] = permission("Entry and transfers allowed", user.permissions.entries);
         const [masterLabel, masters] = permission("Manage masters, accounts and ledgers", user.permissions.masters);
+        const [settingsLabel, manageSettings] = permission("Settings management", user.permissions.settings === true);
         const [disabledLabel, disabled] = permission("Disable this sub ID", user.disabled);
         const passLabel = control("label", "New password (optional)"), password = control("input");
         password.type = "password"; password.autocomplete = "new-password"; password.minLength = 12; password.maxLength = 72; passLabel.append(password);
         const save = control("button", "Save access"); save.type = "submit";
-        edit.append(entryLabel, masterLabel, disabledLabel, passLabel, save);
+        edit.append(entryLabel, masterLabel, settingsLabel, disabledLabel, passLabel, save);
         edit.addEventListener("submit", async event => {
           event.preventDefault(); save.disabled = true;
           try {
-            await VaultCloud.updateSubUser(user.username, { permissions: { entries: entries.checked, masters: masters.checked }, disabled: disabled.checked, ...(password.value ? { password: password.value } : {}) });
+            await VaultCloud.updateSubUser(user.username, { permissions: { entries: entries.checked, masters: masters.checked, settings: manageSettings.checked }, disabled: disabled.checked, ...(password.value ? { password: password.value } : {}) });
             password.value = ""; say("Access updated. Existing sessions have been signed out."); await refresh();
           } catch (error) { say(error.message, true); } finally { save.disabled = false; }
         });
@@ -370,7 +379,7 @@ async function initSubUsers() {
     event.preventDefault(); const button = form.querySelector('button[type="submit"]'); button.disabled = true;
     try {
       await VaultCloud.createSubUser({ username: form.elements.username.value.trim(), password: form.elements.password.value,
-        permissions: { entries: form.elements.namedItem("entries").checked, masters: form.elements.namedItem("masters").checked } });
+        permissions: { entries: form.elements.namedItem("entries").checked, masters: form.elements.namedItem("masters").checked, settings: form.elements.namedItem("settings").checked } });
       form.reset(); say("Sub ID created. It can sign in using the same VaultSphere login page."); await refresh();
     } catch (error) { say(error.message, true); } finally { button.disabled = false; }
   });

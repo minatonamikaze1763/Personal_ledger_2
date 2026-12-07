@@ -90,7 +90,7 @@
       { label: "View details", icon: "fa-eye", run: () => details([
         ["Transaction ID", VaultCloud.transactionId(tx) || "Pending"], ["Ledger", ledger],
         ["Date", tx.date], ["Account", tx.account], ["Type", tx.type], ["Amount", Number(tx.amount || 0).toFixed(2)],
-        ["Description", tx.desc], ...(tx.transactionType === "linked-transaction" ? [["From", tx.transferredFrom], ["To", tx.transferredTo]] : [])
+        ["Description", tx.desc], ["Entry by user", VaultCloud.entryByUser(tx) || "Pending sync"], ...(tx.transactionType === "linked-transaction" ? [["From", tx.transferredFrom], ["To", tx.transferredTo]] : [])
       ]) },
       printAction(ledger, tx),
       ...(VaultCloud.can("entries") ? [{ label: "Edit transaction", icon: "fa-pen", run: () => openLedger(ledger, tx.id) },
