@@ -36,7 +36,7 @@
   <script src="../vendor/qrcode-generator.js?v=20261207-receipt2"></script>
   <script src="../vendor/receipt-fonts.js?v=20261207-receipt2"></script>
   <script src="../scripts/transaction-receipt.js?v=20261207-attribution"></script>
-<link rel="stylesheet" href="../styles/accounting.css?v=20261208-filter-fix"></head>
+<link rel="stylesheet" href="../styles/accounting.css?v=20261208-filter-fix"><link rel="stylesheet" href="../styles/attachments.css?v=20261208-documents"></head>
 
 <body class="accounting-page" data-vault-layout="report">
 <header class="vault-shell">
@@ -67,4 +67,4 @@
 <div class="table-scroll"><table class="report-table" id="results"><thead></thead><tbody></tbody></table></div><div class="accounting-actions"><button class="report-btn" id="prev">Previous</button><span id="page"></span><button class="report-btn" id="next">Next</button></div></section>
 <p id="legacyNote" class="page-eyebrow"></p></main>
 <dialog id="entryDialog" class="vault-confirm-dialog accounting-dialog"><form id="entryForm"><h2 id="dialogTitle">New entry</h2><div id="fields" class="accounting-grid"></div><div id="lines"></div><p id="formError" role="alert"></p><div class="accounting-actions"><button type="button" class="report-btn" id="cancel">Cancel</button><button type="submit" class="report-btn primary">Save entry</button></div></form></dialog>
-<script src="../scripts/account-masters.js?v=20261207-accounting"></script><script src="../scripts/accounting-engine.js?v=20261207-audit"></script><script src="../scripts/accounting-workspace.js?v=20261207-audit" defer></script><script src="../scripts/navigation.js?v=20261207-accounting" defer></script><script>document.addEventListener("vault-ready",function(){const status=document.getElementById("vault-status"),header=document.querySelector("#workspace .page-header");if(status&&header)header.after(status);});</script></body></html>
+<script src="../scripts/account-masters.js?v=20261207-accounting"></script><script src="../scripts/accounting-engine.js?v=20261207-audit"></script><script src="../scripts/attachments.js?v=20261208-documents"></script><script src="../scripts/accounting-workspace.js?v=20261208-documents" defer></script><script src="../scripts/navigation.js?v=20261207-accounting" defer></script><script>document.addEventListener("vault-ready",function(){const status=document.getElementById("vault-status"),header=document.querySelector("#workspace .page-header");if(status&&header)header.after(status);});</script></body></html>
