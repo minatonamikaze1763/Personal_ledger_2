@@ -1,18 +1,4 @@
 const settings = {
-  // Import/Export
-  defaultFileName: {
-    value: "Untitled",
-    type: "text",
-    label: "Default File Name",
-    desc: "File name used for untitled ledgers."
-  },
-  exportFormat: {
-    value: "json",
-    type: "select",
-    options: ["excel", "pdf","summary","json", "png"],
-    label: "Export Format",
-    desc: "Default export format."
-  },
   monthlyBudget: {
     value: 0,
     type: "number",
@@ -62,12 +48,6 @@ const settings = {
     label: "Currency Symbol",
     desc: "Symbol for amounts."
   },
-  autoDownload: {
-    value: true,
-    type: "checkbox",
-    label: "Auto Download",
-    desc: "Auto download all ledgers as zip when page is closed."
-  },
   allowDeleteLedger: {
   value: false,
   type: "checkbox",
@@ -105,24 +85,6 @@ const settings = {
     desc: "Show expense plan when the balance is below the defined amount."
   },
   // Security
-  /*  requirePassword: {
-      value: false,
-      type: "checkbox",
-      label: "Require Password",
-      desc: "Protect vault with a password."
-    },
-    lockedKey: {
-      value: "1234",
-      type: "text",
-      label: "Enter password",
-      desc: "Password for locking vault, this will be enabled when Require password is enabled!"
-    },*/
-  unlockWithBiometric: {
-    value: false,
-    type: "checkbox",
-    label: "Unlock ledger with biometric",
-    desc: "Enable this to unlock ledger with registered biometric."
-  },
 };
 
 const SETTINGS_KEY = "vaultSettings";
@@ -260,10 +222,7 @@ function buildSettingsForm() {
     wrapper.appendChild(description);
     container.appendChild(wrapper);
   }
-  const button = document.createElement("button");
-  button.textContent = "Register Biometric"
-  button.onclick = setupBiometricLock;
-  container.appendChild(button)
+
 }
 
 /* ========= LEDGERS INTO MULTISELECT ========= */
@@ -342,20 +301,7 @@ async function unlockWithBiometric() {
 }
 
 /* ========= INIT ========= */
-window.addEventListener("beforeunload", saveSettings);
 
-window.onload =async () => {
-  addLedgers();
-  loadSettings();
-  buildSettingsForm();
-  const enabled = settings.unlockWithBiometric.value;
-  if (!enabled) return;
-  const ok = await unlockWithBiometric();
-  if (!ok) {
-    document.body.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:center;height:100vh;flex-direction:column;">
-        <h2>🔒 Access Denied</h2>
-        <p>Biometric unlock failed.</p>
-      </div>`;
-  }
-};
+
+
+document.addEventListener("vault-ready", () => { addLedgers(); loadSettings(); buildSettingsForm(); });
