@@ -291,6 +291,7 @@ function renderTable(data = ledger, showRecurringOnly = false) {
     VaultPreview.actionCell(row, entry.type === "opening" ? [] : [
       { label: "View details", icon: "fa-eye", run: VaultPreview.transactionActions(currentLedgerKey, entry)[0].run },
       VaultPreview.printAction(currentLedgerKey, entry),
+      ...(entry.attachments||[]).map(proof=>({label:"Download "+proof.kind,icon:"fa-download",run:()=>{const a=document.createElement("a");a.href=proof.data;a.download=proof.name;a.click();}})),
       {label:"View edit history",icon:"fa-clock-rotate-left",run:()=>VaultCloud.showHistory(VaultCloud.transactionId(entry))},
       ...(VaultCloud.can("editTransactions") ? [{ label: "Edit", icon: "fa-pen", run: () => editEntry(entry.id) }] : []),
       ...(VaultCloud.can("deleteTransactions") ? [{ label: "Reverse", icon: "fa-rotate-left", danger: true, run: () => deleteEntry(entry.id, entry.desc) }] : [])
@@ -416,6 +417,16 @@ document.getElementById("entryForm").addEventListener("submit", async function(e
   if (!account || (!VaultMasters.isActive(account) && existing?.account !== account)) {
     return VaultDialog.notice({ title: "Select an active account", message: "Choose an account from Masters before posting a new transaction." });
   }
+  const meta={upiId:document.getElementById("txn-upi").value.trim(),utr:document.getElementById("txn-utr").value.trim(),customReference:document.getElementById("txn-ref").value.trim(),tags:document.getElementById("txn-tags").value.split(",").map(x=>x.trim()).filter(Boolean)};
+  if(meta.tags.length>12||meta.tags.some(x=>x.length>40))return VaultDialog.notice({title:"Invalid tags",message:"Use up to 12 tags, each up to 40 characters."});
+  const attachments=[...(existing?.attachments||[])];
+  try{for(const [field,kind] of [["txn-proof","Payment proof"],["txn-bill","Bill"],["txn-invoice","Invoice"]]){const f=document.getElementById(field).files[0];if(!f)continue;if(f.size>120000||!["image/png","image/jpeg","image/webp","application/pdf"].includes(f.type))throw Error("Each attachment must be an image or PDF under 120 KB.");const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f);});const pos=attachments.findIndex(x=>x.kind===kind);const value={name:f.name.slice(0,150),kind,data};if(pos<0)attachments.push(value);else attachments[pos]=value;}}catch(e){return VaultDialog.notice({title:"Attachment unavailable",message:e.message});}
+  meta.attachments=attachments;
+  const names=JSON.parse(VaultCloud.storage.getItem("ledgers")||"[]");
+  const norm=v=>String(v||"").trim().toLowerCase();
+  const refs=[meta.upiId,meta.utr].map(norm).filter(Boolean);
+  const duplicate=names.some(n=>JSON.parse(VaultCloud.storage.getItem(n)||"[]").some(x=>x.id!==existing?.id&&!x.reversalOf&&(refs.some(ref=>[x.upiId,x.utr].map(norm).includes(ref))||n===currentLedgerKey&&x.date===date&&x.type===type&&x.amount===amount&&x.account===account&&norm(x.desc)===norm(description))));
+  if(duplicate&&!await VaultDialog.confirm({title:"Possible duplicate",message:"A matching reference or identical transaction was found. Continue only if this is a separate transaction.",confirmLabel:"Post anyway",variant:"danger"}))return;
   saveLastState();
   
   if (editingId !== null) {
@@ -425,6 +436,7 @@ document.getElementById("entryForm").addEventListener("submit", async function(e
         // Let linkedModify handle both ledgers
         const correctEntry = {
           ...ledger[idx],
+          ...meta,
           date,
           account,
           desc: description,
@@ -449,7 +461,7 @@ document.getElementById("entryForm").addEventListener("submit", async function(e
     editingId = null;
   } else {
     const id = await generateTransactionId(date, description, amount);
-    const entry = { id, date, desc: description, account, amount, type, createdAt: new Date().toISOString() };
+    const entry = { id, date, desc: description, account, amount, type, ...meta, createdAt: new Date().toISOString() };
     ledger.push(entry);
   }
   document.getElementById("type").disabled = false
@@ -467,6 +479,7 @@ document.getElementById("entryForm").addEventListener("submit", async function(e
 });
 
 function clearEntry() {
+  for(const id of ["txn-upi","txn-utr","txn-ref","txn-tags","txn-proof","txn-bill","txn-invoice"])document.getElementById(id).value="";
   editingId = null;
   buildAccountSelector();
   document.getElementById("type").disabled = false;
@@ -548,6 +561,7 @@ function editEntry(id) {
   document.getElementById("amount").value = entry.amount;
   document.getElementById("type").value = entry.type.toLowerCase();
   
+  for(const [id,value] of [["txn-upi",entry.upiId],["txn-utr",entry.utr],["txn-ref",entry.customReference],["txn-tags",(entry.tags||[]).join(", ")]])document.getElementById(id).value=value||"";
   // Store ID instead of index
   editingId = id;
   updateEntryFormAccess();
