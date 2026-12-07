@@ -1,3 +1,4 @@
+let lastState = null, redoState = null, transactions = [];
 let ledger = [];
 let editingId = null; // replace editingIndex
 let fileName = "Untitled";
@@ -11,7 +12,7 @@ let hasUnsavedChanges = false;
 const SETTINGS_KEY = "vaultSettings";
 
 function loadSettingsValues() {
-  const saved = localStorage.getItem(SETTINGS_KEY);
+  const saved = VaultCloud.storage.getItem(SETTINGS_KEY);
   if (saved) {
     try {
       return JSON.parse(saved); // gives you { autoSave: {value: true}, ... }
@@ -27,7 +28,7 @@ function getSetting(key, fallback) {
 }
 
 // Usage:
-const settings = loadSettingsValues();
+const settings = {};
 
 const accounts = [
   // Assets
@@ -220,15 +221,15 @@ function renderTable(data = ledger, showRecurringOnly = false) {
     const row = document.createElement("tr");
     row.innerHTML = `
       <td>${index + 1}</td>
-      <td>${entry.date}</td>
-      <td>${entry.account}</td>
+      <td>${VaultCloud.escape(entry.date)}</td>
+      <td>${VaultCloud.escape(entry.account)}</td>
 <td>
-  ${entry.desc}
+  ${VaultCloud.escape(entry.desc)}
   ${isRecurring ? '<span class="recurring-badge">®</span>' : ''}
   ${entry.transactionType === "linked-transaction" 
       ? (entry.transferredFrom === currentLedgerKey 
-          ? '<span class="highlight">to Ledger: ' + entry.transferredTo + '</span>' 
-          : '<span class="highlight">from Ledger: ' + entry.transferredFrom + '</span>') 
+          ? '<span class="highlight">to Ledger: ' + VaultCloud.escape(entry.transferredTo) + '</span>' 
+          : '<span class="highlight">from Ledger: ' + VaultCloud.escape(entry.transferredFrom) + '</span>') 
       : ''}
 </td>  
  <td>${entry.type === 'expense' ? 'Debit' : 'Credit'}</td>
@@ -240,10 +241,12 @@ ${ entry.type === 'income' ? '+' + entry.amount.toFixed(2) : '-' }
 </td>    
 <td>${balance.toFixed(2)}</td>
       <td class="actions">
-        <button onclick="editEntry('${entry.id}')">Edit</button>
-        <button class="delete-btn" onclick="deleteEntry('${entry.id}','${entry.desc}')">Delete</button>
+        <button class="edit-entry">Edit</button><button class="delete-btn">Delete</button>
       </td>
     `;
+    if (entry.type === "opening") row.querySelector(".actions")?.replaceChildren();
+    row.querySelector(".edit-entry")?.addEventListener("click", () => editEntry(entry.id));
+    row.querySelector(".delete-btn")?.addEventListener("click", () => deleteEntry(entry.id, entry.desc));
     table.appendChild(row);
   });
   
@@ -327,16 +330,16 @@ function renderTable(data = ledger, showRecurringOnly = false) {
     const row = document.createElement("tr");
     row.innerHTML = `
       <td>${index + 1}</td>
-      <td>${entry.date}</td>
-      <td>${entry.account}</td>
+      <td>${VaultCloud.escape(entry.date)}</td>
+      <td>${VaultCloud.escape(entry.account)}</td>
       <td>
-        ${entry.desc}
+        ${VaultCloud.escape(entry.desc)}
         ${isRecurring ? '<span class="recurring-badge">®</span>' : ''}
         ${
           entry.transactionType === "linked-transaction"
             ? (entry.transferredFrom === currentLedgerKey
-                ? '<span class="highlight">to Ledger: ' + entry.transferredTo + '</span>'
-                : '<span class="highlight">from Ledger: ' + entry.transferredFrom + '</span>')
+                ? '<span class="highlight">to Ledger: ' + VaultCloud.escape(entry.transferredTo) + '</span>'
+                : '<span class="highlight">from Ledger: ' + VaultCloud.escape(entry.transferredFrom) + '</span>')
             : ''
         }
       </td>
@@ -357,10 +360,12 @@ function renderTable(data = ledger, showRecurringOnly = false) {
       </td>
       <td>${balance.toFixed(2)}</td>
       <td class="actions">
-        <button onclick="editEntry('${entry.id}')">Edit</button>
-        <button class="delete-btn" onclick="deleteEntry('${entry.id}','${entry.desc}')">Delete</button>
+        <button class="edit-entry">Edit</button><button class="delete-btn">Delete</button>
       </td>
     `;
+    if (entry.type === "opening") row.querySelector(".actions")?.replaceChildren();
+    row.querySelector(".edit-entry")?.addEventListener("click", () => editEntry(entry.id));
+    row.querySelector(".delete-btn")?.addEventListener("click", () => deleteEntry(entry.id, entry.desc));
     table.appendChild(row);
   });
   
@@ -402,7 +407,7 @@ function getRecurringIndices(data) {
 
 function setDeafults() {
   const account = document.getElementById("account");
-  account.value = localStorage.getItem("lastSelectedAccount") || ''
+  account.value = VaultCloud.storage.getItem("lastSelectedAccount") || ''
 }
 
 // Sort function triggered from indicators
@@ -533,14 +538,14 @@ function clearEntry() {
 }
 
 function linkedModify(id, entry, action) {
-  let fromLedger = JSON.parse(localStorage.getItem(entry.transferredFrom) || "[]");
-  let toLedger = JSON.parse(localStorage.getItem(entry.transferredTo) || "[]");
+  let fromLedger = JSON.parse(VaultCloud.storage.getItem(entry.transferredFrom) || "[]");
+  let toLedger = JSON.parse(VaultCloud.storage.getItem(entry.transferredTo) || "[]");
   
   if (action === 'edit') {
     // Force expense in fromLedger
     const fromIdx = fromLedger.findIndex(tx => tx.id === id);
     if (fromIdx !== -1) {
-      fromLedger[fromIdx] = { ...entry, type: "expense" };
+      fromLedger[fromIdx] = { ...entry, type: "expense", transactionName: "transfer-out" };
     } else {
       fromLedger.push({ ...entry, type: "expense" });
     }
@@ -548,7 +553,7 @@ function linkedModify(id, entry, action) {
     // Force income in toLedger
     const linkedIdx = toLedger.findIndex(tx => tx.id === id);
     if (linkedIdx !== -1) {
-      toLedger[linkedIdx] = { ...entry, type: "income" };
+      toLedger[linkedIdx] = { ...entry, type: "income", transactionName: "transfer-in" };
     } else {
       toLedger.push({ ...entry, type: "income" });
     }
@@ -559,8 +564,8 @@ function linkedModify(id, entry, action) {
   }
   
   // Save both back
-  localStorage.setItem(entry.transferredFrom, JSON.stringify(fromLedger));
-  localStorage.setItem(entry.transferredTo, JSON.stringify(toLedger));
+  VaultCloud.storage.setItem(entry.transferredFrom, JSON.stringify(fromLedger));
+  VaultCloud.storage.setItem(entry.transferredTo, JSON.stringify(toLedger));
   transactions.push(1);
   hasUnsavedChanges = true;
   // Refresh in-memory ledger
@@ -811,46 +816,41 @@ function clearFilters() {
 }
 
 function saveToLocalStorage() {
-  localStorage.setItem(currentLedgerKey, JSON.stringify(ledger));
-  localStorage.setItem("fileName_" + currentLedgerKey, fileName);
+  VaultCloud.storage.setItem(currentLedgerKey, JSON.stringify(ledger));
+
   
   const account = document.getElementById("account").value;
-  localStorage.setItem("lastSelectedAccount", account);
+  VaultCloud.storage.setItem("lastSelectedAccount", account);
 }
 
+function historySnapshot() {
+  const names = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
+  return names.map(name => [name, name === currentLedgerKey ? JSON.stringify(ledger) : VaultCloud.storage.getItem(name)]);
+}
+function restoreHistory(snapshot) {
+  for (const [name, data] of snapshot) VaultCloud.storage.setItem(name, data);
+  ledger = JSON.parse(VaultCloud.storage.getItem(currentLedgerKey) || "[]");
+  renderTable();
+  applyFilters();
+}
 function saveLastState() {
-  lastState = JSON.stringify(ledger);
-  redoState = null; // Clear redo history on new action
+  lastState = historySnapshot();
+  redoState = null;
 }
-
 function undoChange() {
-  if (lastState) {
-    redoState = JSON.stringify(ledger);
-    ledger = JSON.parse(lastState);
-    lastState = null;
-    saveToLocalStorage();
-    renderTable();
-    applyFilters();
-  } else {
-    alert("Nothing to undo");
-  }
+  if (!lastState) return alert("Nothing to undo");
+  redoState = historySnapshot();
+  const previous = lastState;
+  lastState = null;
+  restoreHistory(previous);
 }
-
 function redoChange() {
-  if (redoState) {
-    lastState = JSON.stringify(ledger);
-    ledger = JSON.parse(redoState);
-    redoState = null;
-    saveToLocalStorage();
-    renderTable();
-    applyFilters();
-    
-  } else {
-    alert("Nothing to redo");
-  }
+  if (!redoState) return alert("Nothing to redo");
+  lastState = historySnapshot();
+  const next = redoState;
+  redoState = null;
+  restoreHistory(next);
 }
-
-
 
 let pieChart, barChart, lineChart;
 
@@ -1043,13 +1043,13 @@ document.getElementById("filename").addEventListener("input", function() {
 function updateLedgerSelect() {
   clearFilters();
   const select = document.getElementById("ledgerSelect");
-  let ledgers = JSON.parse(localStorage.getItem("ledgers") || "[]");
+  let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
   
   // ✅ Remove duplicates
   ledgers = [...new Set(ledgers)].sort((a, b) => a.localeCompare(b));
   
   // ✅ Save cleaned list
-  localStorage.setItem("ledgers", JSON.stringify(ledgers));
+  VaultCloud.storage.setItem("ledgers", JSON.stringify(ledgers));
   
   // ✅ Clear existing options
   select.innerHTML = "";
@@ -1071,12 +1071,12 @@ function updateLedgerSelect() {
 async function createNewLedger() {
   clearFilters();
   const ledgerName = prompt("Enter new ledger name:");
-  if (!ledgerName) {
+  if (!VaultCloud.validName(ledgerName)) {
     alert("Please enter a valid ledger name.");
     return;
   }
   
-  let ledgers = JSON.parse(localStorage.getItem("ledgers") || "[]");
+  let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
   ledgers = [...new Set(ledgers)];
   
   if (ledgers.includes(ledgerName)) {
@@ -1089,20 +1089,21 @@ async function createNewLedger() {
     account: 'Capital',
     date: getCurrentDate(),
     desc: "Opening Balance",
-    type: "Income",
+    type: "income",
     amount: 0
   }];
   
   ledgers.push(ledgerName);
-  localStorage.setItem("ledgers", JSON.stringify(ledgers));
-  localStorage.setItem(ledgerName, JSON.stringify(newLedger));
+  VaultCloud.storage.setItem("ledgers", JSON.stringify(ledgers));
+  VaultCloud.storage.setItem(ledgerName, JSON.stringify(newLedger));
   
   currentLedgerKey = ledgerName;
   fileName = ledgerName;
   document.getElementById("filename").value = fileName;
   
-  localStorage.setItem("currentLedgerKey", currentLedgerKey);
+  VaultCloud.storage.setItem("currentLedgerKey", currentLedgerKey);
   ledger = newLedger;
+  lastState = redoState = null;
   
   updateLedgerSelect();
   renderTable();
@@ -1113,10 +1114,11 @@ document.getElementById("ledgerSelect").addEventListener("change", function(e) {
   const selected = e.target.value;
   if (!selected) return;
   
-  const data = JSON.parse(localStorage.getItem(selected) || "[]");
+  const data = JSON.parse(VaultCloud.storage.getItem(selected) || "[]");
   currentLedgerKey = selected;
-  localStorage.setItem("currentLedgerKey", currentLedgerKey);
+  VaultCloud.storage.setItem("currentLedgerKey", currentLedgerKey);
   ledger = data;
+  lastState = redoState = null;
   document.getElementById("filename").value = currentLedgerKey;
   
   renderTable();
@@ -1144,42 +1146,57 @@ function getCurrentDate() {
 
 document.getElementById("filename").addEventListener("change", function() {
   const newName = this.value.trim();
-  if (!newName) return alert("Filename can't be empty.");
+  if (!VaultCloud.validName(newName)) { this.value = currentLedgerKey; return alert("Choose a valid ledger name (1–80 characters; no reserved names)."); }
   if (newName === currentLedgerKey) return; // No change
   
-  let ledgers = JSON.parse(localStorage.getItem("ledgers") || "[]");
+  let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
   if (ledgers.includes(newName)) {
     alert("Ledger name already exists.");
     this.value = currentLedgerKey;
     return;
   }
   
-  // Rename in localStorage
-  const data = localStorage.getItem(currentLedgerKey);
-  localStorage.setItem(newName, data);
-  localStorage.removeItem(currentLedgerKey);
+  // Rename in VaultCloud.storage
+  const data = VaultCloud.storage.getItem(currentLedgerKey);
+  VaultCloud.storage.setItem(newName, data);
+  VaultCloud.storage.removeItem(currentLedgerKey);
   
   // Update ledger list
   ledgers = ledgers.map(name => name === currentLedgerKey ? newName : name);
-  localStorage.setItem("ledgers", JSON.stringify(ledgers));
+  VaultCloud.storage.setItem("ledgers", JSON.stringify(ledgers));
   
+  // Keep linked transfer references and budget preferences consistent after a rename.
+  for (const name of ledgers) {
+    const entries = JSON.parse(VaultCloud.storage.getItem(name) || "[]");
+    for (const entry of entries) {
+      if (entry.transferredFrom === currentLedgerKey) entry.transferredFrom = newName;
+      if (entry.transferredTo === currentLedgerKey) entry.transferredTo = newName;
+    }
+    VaultCloud.storage.setItem(name, JSON.stringify(entries));
+  }
+  if (settings.budgetPreferredLedgers?.selected) {
+    settings.budgetPreferredLedgers.selected = settings.budgetPreferredLedgers.selected.map(name => name === currentLedgerKey ? newName : name);
+    VaultCloud.storage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  }
+  lastState = redoState = null;
+  ledger = JSON.parse(VaultCloud.storage.getItem(newName) || "[]");
   // Update key trackers
   currentLedgerKey = newName;
   fileName = newName;
-  localStorage.setItem("currentLedgerKey", newName);
+  VaultCloud.storage.setItem("currentLedgerKey", newName);
   
   // Update UI
   updateLedgerSelect();
 });
 
 function deleteLedger(ledgerName) {
-  // Remove from localStorage
-  localStorage.removeItem(ledgerName);
+  // Remove from VaultCloud.storage
+  VaultCloud.storage.removeItem(ledgerName);
   
   // Remove from ledger list
-  let ledgers = JSON.parse(localStorage.getItem("ledgers") || "[]");
+  let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
   ledgers = ledgers.filter(key => key !== ledgerName);
-  localStorage.setItem("ledgers", JSON.stringify(ledgers));
+  VaultCloud.storage.setItem("ledgers", JSON.stringify(ledgers));
   
   // Reset variables and UI
   ledger = [];
@@ -1190,24 +1207,28 @@ function deleteLedger(ledgerName) {
   
   // If no ledgers left, create new untitled
   if (ledgers.length === 0) {
-    const untitledKey = getSetting("defaultFileName", "Untitled");
-    localStorage.setItem("ledgers", JSON.stringify([untitledKey]));
-    localStorage.setItem(untitledKey, JSON.stringify([]));
+    const untitledKey = "Untitled";
+    VaultCloud.storage.setItem("ledgers", JSON.stringify([untitledKey]));
+    VaultCloud.storage.setItem(untitledKey, JSON.stringify([]));
     
     fileName = untitledKey;
     currentLedgerKey = untitledKey;
     ledger = [];
+    VaultCloud.storage.setItem("currentLedgerKey", currentLedgerKey);
     renderTable();
     renderCharts();
   } else {
     // Load first remaining ledger
     currentLedgerKey = ledgers[0];
     fileName = currentLedgerKey.replace("ledger_", "");
-    ledger = JSON.parse(localStorage.getItem(currentLedgerKey)) || [];
+    ledger = JSON.parse(VaultCloud.storage.getItem(currentLedgerKey)) || [];
+    VaultCloud.storage.setItem("currentLedgerKey", currentLedgerKey);
     renderTable();
     renderCharts();
   }
   
+  VaultCloud.storage.setItem("currentLedgerKey", currentLedgerKey);
+  lastState = redoState = null;
   // ✅ Update UI elements
   ledgerSelect.value = currentLedgerKey; // ← set selected <option>
   updateLedgerSelect();
@@ -1302,11 +1323,11 @@ function renderReports(data = ledger) {
   const reports = generateReports(data);
   const reportsDiv = document.getElementById("reportsOutput");
   reportsDiv.innerHTML = `
-    <p class="line"><strong>Daily Avg:</strong> Income ${currencySymbol} ${reports.avgDailyIncome.toFixed(2)}, Expense ${currencySymbol} ${reports.avgDailyExpense.toFixed(2)}</p>
-    <p class="line"><strong>Monthly Avg:</strong> Income ${currencySymbol} ${reports.avgMonthlyIncome.toFixed(2)}, Expense ${currencySymbol} ${reports.avgMonthlyExpense.toFixed(2)}</p>
-    <p class="line"><strong>Yearly Avg:</strong> Income ${currencySymbol} ${reports.avgYearlyIncome.toFixed(2)}, Expense ${currencySymbol} ${reports.avgYearlyExpense.toFixed(2)}</p>
-    <p class="line"><strong>Highest:</strong> Income ${currencySymbol} ${reports.highestIncome}, Expense ${currencySymbol} ${reports.highestExpense}</p>
-    <p class="line"><strong>Lowest:</strong> Income ${currencySymbol} ${reports.lowestIncome}, Expense ${currencySymbol} ${reports.lowestExpense}</p>
+    <p class="line"><strong>Daily Avg:</strong> Income ${VaultCloud.escape(currencySymbol)} ${reports.avgDailyIncome.toFixed(2)}, Expense ${VaultCloud.escape(currencySymbol)} ${reports.avgDailyExpense.toFixed(2)}</p>
+    <p class="line"><strong>Monthly Avg:</strong> Income ${VaultCloud.escape(currencySymbol)} ${reports.avgMonthlyIncome.toFixed(2)}, Expense ${VaultCloud.escape(currencySymbol)} ${reports.avgMonthlyExpense.toFixed(2)}</p>
+    <p class="line"><strong>Yearly Avg:</strong> Income ${VaultCloud.escape(currencySymbol)} ${reports.avgYearlyIncome.toFixed(2)}, Expense ${VaultCloud.escape(currencySymbol)} ${reports.avgYearlyExpense.toFixed(2)}</p>
+    <p class="line"><strong>Highest:</strong> Income ${VaultCloud.escape(currencySymbol)} ${reports.highestIncome}, Expense ${VaultCloud.escape(currencySymbol)} ${reports.highestExpense}</p>
+    <p class="line"><strong>Lowest:</strong> Income ${VaultCloud.escape(currencySymbol)} ${reports.lowestIncome}, Expense ${VaultCloud.escape(currencySymbol)} ${reports.lowestExpense}</p>
   `;
 }
 
@@ -1353,7 +1374,7 @@ function renderAdvancedReports(data = ledger) {
     topIncomes
     .map(
       txn =>
-      `<li>${txn.account} | ${txn.desc} – ${currencySymbol} ${txn.amount} on ${txn.date}</li>`
+      `<li>${VaultCloud.escape(txn.account)} | ${VaultCloud.escape(txn.desc)} – ${VaultCloud.escape(currencySymbol)} ${txn.amount} on ${VaultCloud.escape(txn.date)}</li>`
     )
     .join("") :
     "<li>No transactions found</li>";
@@ -1363,7 +1384,7 @@ function renderAdvancedReports(data = ledger) {
     topExpenses
     .map(
       txn =>
-      `<li>${txn.account} | ${txn.desc} – ${currencySymbol} ${txn.amount} on ${txn.date}</li>`
+      `<li>${VaultCloud.escape(txn.account)} | ${VaultCloud.escape(txn.desc)} – ${VaultCloud.escape(currencySymbol)} ${txn.amount} on ${VaultCloud.escape(txn.date)}</li>`
     )
     .join("") :
     "<li>No transactions found</li>";
@@ -1371,7 +1392,7 @@ function renderAdvancedReports(data = ledger) {
   // Frequent accounts
   document.getElementById("frequentList").innerHTML = frequentTransactions.length ?
     frequentTransactions
-    .map(([account, count]) => `<li>${account} – ${count} transactions</li>`)
+    .map(([account, count]) => `<li>${VaultCloud.escape(account)} – ${count} transactions</li>`)
     .join("") :
     "<li>No transactions found</li>";
   
@@ -1380,7 +1401,7 @@ function renderAdvancedReports(data = ledger) {
     recurringTransactions
     .map(
       txn =>
-      `<li>${txn.date} | ${txn.account} | ${txn.desc} – ${currencySymbol} ${txn.amount} (${txn.count} times)</li>`
+      `<li>${VaultCloud.escape(txn.date)} | ${VaultCloud.escape(txn.account)} | ${VaultCloud.escape(txn.desc)} – ${VaultCloud.escape(currencySymbol)} ${txn.amount} (${txn.count} times)</li>`
     )
     .join("") :
     "<li>No transactions found</li>";
@@ -1428,7 +1449,7 @@ function renderUpcomingExpectations(data = ledger) {
   const upcoming = generateUpcomingExpectations(data);
   
   document.getElementById("upcomingList").innerHTML = upcoming.length ?
-    upcoming.map(txn => `<li>${txn.desc} – ${currencySymbol} ${txn.amount} (${txn.type})</li>`).join("") :
+    upcoming.map(txn => `<li>${VaultCloud.escape(txn.desc)} – ${VaultCloud.escape(currencySymbol)} ${txn.amount} (${VaultCloud.escape(txn.type)})</li>`).join("") :
     "<li>No upcoming expected transactions found</li>";
 }
 
@@ -1447,14 +1468,14 @@ function updateSpecialInsights(data = ledger) {
   let highestIncome = data.filter(t => t.type === "income").sort((a, b) => b.amount - a.amount)[0];
   document.getElementById("highestIncome").innerHTML =
     highestIncome ?
-    `<strong>Highest Income:</strong> ${currencySymbol} ${highestIncome.amount} (${highestIncome.desc} on ${highestIncome.date})` :
+    `<strong>Highest Income:</strong> ${VaultCloud.escape(currencySymbol)} ${highestIncome.amount} (${VaultCloud.escape(highestIncome.desc)} on ${VaultCloud.escape(highestIncome.date)})` :
     "<strong>Highest Income:</strong> No data found";
   
   // Highest Expense
   let highestExpense = data.filter(t => t.type === "expense").sort((a, b) => b.amount - a.amount)[0];
   document.getElementById("highestExpense").innerHTML =
     highestExpense ?
-    `<strong>Highest Expense:</strong> ${currencySymbol} ${highestExpense.amount} (${highestExpense.desc} on ${highestExpense.date})` :
+    `<strong>Highest Expense:</strong> ${VaultCloud.escape(currencySymbol)} ${highestExpense.amount} (${VaultCloud.escape(highestExpense.desc)} on ${VaultCloud.escape(highestExpense.date)})` :
     "<strong>Highest Expense:</strong> No data found";
   
   // Zero Spent Days (list format)
@@ -1464,7 +1485,7 @@ function updateSpecialInsights(data = ledger) {
   
   if (zeroSpentDays.length) {
     document.getElementById("zeroDays").innerHTML =
-      `<strong>Zero Spent Days:</strong><ul>${zeroSpentDays.map(date => `<li>${date}</li>`).join("")}</ul>`;
+      `<strong>Zero Spent Days:</strong><ul>${zeroSpentDays.map(date => `<li>${VaultCloud.escape(date)}</li>`).join("")}</ul>`;
   } else {
     document.getElementById("zeroDays").innerHTML = "<strong>Zero Spent Days:</strong> No data found";
   }
@@ -1494,7 +1515,7 @@ function refreshReports() {
 
 
 function updateTxnCount() {
-  localStorage.setItem("lastSavedTxnCount", transactions.length);
+
 }
 
 
@@ -1566,13 +1587,13 @@ function showLowBalancePlan(balance) {
     
     alertDiv.innerHTML = `
       <h2><i class="fa-solid fa-warning"></i> Low Balance Alert</h2>
-      <p>Your balance is below ${currencySymbol + lowAmount}.</p>
+      <p>Your balance is below ${VaultCloud.escape(currencySymbol + lowAmount)}.</p>
       <p>Suggested expense plan for this Month (equal split):</p>
       <ul>
         <li>Total Remaining Days: ${remainingDays}</li>
-        <li>Daily Allowance: ~${currencySymbol + perDay} per day</li>
+        <li>Daily Allowance: ~${VaultCloud.escape(currencySymbol + perDay)} per day</li>
       </ul>
-      <p><b>Total Planned ${perDay + " x " + remainingDays}  = ${currencySymbol} ${perDay * remainingDays}</b></p>
+      <p><b>Total Planned ${perDay + " x " + remainingDays}  = ${VaultCloud.escape(currencySymbol)} ${perDay * remainingDays}</b></p>
     `;
     alertDiv.style.display = "block";
   } else {
@@ -1588,13 +1609,13 @@ document.addEventListener("vault-ready", async function() {
   applySettings();
   buildAccountSelector();
   
-  let savedLedgers = JSON.parse(localStorage.getItem("ledgers") || "[]");
+  let savedLedgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
   
   // Remove duplicates
   savedLedgers = [...new Set(savedLedgers)];
   
   // Save cleaned version
-  localStorage.setItem("ledgers", JSON.stringify(savedLedgers));
+  VaultCloud.storage.setItem("ledgers", JSON.stringify(savedLedgers));
   
   // If no ledgers, create only one "Untitled"
   if (savedLedgers.length === 0) {
@@ -1603,19 +1624,19 @@ document.addEventListener("vault-ready", async function() {
       date: getCurrentDate(),
       account: 'Capital',
       desc: "Opening Balance",
-      type: "Income",
+      type: "income",
       amount: 0
     }];
-    const defaultName = getSetting("defaultFileName", "Untitled");
+    const defaultName = "Untitled";
     savedLedgers.push(defaultName);
-    localStorage.setItem("ledgers", JSON.stringify(savedLedgers));
-    localStorage.setItem(defaultName, JSON.stringify(defaultLedger));
-    localStorage.setItem("currentLedgerKey", defaultName);
+    VaultCloud.storage.setItem("ledgers", JSON.stringify(savedLedgers));
+    VaultCloud.storage.setItem(defaultName, JSON.stringify(defaultLedger));
+    VaultCloud.storage.setItem("currentLedgerKey", defaultName);
   }
   
   // Load the current ledger
-  currentLedgerKey = localStorage.getItem("currentLedgerKey") || "Untitled";
-  ledger = JSON.parse(localStorage.getItem(currentLedgerKey) || "[]");
+  currentLedgerKey = VaultCloud.storage.getItem("currentLedgerKey") || "Untitled";
+  ledger = JSON.parse(VaultCloud.storage.getItem(currentLedgerKey) || "[]");
   
   fileName = currentLedgerKey;
   document.getElementById("filename").value = fileName;

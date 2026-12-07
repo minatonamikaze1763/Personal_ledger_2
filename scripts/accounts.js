@@ -5,13 +5,13 @@ document.addEventListener("vault-ready", () => {
   const transactionTableBody = document.querySelector("#transactionTable tbody");
   
   // 🔹 Get ledgers list
-  let ledgers = JSON.parse(localStorage.getItem("ledgers") || "[]");
+  let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
   
   // 🔹 Collect all accounts across ledgers
   function getAllAccounts() {
     let accountsSet = new Set();
     ledgers.forEach(ledgerName => {
-      let data = JSON.parse(localStorage.getItem(ledgerName) || "[]");
+      let data = JSON.parse(VaultCloud.storage.getItem(ledgerName) || "[]");
       data.forEach(tx => {
         if (tx.account) accountsSet.add(tx.account);
       });
@@ -36,7 +36,7 @@ document.addEventListener("vault-ready", () => {
     if (selectedAccounts.length === 0) return;
     
     ledgers.forEach(ledgerName => {
-      let transactions = JSON.parse(localStorage.getItem(ledgerName) || "[]");
+      let transactions = JSON.parse(VaultCloud.storage.getItem(ledgerName) || "[]");
       
       // Check if ledger has at least one transaction for the selected accounts
       let hasMatch = transactions.some(tx => selectedAccounts.includes(tx.account));
@@ -63,19 +63,19 @@ document.addEventListener("vault-ready", () => {
     let count = 1;
     
     selectedLedgers.forEach(ledgerName => {
-      let transactions = JSON.parse(localStorage.getItem(ledgerName) || "[]");
+      let transactions = JSON.parse(VaultCloud.storage.getItem(ledgerName) || "[]");
       
       transactions.forEach(tx => {
         if (selectedAccounts.includes(tx.account)) {
           let row = document.createElement("tr");
           row.innerHTML = `
             <td>${count++}</td>
-            <td>${ledgerName}</td>
-            <td>${tx.account || "-"}</td>
-            <td>${tx.date || "-"}</td>
-            <td>${tx.type || "-"}</td>
+            <td>${VaultCloud.escape(ledgerName)}</td>
+            <td>${VaultCloud.escape(tx.account || "-")}</td>
+            <td>${VaultCloud.escape(tx.date || "-")}</td>
+            <td>${VaultCloud.escape(tx.type || "-")}</td>
             <td>${(parseFloat(tx.amount) || 0).toFixed(2)}</td>
-            <td>${tx.desc || ""}</td>
+            <td>${VaultCloud.escape(tx.desc || "")}</td>
           `;
           transactionTableBody.appendChild(row);
         }

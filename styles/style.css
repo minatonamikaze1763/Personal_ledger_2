@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
 :root {
   --primary-color: #6a0dad;
   --secondary-color: #f3e9fb;
@@ -888,7 +889,7 @@ label {
   margin-top: 0.5rem;
 }
 /* NDC brand system: consistent black/gold, DM Sans + Space Grotesk, accessible state colors. */
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap");
+
 :root { --primary-color:#d9b75d; --secondary-color:#171612; --accent-color:#eac875; --hover-color:#f1d992; --border-color:#4b412d; --text-color:#f3ecdd; --bg-color:#0b0b09; --danger-color:#ed6a6a; --green:#73d7a0; }
 html { font-size:16px; background:#0b0b09; }
 html.vault-loading body { visibility:hidden; }
@@ -935,3 +936,9 @@ th,td { padding:12px 14px; border-bottom:1px solid #453c2b!important; }
 #vault-auth-form .vault-switch { background:transparent!important; border:1px solid #786536!important; color:#eac875!important; }
 @media(max-width:700px) { body { padding:110px 14px 30px; } .vault-account-bar span { display:none; } .entry-section,.card,.summary-container { padding:16px!important; } th,td { padding:10px; } }
 @media(prefers-reduced-motion:reduce) { button { transition:none!important; } }
+
+/* Keep account controls separate from the navigation bar. */
+.vault-account-bar { position: absolute; top: 6px; right: 12px; }
+.navbar { top: 50px!important; }
+body { padding-top:160px!important; }
+input[type=radio],input[type=checkbox] { min-height:0!important; width:auto!important; accent-color:#d9b75d; padding:0!important; }

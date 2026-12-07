@@ -91,7 +91,7 @@ const SETTINGS_KEY = "vaultSettings";
 
 /* ========= LOAD SETTINGS ========= */
 function loadSettings() {
-  const saved = localStorage.getItem(SETTINGS_KEY);
+  const saved = VaultCloud.storage.getItem(SETTINGS_KEY);
   if (saved) {
     try {
       const parsed = JSON.parse(saved);
@@ -120,7 +120,7 @@ function saveSettings() {
       values[key].selected = settings[key].selected;
     }
   }
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(values));
+  VaultCloud.storage.setItem(SETTINGS_KEY, JSON.stringify(values));
 }
 
 /* ========= BUILD SETTINGS FORM ========= */
@@ -227,7 +227,7 @@ function buildSettingsForm() {
 
 /* ========= LEDGERS INTO MULTISELECT ========= */
 function addLedgers() {
-  let ledgers = JSON.parse(localStorage.getItem("ledgers") || "[]");
+  let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
   settings.budgetPreferredLedgers.options = ledgers.map(l => l.name || l);
 }
 

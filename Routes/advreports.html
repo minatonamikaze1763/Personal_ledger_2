@@ -220,7 +220,7 @@
       
       let ledgers =
         JSON.parse(
-          localStorage.getItem("ledgers") || "[]"
+          VaultCloud.storage.getItem("ledgers") || "[]"
         );
       
       
@@ -364,7 +364,7 @@
         
         const txs =
           JSON.parse(
-            localStorage.getItem(ledgerName) || "[]"
+            VaultCloud.storage.getItem(ledgerName) || "[]"
           );
         
         let balance = 0;
@@ -411,7 +411,7 @@
         
         const txs =
           JSON.parse(
-            localStorage.getItem(ledgerName) || "[]"
+            VaultCloud.storage.getItem(ledgerName) || "[]"
           );
         
         return txs.filter(tx => {
@@ -443,7 +443,7 @@
           document.createElement("tr");
         
         row.innerHTML = `
-            <td>${description}</td>
+            <td>${VaultCloud.escape(description)}</td>
             <td>${amount.toFixed(2)}</td>
         `;
         
@@ -470,7 +470,7 @@
           
           const txs =
             JSON.parse(
-              localStorage.getItem(ledger) || "[]"
+              VaultCloud.storage.getItem(ledger) || "[]"
             );
           
           let balance = 0;
@@ -638,7 +638,7 @@
             document.createElement("tr");
           
           row.innerHTML = `
-        <td><strong>${title}</strong></td>
+        <td><strong>${VaultCloud.escape(title)}</strong></td>
         <td><strong>${amount.toFixed(2)}</strong></td>
     `;
           

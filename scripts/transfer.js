@@ -1,9 +1,9 @@
   // ✅ Your transaction accounts
   const SETTINGS_KEY = "vaultSettings";
-const settings = loadSettingsValues();
+const settings = {};
 
 function loadSettingsValues() {
-  const saved = localStorage.getItem(SETTINGS_KEY);
+  const saved = VaultCloud.storage.getItem(SETTINGS_KEY);
   if (saved) {
     try {
       return JSON.parse(saved); // gives you { autoSave: {value: true}, ... }
@@ -40,7 +40,7 @@ function getSetting(key, fallback) {
   const ledgerTableBody = document.querySelector("#ledgerTable tbody");
   const finalBalanceCell = document.getElementById("finalBalance");
   // ✅ Load ledgers
-  let ledgers = JSON.parse(localStorage.getItem("ledgers") || "[]");
+  let ledgers = [];
   
   function setToday() {
     const dateInput = document.getElementById('date');
@@ -77,7 +77,7 @@ function getSetting(key, fallback) {
       let bal = getLedgerBalance(l);
       total += bal;
       let row = document.createElement("tr");
-      row.innerHTML = `<td>${l}</td><td>${bal.toFixed(2)}</td>`;
+      row.innerHTML = `<td>${VaultCloud.escape(l)}</td><td>${bal.toFixed(2)}</td>`;
       ledgerTableBody.appendChild(row);
     });
     finalBalanceCell.textContent = total.toFixed(2);
@@ -85,7 +85,7 @@ function getSetting(key, fallback) {
   // ✅ Balance calculation
   function getLedgerBalance(ledgerName) {
     try {
-      let data = JSON.parse(localStorage.getItem(ledgerName) || "[]");
+      let data = JSON.parse(VaultCloud.storage.getItem(ledgerName) || "[]");
       if (!Array.isArray(data)) return 0;
       
       let income = 0,
@@ -132,7 +132,7 @@ function getSetting(key, fallback) {
       return alert("Please fill all fields correctly.");
     }
     if (amount > getLedgerBalance(from)) return alert("Insufficient funds ")
-    const txId = await generateTransactionId(date, amount, desc);
+    const txId = await generateTransactionId(date, desc, amount);
     // Create transaction objects
     const txOut = {
       id: txId,
@@ -159,16 +159,17 @@ function getSetting(key, fallback) {
       amount,
       desc: desc
     };
-    // Save to localStorage
-    let fromData = JSON.parse(localStorage.getItem(from) || "[]");
+    // Save to VaultCloud.storage
+    let fromData = JSON.parse(VaultCloud.storage.getItem(from) || "[]");
     fromData.push(txOut);
-    localStorage.setItem(from, JSON.stringify(fromData));
+    VaultCloud.storage.setItem(from, JSON.stringify(fromData));
     
-    let toData = JSON.parse(localStorage.getItem(to) || "[]");
+    let toData = JSON.parse(VaultCloud.storage.getItem(to) || "[]");
     toData.push(txIn);
-    localStorage.setItem(to, JSON.stringify(toData));
+    VaultCloud.storage.setItem(to, JSON.stringify(toData));
     
-    alert(`Transferred ${amount} (${acc}) from ${from} ➝ ${to}`);
+    const saved = await VaultCloud.flush();
+    if (saved) alert(`Transferred ${amount} (${acc}) from ${from} ➝ ${to}`);
     
     transferForm.reset();
     populateAccounts();
@@ -178,7 +179,8 @@ function getSetting(key, fallback) {
   });
   
   document.addEventListener("vault-ready", async () => {
-    ledgers = JSON.parse(localStorage.getItem("ledgers") || "[]");
+    Object.assign(settings, loadSettingsValues());
+    ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
     setToday();
     populateAccounts();
     populateDropdowns();

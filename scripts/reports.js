@@ -7,7 +7,7 @@ document.addEventListener("vault-ready", () => {
   const finalBalanceCell = document.getElementById("finalBalance");
   
   // 🔹 Get saved ledger names
-  let ledgers = JSON.parse(localStorage.getItem("ledgers") || "[]");
+  let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
   
   // Populate both dropdowns
   function populateDropdowns() {
@@ -41,7 +41,7 @@ document.addEventListener("vault-ready", () => {
   // 🔹 Calculate closing balance from transactions (income - expense)
   function getLedgerBalance(ledgerName) {
     try {
-      let data = JSON.parse(localStorage.getItem(ledgerName) || "[]");
+      let data = JSON.parse(VaultCloud.storage.getItem(ledgerName) || "[]");
       if (!Array.isArray(data) || data.length === 0) return 0;
       
       let income = 0;
@@ -87,7 +87,7 @@ document.addEventListener("vault-ready", () => {
       
       let row = document.createElement("tr");
       row.innerHTML = `
-        <td>${l}</td>
+        <td>${VaultCloud.escape(l)}</td>
         <td>${balance.toFixed(2)}</td>
       `;
       reportTableBody.appendChild(row);
