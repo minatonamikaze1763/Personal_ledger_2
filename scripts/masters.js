@@ -126,6 +126,7 @@
     if (locked()) return;
     try {
       const impact = VaultLedgers.deletionImpact(name);
+      if (impact.requiresDelete && !VaultCloud.can("deleteTransactions")) return VaultDialog.notice({title:"Permission denied",message:"Delete transactions permission is required to remove a ledger containing transactions."});
       if (impact.linked && !impact.allowed) return VaultDialog.notice({title:"Ledger contains linked transfers",message:"Delete linked transfers first, or enable linked-ledger deletion in Settings."});
       const detail = name + " · " + impact.count + " transaction(s) will be permanently removed." +
         (impact.counterpartCount ? "\n" + impact.counterpartCount + " linked transfer record(s) in other ledgers will also be removed to avoid broken references." : "") +

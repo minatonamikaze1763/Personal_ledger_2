@@ -330,6 +330,8 @@ document.addEventListener("vault-ready", () => {
     info.querySelector("[data-entry-access]").textContent = VaultCloud.can("entries") ? "Allowed" : "Read only";
     info.querySelector("[data-master-access]").textContent = VaultCloud.can("masters") ? "Allowed" : "Read only";
     info.querySelector("[data-settings-access]").textContent = VaultCloud.can("settings") ? "Allowed" : "Read only";
+    info.querySelector("[data-edit-access]").textContent = VaultCloud.can("editTransactions") ? "Allowed" : "Not allowed";
+    info.querySelector("[data-delete-access]").textContent = VaultCloud.can("deleteTransactions") ? "Allowed" : "Not allowed";
   }
 });
 async function initSubUsers() {
@@ -359,15 +361,17 @@ async function initSubUsers() {
         const [entryLabel, entries] = permission("Entry and transfers allowed", user.permissions.entries);
         const [masterLabel, masters] = permission("Manage masters, accounts and ledgers", user.permissions.masters);
         const [settingsLabel, manageSettings] = permission("Settings management", user.permissions.settings === true);
+        const [editLabel, editTransactions] = permission("Edit transactions", user.permissions.editTransactions === true);
+        const [deleteLabel, deleteTransactions] = permission("Delete transactions", user.permissions.deleteTransactions === true);
         const [disabledLabel, disabled] = permission("Disable this sub ID", user.disabled);
         const passLabel = control("label", "New password (optional)"), password = control("input");
         password.type = "password"; password.autocomplete = "new-password"; password.minLength = 12; password.maxLength = 72; passLabel.append(password);
         const save = control("button", "Save access"); save.type = "submit";
-        edit.append(entryLabel, masterLabel, settingsLabel, disabledLabel, passLabel, save);
+        edit.append(entryLabel, masterLabel, settingsLabel, editLabel, deleteLabel, disabledLabel, passLabel, save);
         edit.addEventListener("submit", async event => {
           event.preventDefault(); save.disabled = true;
           try {
-            await VaultCloud.updateSubUser(user.username, { permissions: { entries: entries.checked, masters: masters.checked, settings: manageSettings.checked }, disabled: disabled.checked, ...(password.value ? { password: password.value } : {}) });
+            await VaultCloud.updateSubUser(user.username, { permissions: { entries: entries.checked, masters: masters.checked, settings: manageSettings.checked, editTransactions: editTransactions.checked, deleteTransactions: deleteTransactions.checked }, disabled: disabled.checked, ...(password.value ? { password: password.value } : {}) });
             password.value = ""; say("Access updated. Existing sessions have been signed out."); await refresh();
           } catch (error) { say(error.message, true); } finally { save.disabled = false; }
         });
@@ -379,7 +383,7 @@ async function initSubUsers() {
     event.preventDefault(); const button = form.querySelector('button[type="submit"]'); button.disabled = true;
     try {
       await VaultCloud.createSubUser({ username: form.elements.username.value.trim(), password: form.elements.password.value,
-        permissions: { entries: form.elements.namedItem("entries").checked, masters: form.elements.namedItem("masters").checked, settings: form.elements.namedItem("settings").checked } });
+        permissions: { entries: form.elements.namedItem("entries").checked, masters: form.elements.namedItem("masters").checked, settings: form.elements.namedItem("settings").checked, editTransactions: form.elements.namedItem("editTransactions").checked, deleteTransactions: form.elements.namedItem("deleteTransactions").checked } });
       form.reset(); say("Sub ID created. It can sign in using the same VaultSphere login page."); await refresh();
     } catch (error) { say(error.message, true); } finally { button.disabled = false; }
   });

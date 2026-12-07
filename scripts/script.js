@@ -291,8 +291,8 @@ function renderTable(data = ledger, showRecurringOnly = false) {
     VaultPreview.actionCell(row, entry.type === "opening" ? [] : [
       { label: "View details", icon: "fa-eye", run: VaultPreview.transactionActions(currentLedgerKey, entry)[0].run },
       VaultPreview.printAction(currentLedgerKey, entry),
-      ...(VaultCloud.can("entries") ? [{ label: "Edit", icon: "fa-pen", run: () => editEntry(entry.id) },
-      { label: "Delete", icon: "fa-trash", danger: true, run: () => deleteEntry(entry.id, entry.desc) }] : [])
+      ...(VaultCloud.can("editTransactions") ? [{ label: "Edit", icon: "fa-pen", run: () => editEntry(entry.id) }] : []),
+      ...(VaultCloud.can("deleteTransactions") ? [{ label: "Delete", icon: "fa-trash", danger: true, run: () => deleteEntry(entry.id, entry.desc) }] : [])
     ]);
     VaultCloud.attachTransactionId(row, entry);
     table.appendChild(row);
@@ -401,7 +401,7 @@ document.querySelectorAll(".sort-indicator").forEach(indicator => {
 });
 document.getElementById("entryForm").addEventListener("submit", async function(e) {
   e.preventDefault();
-  if (!VaultCloud.can("entries")) return VaultDialog.notice({title:"Permission denied",message:"Transaction entries and transfers are read-only for this sub ID."});
+  if (!VaultCloud.can(editingId !== null ? "editTransactions" : "entries")) return VaultDialog.notice({title:"Permission denied",message:"This sub ID does not have permission for this transaction action."});
   if (!VaultCloud.ready || !currentLedgerKey) return VaultDialog.notice({title:"No ledger selected",message:"Create a ledger in Masters before posting transactions."});
   const account = document.getElementById("account").value;
   const date = document.getElementById("date").value;
@@ -454,6 +454,7 @@ document.getElementById("entryForm").addEventListener("submit", async function(e
   document.getElementById("type").disabled = false
   saveToLocalStorage();
   e.target.reset();
+  updateEntryFormAccess();
   buildAccountSelector();
   setDeafults();
   renderTable();
@@ -480,6 +481,7 @@ function clearEntry() {
   amount.value = "";
   type.value = "income";
   setToday();
+  updateEntryFormAccess();
   
 }
 
@@ -529,7 +531,7 @@ function formatDateForInput(dateString) {
 }
 
 function editEntry(id) {
-  if (!VaultCloud.can("entries")) return;
+  if (!VaultCloud.can("editTransactions")) return;
   // Find entry in ledger by ID
   const entry = ledger.find(tx => tx.id === id);
   if (!entry) {
@@ -545,9 +547,10 @@ function editEntry(id) {
   document.getElementById("amount").value = entry.amount;
   document.getElementById("type").value = entry.type.toLowerCase();
   
-  document.getElementById("type").disabled = Boolean(entry.transactionType);
   // Store ID instead of index
   editingId = id;
+  updateEntryFormAccess();
+  document.getElementById("type").disabled = Boolean(entry.transactionType);
   focusInput();
   
   // Save state
@@ -559,7 +562,7 @@ function editEntry(id) {
 }
 
 async function deleteEntry(id, desc) {
-  if (!VaultCloud.can("entries")) return;
+  if (!VaultCloud.can("deleteTransactions")) return;
   const sourceLedger = currentLedgerKey;
   const entry = ledger.find(tx => tx.id === id);
   if (!entry) {
@@ -801,17 +804,30 @@ function saveLastState() {
   lastState = historySnapshot();
   redoState = null;
 }
+function canRestoreHistory(target) {
+  const toMap = snapshot => new Map(snapshot.flatMap(([name,data]) => JSON.parse(data || "[]").map(row => {
+    const {transactionId, entryByUser, ...comparable} = row;
+    const identity = JSON.stringify([row.id, row.transactionType === "linked-transaction" ? String(row.type).toLowerCase() : "entry"]);
+    return [identity, JSON.stringify([name, Object.keys(comparable).sort().map(k => [k, comparable[k]])])];
+  })));
+  const before = toMap(historySnapshot()), after = toMap(target);
+  for (const [id,row] of after) {
+    if (!before.has(id) ? !VaultCloud.can("entries") : before.get(id) !== row && !VaultCloud.can("editTransactions")) return false;
+  }
+  for (const id of before.keys()) if (!after.has(id) && !VaultCloud.can("deleteTransactions")) return false;
+  return true;
+}
 function undoChange() {
-  if (!VaultCloud.can("entries")) return;
   if (!lastState) return VaultDialog.notice({title:"Nothing to undo",message:"Make a transaction change before using Undo."});
+  if (!canRestoreHistory(lastState)) return VaultDialog.notice({title:"Permission denied",message:"Undo requires permission for the resulting transaction additions, edits or deletions."});
   redoState = historySnapshot();
   const previous = lastState;
   lastState = null;
   restoreHistory(previous);
 }
 function redoChange() {
-  if (!VaultCloud.can("entries")) return;
   if (!redoState) return VaultDialog.notice({title:"Nothing to redo",message:"There is no undone change to restore."});
+  if (!canRestoreHistory(redoState)) return VaultDialog.notice({title:"Permission denied",message:"Redo requires permission for the resulting transaction additions, edits or deletions."});
   lastState = historySnapshot();
   const next = redoState;
   redoState = null;
@@ -1006,6 +1022,14 @@ function renderBudgetPlan() {
   
 }
 
+function updateEntryFormAccess() {
+  const form = document.getElementById("entryForm");
+  const allowed = !!currentLedgerKey && VaultCloud.can(editingId !== null ? "editTransactions" : "entries");
+  form.hidden = !VaultCloud.can(editingId !== null ? "editTransactions" : "entries");
+  for (const control of form.elements) control.disabled = !allowed;
+  const submit = form.querySelector('button[type="submit"]');
+  submit.innerHTML = editingId !== null ? '<i class="fa-solid fa-pen" aria-hidden="true"></i> Save changes' : '<i class="fa-solid fa-plus" aria-hidden="true"></i> Add entry';
+}
 function updateLedgerSelect() {
   const select = document.getElementById("ledgerSelect");
   const ledgers = [...new Set(JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]"))].sort((a,b) => a.localeCompare(b));
@@ -1015,7 +1039,7 @@ function updateLedgerSelect() {
   select.value = currentLedgerKey;
   select.disabled = !ledgers.length;
   document.getElementById("noLedgerMessage").hidden = !!ledgers.length;
-  document.querySelectorAll("#entryForm input, #entryForm select, #entryForm button").forEach(control => { control.disabled = !ledgers.length || !VaultCloud.can("entries"); });
+  updateEntryFormAccess();
   clearFilters();
 }
 // 📥 Change selected ledger
@@ -1439,9 +1463,11 @@ document.addEventListener("vault-ready", async function() {
   updateLedgerSelect();
   if (!VaultCloud.can("settings")) document.querySelectorAll(".dashboard-profile-edit").forEach(el => { el.hidden = true; });
   if (!VaultCloud.can("entries")) {
-    document.getElementById("entryForm").hidden = true;
-    document.querySelectorAll('[onclick="undoChange()"],[onclick="redoChange()"],#scrollTopBtn').forEach(el => { el.hidden = true; });
-    const note = document.createElement("p"); note.className = "ledger-selection-hint"; note.textContent = "Read-only transaction access: entry and transfers permission is not enabled."; document.getElementById("entryForm").before(note);
+    document.getElementById("scrollTopBtn").hidden = true;
+    const note = document.createElement("p"); note.className = "ledger-selection-hint"; note.textContent = VaultCloud.can("editTransactions") ? "New entries are disabled. Use Edit in the transaction row menu to modify an existing entry." : "New transaction entries are disabled for this sub ID."; document.getElementById("entryForm").before(note);
+  }
+  if (!["entries","editTransactions","deleteTransactions"].some(permission => VaultCloud.can(permission))) {
+    document.querySelectorAll('[onclick="undoChange()"],[onclick="redoChange()"]').forEach(el => { el.hidden = true; });
   }
   renderTable();
   renderCharts(ledger);

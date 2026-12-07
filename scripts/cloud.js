@@ -6,7 +6,7 @@
   const LEGACY_KEYS = ["ledgers", "currentLedgerKey", "vaultSettings", "lastSelectedAccount"];
   const PERSIST_KEY = AUTH_KEY + "_24h";
   let activeSession = null, expiryTimer = 0;
-  let access = { isOwner: false, permissions: { entries: false, masters: false, settings: false } };
+  let access = { isOwner: false, permissions: { entries: false, masters: false, settings: false, editTransactions: false, deleteTransactions: false } };
   const can = permission => access.isOwner || access.permissions[permission] === true;
   function readSession() {
     try {

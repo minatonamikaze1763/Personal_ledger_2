@@ -74,11 +74,14 @@
       const affected = rows.filter(row => row.transactionType === "linked-transaction" && (row.transferredFrom === name || row.transferredTo === name));
       if (affected.length) paired.push({ name: other, rows: affected });
     }
-    return { count: own.length, linked: own.some(row => row.transactionType === "linked-transaction") || paired.length > 0,
+    const isOpening = row => row.amount === 0 && row.account === "Capital" && row.type === "income" && row.desc === "Opening Balance" &&
+      Object.keys(row).every(k => ["id","createdAt","date","account","desc","type","amount","transactionId","entryByUser"].includes(k));
+    return { count: own.length, requiresDelete: own.some(row => !isOpening(row)) || paired.length > 0, linked: own.some(row => row.transactionType === "linked-transaction") || paired.length > 0,
       counterpartCount: paired.reduce((sum, item) => sum + item.rows.length, 0), allowed: !!settings().allowDeleteLedger?.value };
   }
   function planDelete(name) {
     const impact = deletionImpact(name);
+    if (impact.requiresDelete && !VaultCloud.can("deleteTransactions")) throw new Error("Delete transactions permission is required to remove a ledger containing transactions.");
     if (impact.linked && !impact.allowed) throw new Error("Delete the linked transfers first, or enable linked-ledger deletion in Settings.");
     const all = names().filter(key => key !== name), writes = [];
     for (const other of all) {
