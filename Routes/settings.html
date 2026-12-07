@@ -4,36 +4,40 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <script src="../scripts/cloud.js" defer></script>
+  <meta name="theme-color" content="#0c0c0c">
+  <script src="../scripts/cloud.js?v=20261207-workspace" defer></script>
   
   <title>Vault Ledger Settings</title>
-  <link rel="stylesheet" href="../styles/style.css" />
-  <link rel="stylesheet" href="../styles/settings.css" />
+  <link rel="stylesheet" href="../styles/style.css?v=20261207-workspace" />
+  <link rel="stylesheet" href="../styles/settings.css?v=20261207-workspace" />
   
   <!-- Font Awesome -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
 </head>
 
 <body>
-<div class="vault-account-bar"><span>VAULT LEDGER · NDC CLOUD</span><button type="button" onclick="VaultCloud.logout()">Sign out</button></div>
-  <!-- Navbar -->
-  <nav class="navbar">
-    <h1 class="nav-brand">VAULT <span>LEDGER</span><small>NEXT DIMENSION CUSTOMS</small></h1>
-    <button class="hamburger" id="hamburger">&#9776;</button>
-    <ul class="nav-links" id="navLinks">
-      <li><a href="../index.html">Home</a></li>
-      <li><a href="../Routes/docs.html">Docs</a></li>
-      <li><a href="../Routes/reports.html">Reports</a></li>
-      <li><a href="../Routes/advreports.html" class="">Adv Reports</a></li>
-      <li><a href="../Routes/transfer.html" class="">Transfer</a></li>
-      <li><a href="../Routes/accounts.html" class="">Accounts</a></li>
-      <li><a href="../Routes/settings.html" class="active">Settings</a></li>
-    </ul>
-  </nav>
-  <!-- Theme Selector -->
+<header class="vault-shell">
+  <a class="skip-link" href="#workspace">Skip to content</a>
+  <div class="vault-shell-inner">
+    <a class="vault-brand" href="../index.html" aria-label="Vault Ledger home">
+      <span class="vault-brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h3m5 0h.01M8 18h3"/></svg></span>
+      <span class="vault-brand-copy"><strong>Vault Ledger</strong><small>NEXT DIMENSION CUSTOMS</small></span>
+    </a>
+    <div class="vault-shell-actions">
+      <span class="vault-cloud-label">NDC Cloud</span>
+      <button type="button" class="sign-out" onclick="VaultCloud.logout()"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Sign out</button>
+      <button type="button" id="hamburger" class="hamburger" aria-label="Open navigation" aria-expanded="false" aria-controls="vaultNavigation"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+    </div>
+    <nav id="vaultNavigation" class="vault-navigation" aria-label="Main navigation">
+      <ul class="nav-links" id="navLinks"><li><a href="../index.html"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Ledger</span></a></li><li><a href="accounts.html"><i class="fa-solid fa-address-book" aria-hidden="true"></i><span>Accounts</span></a></li><li><a href="transfer.html"><i class="fa-solid fa-right-left" aria-hidden="true"></i><span>Transfers</span></a></li><li><a href="reports.html"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span>Reports</span></a></li><li><a href="advreports.html"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>Advanced reports</span></a></li><li><a href="settings.html" class="active" aria-current="page"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>Settings</span></a></li><li><a href="docs.html"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Help</span></a></li></ul>
+    </nav>
+  </div>
+</header>
+<main class="vault-main settings-page" id="workspace" tabindex="-1">
+
   
-  <h1>Settings</h1>
-  <p>Manage your profile and ledger preferences.</p>
+  
+  <header class="page-header"><div><p class="page-eyebrow">ACCOUNT & WORKSPACE</p><h1>Settings</h1><p>Manage your profile and ledger preferences.</p></div></header>
 
   <section id="profileSettings" class="profile-card" aria-labelledby="profileTitle">
     <header class="profile-header">
@@ -92,8 +96,10 @@
   <div id="settingsContainer" class="p-4">
   </div>
 
-  <script src="../scripts/settings.js"></script>
-  <script src="../scripts/navigation.js" defer></script>
+  
+</main>
+<script src="../scripts/settings.js"></script>
+  <script src="../scripts/navigation.js?v=20261207-workspace" defer></script>
 </body>
 
 </html>

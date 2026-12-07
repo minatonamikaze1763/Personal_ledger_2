@@ -5,7 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vault Ledger | Next Dimension Customs</title>
-  <link rel="manifest" href="manifest.json" />
+  <link rel="manifest" href="manifest.json?v=20261207-workspace" />
   <!-- Description -->
   <meta name="description" content="Track your expenses, income, and closing balances easily with this personal ledger web app. Securely manage your ledgers, visualize reports, and stay in control of your finances." />
   
@@ -16,7 +16,7 @@
   <meta name="keywords" content="personal ledger, expense tracker, money manager, finance tracker, budget app, ledger app, income expense, financial app" />
   
   <!-- Theme color (for mobile browsers) -->
-  <meta name="theme-color" content="#080808" />
+  <meta name="theme-color" content="#0c0c0c" />
   
   <!-- Open Graph (Facebook & social media preview) -->
   <meta property="og:title" content="My Personal Ledger" />
@@ -46,37 +46,53 @@
   
   
   
-  <link rel="stylesheet" href="styles/style.css">
+  <link rel="stylesheet" href="styles/style.css?v=20261207-workspace">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="scripts/cloud.js" defer></script>
+<script src="scripts/cloud.js?v=20261207-workspace" defer></script>
 </head>
 
 <body>
-<div class="vault-account-bar"><span>VAULT LEDGER · NDC CLOUD</span><button type="button" onclick="VaultCloud.logout()">Sign out</button></div>
-  <!-- Add inside body (preferably at top) -->
-  <nav class="navbar">
-    <h1 class="nav-brand">VAULT <span>LEDGER</span><small>NEXT DIMENSION CUSTOMS</small></h1>
-    <button class="hamburger" id="hamburger">&#9776;</button>
-    <ul class="nav-links" id="navLinks">
-      <li><a href="index.html">Home</a></li>
-      <li><a href="Routes/docs.html">Docs</a></li>
-      <li><a href="Routes/reports.html">Reports</a></li>
-      <li><a href="Routes/advreports.html" class="">Adv Reports</a></li>
-      <li><a href="Routes/transfer.html" class="">Transfer</a></li>
-      <li><a href="Routes/accounts.html" class="">Accounts</a></li>
-      
-      <li><a href="Routes/settings.html" class="">Settings</a></li>
-    </ul>
-  </nav>
+<header class="vault-shell">
+  <a class="skip-link" href="#workspace">Skip to content</a>
+  <div class="vault-shell-inner">
+    <a class="vault-brand" href="index.html" aria-label="Vault Ledger home">
+      <span class="vault-brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h3m5 0h.01M8 18h3"/></svg></span>
+      <span class="vault-brand-copy"><strong>Vault Ledger</strong><small>NEXT DIMENSION CUSTOMS</small></span>
+    </a>
+    <div class="vault-shell-actions">
+      <span class="vault-cloud-label">NDC Cloud</span>
+      <button type="button" class="sign-out" onclick="VaultCloud.logout()"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Sign out</button>
+      <button type="button" id="hamburger" class="hamburger" aria-label="Open navigation" aria-expanded="false" aria-controls="vaultNavigation"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+    </div>
+    <nav id="vaultNavigation" class="vault-navigation" aria-label="Main navigation">
+      <ul class="nav-links" id="navLinks"><li><a href="index.html" class="active" aria-current="page"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Ledger</span></a></li><li><a href="Routes/accounts.html"><i class="fa-solid fa-address-book" aria-hidden="true"></i><span>Accounts</span></a></li><li><a href="Routes/transfer.html"><i class="fa-solid fa-right-left" aria-hidden="true"></i><span>Transfers</span></a></li><li><a href="Routes/reports.html"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span>Reports</span></a></li><li><a href="Routes/advreports.html"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>Advanced reports</span></a></li><li><a href="Routes/settings.html"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>Settings</span></a></li><li><a href="Routes/docs.html"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Help</span></a></li></ul>
+    </nav>
+  </div>
+</header>
+<main class="vault-main dashboard-page" id="workspace" tabindex="-1">
+<header class="page-header"><div><p class="page-eyebrow">FINANCE WORKSPACE</p><h1>Ledger overview</h1><p>Manage your balances, record transactions, and review financial activity.</p></div></header>
   
   
-  <!-- Floating Add Button (Mobile Only) -->
-  <button id="scrollTopBtn" class="scroll-top-btn hide" onclick="focusInput()">
+  
+  <button id="scrollTopBtn" class="scroll-top-btn hide" aria-label="Go to transaction form" onclick="focusInput()">
     <i class="fa-solid fa-plus"></i>
   </button>
-  <div class="entry-section white-card">
+  <div class="overview-grid"><div class="summary-container">
+    
+    <h2>Balance summary</h2>
+    <div id="summarySection" class="summary-grid">
+      <div class="summary-box income-summary"><span>Opening Balance</span><strong class="metric-value">₹ <span id="openingBalance">0.00</span></strong></div>
+      <div class="summary-box income-summary"><span>Total Income</span><strong class="metric-value">₹ <span id="totalIncome">0.00</span></strong></div>
+      <div class="summary-box expense-summary"><span>Total Expenses</span><strong class="metric-value">₹ <span id="totalExpense">0.00</span></strong></div>
+      <div class="summary-box balance-summary"><span>Final Balance</span><strong class="metric-value">₹ <span id="finalBalance">0.00</span></strong></div>
+    </div></div><div class="wealth-light-section card">
+    <h2>Financial health</h2>
+    <div class="wealth-status"><div id="wealthLight" class="wealth-light"></div><p id="wealthTitle"></p></div>
+    <div class="summary" id="balance">Balance : 0.00</div>
+  </div></div>
+<div class="entry-grid"><div class="entry-section white-card"><h2>Ledger selection</h2>
     <div class="form-row" style="display:none;">
-      <label for="ledgerName">Ledger Name:</label>
+      <label for="filename">Ledger Name:</label>
       <input type="text" id="filename" placeholder="Untitled" value="Untitled" maxlength="26" disabled />
     </div>
     <div class="form-row">
@@ -86,66 +102,60 @@
       </select>
     </div>
     
-    <button class="primary-button" id="newLedgerBtn"><i class="fa-solid fa-plus"></i> New Ledger</button>
-    <button id="deleteLedgerBtn" class="primary-button delete-btn">Delete Current Ledger</button>
+    <div class="ledger-actions"><button class="primary-button" id="newLedgerBtn"><i class="fa-solid fa-plus"></i> New Ledger</button>
+    <button id="deleteLedgerBtn" class="primary-button delete-btn">Delete Current Ledger</button></div>
     
   </div>
   <form id="entryForm">
-    <label for="desc"><i class="fa-solid fa-pencil"></i> Add Transaction:</label>
-    <div class="account-container">
+    <h2>Add transaction</h2>
+    <div class="account-container"><label for="account">Account</label>
       <select id="account" required>
         <option value="Select Account">Select Account</option>
       </select>
     </div>
     <div class="inputs-container">
       
-      <input type="date" id="date" required />
-      <input type="text" id="desc" placeholder="Description" required />
-      <input type="number" id="amount" placeholder="Amount" step="0.1" min="0.1" required />
-      <select id="type">
+      <div><label for="date">Date</label><input type="date" id="date" required /></div>
+      <div><label for="desc">Description</label><input type="text" id="desc" placeholder="Enter description" required /></div>
+      <div><label for="amount">Amount</label><input type="number" id="amount" placeholder="0.00" step="0.1" min="0.1" required /></div>
+      <div><label for="type">Type</label><select id="type">
         <option value="income">Credit</option>
         <option value="expense">Debit</option>
-      </select>
+      </select></div>
     </div>
     
-    <button class="submit" type="submit">Add Entry</button>
-    <button id="clearEntryBtn" type="button" onclick="clearEntry()" class=" delete-btn">Clear Entry</button>
-  </form>
+    <div class="form-actions"><button class="submit" type="submit"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add entry</button>
+    <button id="clearEntryBtn" type="button" onclick="clearEntry()" class=" delete-btn">Clear Entry</button></div>
+  </form></div>
   
   <!-- Wealth Light Section -->
-  <div class="wealth-light-section card">
-    <h2><i class="fa-solid fa-wallet"></i> Wealth Indicator</h2>
-    <div id="wealthLight" class="wealth-light">
-    </div>
-    <p id="wealthTitle"></p>
-    <div class="summary" id="balance">Balance : 0.00</div>
-  </div>
   
-  <div class="vault-cloud-caption">Your ledgers are saved securely in your NDC account.</div>
+  
+  
   <!-- Filter Section -->
   <div id="filterSection" class="filter-section">
-    <label><strong><i class="fa-solid fa-filter"></i> Filter:</strong></label>
+    <h2>Filter transactions</h2><div class="filter-grid">
     
-    <div class="filter-row">
+    <div class="filter-row"><label for="searchDesc">Search</label>
       <input type="text" id="searchDesc" placeholder="Search description or transaction ID" oninput="applyFilters()" />
     </div>
     
-    <div class="filter-row">
+    <div class="filter-row"><label for="filterType">Transaction type</label>
       <select id="filterType" onchange="applyFilters()">
         <option value="">All Types</option>
         <option value="income">Income</option>
         <option value="expense">Expense</option>
       </select>
     </div>
-    <div class="filter-row">
+    <div class="filter-row"><label for="filter-accounts">Account</label>
       <select id="filter-accounts" onchange="applyFilters()">
         <option value="">All</option>
       </select>
     </div>
     
-    <div class="filter-row">
-      <input type="number" id="minAmount" placeholder="Min Amount" step="0.01" oninput="applyFilters()" />
-      <input type="number" id="maxAmount" placeholder="Max Amount" step="0.01" oninput="applyFilters()" />
+    <div class="filter-row"><label>Amount range</label>
+      <input type="number" aria-label="Minimum amount" id="minAmount" placeholder="Min Amount" step="0.01" oninput="applyFilters()" />
+      <input type="number" aria-label="Maximum amount" id="maxAmount" placeholder="Max Amount" step="0.01" oninput="applyFilters()" />
     </div>
     
     <!--     <div class="filter-row date-labels">
@@ -180,7 +190,8 @@
       </select>
     </div>
     
-    <!-- Wrap custom date fields -->
+    </div>
+<!-- Wrap custom date fields -->
     <div id="customDateFields" style="display:none;">
       <div class="filter-row date-labels">
         <label for="startDate">From Date</label>
@@ -192,17 +203,15 @@
         <input type="date" id="endDate" onchange="applyFilters()" />
       </div>
     </div>
-    <div class="filter-row">
+    <div class="filter-row" style="margin-top:12px;">
       <button onclick="clearFilters()"><i class="fa-solid fa-circle-xmark"></i> Clear Filters</button>
     </div>
   </div>
-  <br />
-  <h2><i class="fa-solid fa-book"></i> Ledger</h2>
-  <div class="changes-container">
+  <section class="table-panel"><div class="section-header"><div><h2>Transactions</h2><p>Review the entries in your selected ledger.</p></div><div class="changes-container">
     <button onclick="undoChange()"><i class="fa-solid fa-undo"></i> Undo Last Action</button>
     <button onclick="redoChange()"><i class="fa-solid fa-redo"></i> Redo Last Action</button>
     <button type="button" id="exportLedgerTransactions"><i class="fa-solid fa-file-csv"></i> Export transactions (CSV)</button>
-  </div>
+  </div></div>
   <div class="table-wrapper">
     <table id="ledgerTransactionTable">
       <thead>
@@ -220,20 +229,8 @@
         </tr>
       </thead>
       <tbody id="tableBody"></tbody>
-    </table>
-  </div>
-  <div class="summary-container">
-    
-    <h2 class="heading"><i class="fa-solid fa-clipboard-list"></i> Summary</h2>
-    <div id="summarySection">
-      <div class="summary-box income-summary">Opening Balance: ₹ <span id="openingBalance">0.00</span></div>
-      <div class="summary-box income-summary">Total Income: ₹ <span id="totalIncome">0.00</span></div>
-      <div class="summary-box expense-summary">Total Expenses: ₹ <span id="totalExpense">0.00</span></div>
-      <div class="summary-box balance-summary">Final Balance: ₹ <span id="finalBalance">0.00</span></div>
-    </div>
-  </div>
-  
-  <!-- Smart Plan Section -->
+    </table></div></section>
+<!-- Smart Plan Section -->
   <div id="planSection" class="plan-section card">
     Smart plan will be shown here when balance < <span id="planLimit" class="highlight">
       800
@@ -243,7 +240,7 @@
 <!-- Budget Plan Section -->
 <div id="budgetPlan" class="card hidden">
   <h2 class="">Monthly Budget</h2>
-    <div id="summarySection">
+    <div id="budgetSummary" class="summary-grid">
       <div class="summary-box income-summary"> Expenses:  <span id="budgetExpenses">0.00</span></div>
       <div class="summary-box expense-summary">Monthly Budget:  <span id="budgetLimit">0.00</span></div>
       <div class="summary-box balance-summary">Difference:  <span id="budgetRemaining">0.00</span></div>
@@ -251,7 +248,7 @@
   <p id="budgetStatus"></p>
 </div>
   <section id="reportsSection" class="card">
-    <h2><i class="fa-solid fa-basic"></i> Basic Reports</h2>
+    <h2><i class="fa-solid fa-chart-simple"></i> Basic Reports</h2>
     <div id="reportsOutput"></div>
   </section>
   <section id="advancedReports" class="card">
@@ -285,7 +282,7 @@
 </section>
 
      -->
-  <h2 style="text-align: center;"><i class="fa-solid fa-chart-pie"></i> Visual Insights</h2>
+  <h2>Visual insights</h2>
   <div id="chartContainer" class="chart-container">
     
     <div class="chart-card" id="pieChart-container">
@@ -311,20 +308,11 @@
     <p id="zeroDays" class="line">Zero Spent Days: -</p>
     <p id="incomeRatio" class="line">Income Ratio: -</p>
   </div>
-    <header class="card">
-    <h1>Vault Ledger</h1>
-    <p>
-      A secure and organized way to manage your personal and business accounts.
-      Track transactions, monitor balances, and gain insights with powerful charts and reports — all in one place.
-    </p>
-    <p>
-      NOTE: You can modify ledger's settings in Settings Page...
-    </p>
-  </header>
-
-  <div id="note"><strong>Vault Ledger</strong> is connected to NDC Cloud. Your existing local data can be imported after signing in.</div>
- <script src="scripts/script.js"></script>
-  <script src="scripts/navigation.js" defer></script>
+    <footer><p>Vault Ledger · Next Dimension Customs · NDC Cloud</p></footer>
+ 
+</main>
+<script src="scripts/script.js?v=20261207-workspace"></script>
+  <script src="scripts/navigation.js?v=20261207-workspace" defer></script>
   <!-- <script src="drive.js"></script> -->
   
   <!-- <script>

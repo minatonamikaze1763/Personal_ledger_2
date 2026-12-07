@@ -857,6 +857,10 @@ function redoChange() {
 let pieChart, barChart, lineChart;
 
 function renderCharts(data = ledger) {
+  if (typeof Chart === "undefined") return;
+  Chart.defaults.color = "#aaa69c";
+  Chart.defaults.borderColor = "#302d28";
+  Chart.defaults.font.family = "DM Sans, system-ui, sans-serif";
   const ctxPie = document.getElementById("pieChart").getContext("2d");
   const ctxBar = document.getElementById("barChart").getContext("2d");
   const ctxLine = document.getElementById("lineChart").getContext("2d");
@@ -897,7 +901,7 @@ function renderCharts(data = ledger) {
       labels: ["Income", "Expense"],
       datasets: [{
         data: [totalIncome, totalExpense],
-        backgroundColor: ["#4caf50", "#f44336"]
+        backgroundColor: ["#62c58a", "#ff8177"]
       }]
     },
     options: {
@@ -914,12 +918,12 @@ function renderCharts(data = ledger) {
       {
         label: "Income",
         data: Object.values(monthlyTotals).map(m => m.income),
-        backgroundColor: "#4caf50"
+        backgroundColor: "#62c58a"
       },
       {
         label: "Expense",
         data: Object.values(monthlyTotals).map(m => m.expense),
-        backgroundColor: "#f44336"
+        backgroundColor: "#ff8177"
       }]
     },
     options: {
@@ -938,7 +942,7 @@ function renderCharts(data = ledger) {
       datasets: [{
         label: "Balance Over Time",
         data: balanceOverTime.map(item => item.balance),
-        borderColor: "#2196f3",
+        borderColor: "#83b7e9",
         fill: false
       }]
     },

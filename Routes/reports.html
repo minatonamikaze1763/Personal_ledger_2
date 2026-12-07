@@ -3,39 +3,44 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta name="theme-color" content="#0c0c0c">
   <title>Reports</title>
-  <script src="../scripts/cloud.js" defer></script>
+  <script src="../scripts/cloud.js?v=20261207-workspace" defer></script>
 
-  <link rel="stylesheet" href="../styles/style.css" />
-  <link rel="stylesheet" href="../styles/reports.css" />
+  <link rel="stylesheet" href="../styles/style.css?v=20261207-workspace" />
+  <link rel="stylesheet" href="../styles/reports.css?v=20261207-workspace" />
   <!-- Font Awesome for Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 </head>
 <body>
-<div class="vault-account-bar"><span>VAULT LEDGER · NDC CLOUD</span><button type="button" onclick="VaultCloud.logout()">Sign out</button></div>
-  <!-- Navbar -->
-  <nav class="navbar">
-    <h1 class="nav-brand">VAULT <span>LEDGER</span><small>NEXT DIMENSION CUSTOMS</small></h1>
-    <button class="hamburger" id="hamburger">&#9776;</button>
-    <ul class="nav-links" id="navLinks">
-      <li><a href="../index.html">Home</a></li>
-      <li><a href="../Routes/docs.html">Docs</a></li>
-      <li><a href="../Routes/reports.html" class="active">Reports</a></li>
-      <li><a href="advreports.html" class="">Adv Reports</a></li>
-      <li><a href="../Routes/transfer.html" >Transfer</a></li>
-      <li><a href="../Routes/accounts.html" class="">Accounts</a></li>
-      <li><a href="../Routes/settings.html" class="">Settings</a></li>
-    </ul>
-  </nav>
+<header class="vault-shell">
+  <a class="skip-link" href="#workspace">Skip to content</a>
+  <div class="vault-shell-inner">
+    <a class="vault-brand" href="../index.html" aria-label="Vault Ledger home">
+      <span class="vault-brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h3m5 0h.01M8 18h3"/></svg></span>
+      <span class="vault-brand-copy"><strong>Vault Ledger</strong><small>NEXT DIMENSION CUSTOMS</small></span>
+    </a>
+    <div class="vault-shell-actions">
+      <span class="vault-cloud-label">NDC Cloud</span>
+      <button type="button" class="sign-out" onclick="VaultCloud.logout()"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Sign out</button>
+      <button type="button" id="hamburger" class="hamburger" aria-label="Open navigation" aria-expanded="false" aria-controls="vaultNavigation"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+    </div>
+    <nav id="vaultNavigation" class="vault-navigation" aria-label="Main navigation">
+      <ul class="nav-links" id="navLinks"><li><a href="../index.html"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Ledger</span></a></li><li><a href="accounts.html"><i class="fa-solid fa-address-book" aria-hidden="true"></i><span>Accounts</span></a></li><li><a href="transfer.html"><i class="fa-solid fa-right-left" aria-hidden="true"></i><span>Transfers</span></a></li><li><a href="reports.html" class="active" aria-current="page"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span>Reports</span></a></li><li><a href="advreports.html"><i class="fa-solid fa-chart-line" aria-hidden="true"></i><span>Advanced reports</span></a></li><li><a href="settings.html"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>Settings</span></a></li><li><a href="docs.html"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Help</span></a></li></ul>
+    </nav>
+  </div>
+</header>
+<main class="vault-main report-page" id="workspace" tabindex="-1">
 
-  <!-- Theme Selector -->
+
+  
   
 
   <!-- Main Report Section -->
-  <main class="report-main">
-    <h1 class="report-title"><i class="fa-solid fa-clipboard-list"></i> Combined Ledgers Report</h1>
+  <div class="report-main">
+    <header class="page-header"><div><p class="page-eyebrow">REPORTING</p><h1>Combined ledger report</h1><p>Review the combined closing balances for selected ledgers.</p></div></header>
 
     <!-- Ledger Filter -->
     <section class="report-filter">
@@ -66,14 +71,14 @@
         </select>
       </div>
 
-      <button class="report-btn" id="generateReport">
+      <button class="report-btn primary" id="generateReport">
         <i class="fa-solid fa-table"></i> Generate Report
       </button>
     </section>
-  </main>
+  </div>
 
     <!-- Report Table -->
-    <section class="report-table-section">
+    <section class="report-table-section"><div class="section-header"><h2>Report results</h2></div><div class="table-scroll">
       <table class="report-table" id="reportTable">
         <thead>
           <tr>
@@ -90,13 +95,15 @@
             <td id="finalBalance">0</td>
           </tr>
         </tfoot>
-      </table>
+      </table></div>
 
     </section>
            <!-- Download PNG Button -->
        
 
-  <script src="../scripts/navigation.js" defer></script>
+  
+</main>
+<script src="../scripts/navigation.js?v=20261207-workspace" defer></script>
   <script src="../scripts/reports.js"></script>
 </body>
 </html>

@@ -1,9 +1,9 @@
 {
-  "name": "Valut Ledger",
+  "name": "Vault Ledger",
   "short_name": "Vault Ledger",
   "start_url": ".",
   "display": "standalone",
-  "background_color": "#ffffff",
+  "background_color": "#080808",
   "icons": [
     {
       "src": "icons/icon-192.png",
@@ -15,5 +15,6 @@
       "sizes": "512x512",
       "type": "image/png"
     }
-  ]
+  ],
+  "theme_color": "#0c0c0c"
 }

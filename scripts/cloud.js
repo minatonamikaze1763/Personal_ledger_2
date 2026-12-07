@@ -101,9 +101,10 @@
   }
   function banner(message, error = false) {
     let el = document.getElementById("vault-status");
-    if (!el) { el = document.createElement("div"); el.id = "vault-status"; document.body.prepend(el); }
+    if (!el) { el = document.createElement("div"); el.id = "vault-status"; el.setAttribute("role", "status"); document.body.prepend(el); }
     el.textContent = message;
-    el.className = error ? "vault-status error" : "vault-status";
+    const stateClass = error ? "error" : message.startsWith("Saved") ? "saved" : message.startsWith("Saving") ? "saving" : message.startsWith("Connected") ? "connected" : "";
+    el.className = "vault-status " + stateClass;
   }
   function view(snapshot) {
     suspended = true;
