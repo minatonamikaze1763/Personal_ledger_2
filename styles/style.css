@@ -52,8 +52,8 @@ hr { border:0; border-top:1px solid var(--line); margin:20px 0; }
 .vault-shell-inner { max-width:1480px; margin:auto; padding:13px 24px 0; display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:12px 24px; }
 .vault-brand { display:inline-flex; align-items:center; gap:11px; width:max-content; max-width:100%; text-decoration:none; color:var(--text); }
 .vault-brand:hover { color:var(--text); }
-.vault-brand-mark { width:38px; height:38px; display:grid; place-items:center; flex:none; background:#1b1913; border:1px solid #51472c; border-radius:10px; color:var(--gold2); }
-.vault-brand-mark svg { width:22px; height:22px; }
+.vault-brand-mark { width:38px; height:38px; display:grid; place-items:center; flex:none; border-radius:8px; overflow:hidden; }
+.vault-brand-mark img { display:block; width:100%; height:100%; object-fit:contain; }
 .vault-brand-copy { display:flex; flex-direction:column; gap:3px; }
 .vault-brand-copy strong { font:700 1.06rem/1.15 "Space Grotesk",sans-serif; letter-spacing:.02em; }
 .vault-brand-copy small { color:var(--muted); font-size:.6rem; font-weight:600; letter-spacing:.105em; line-height:1.2; }
