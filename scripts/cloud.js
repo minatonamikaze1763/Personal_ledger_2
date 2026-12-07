@@ -12,8 +12,8 @@
   const originalGet = Storage.prototype.getItem;
   const originalSet = Storage.prototype.setItem;
   const originalRemove = Storage.prototype.removeItem;
-  const originalClear = Storage.prototype.clear;
-  const initialKeys = Array.from({ length: nativeStorage.length }, (_, i) => nativeStorage.key(i));
+
+
   const oldValue = key => originalGet.call(nativeStorage, key);
   const isDataKey = key => key in state || LEGACY_KEYS.includes(key) || (Array.isArray(parse(oldValue("ledgers"), [])) && parse(oldValue("ledgers"), []).includes(key)) || key.startsWith("fileName_") || key === "lastSavedTxnCount";
   function parse(value, fallback) { try { return JSON.parse(value); } catch { return fallback; } }
@@ -56,7 +56,7 @@
   function schedule() {
     if (!ready || suspended) return;
     pending = true;
-    if (!flushing) void flush();
+    queueMicrotask(() => { if (!flushing) void flush(); });
   }
   async function flush() {
     if (flushing) return;
@@ -85,15 +85,15 @@
   }
   // Preserve synchronous ledger calculations while routing changes to the authenticated API.
   Storage.prototype.getItem = function (key) {
-    if (this === nativeStorage && ready && isDataKey(String(key))) return Object.prototype.hasOwnProperty.call(state, String(key)) ? state[String(key)] : null;
+    if (this === nativeStorage && isDataKey(String(key))) return ready && Object.prototype.hasOwnProperty.call(state, String(key)) ? state[String(key)] : null;
     return originalGet.call(this, key);
   };
   Storage.prototype.setItem = function (key, value) {
-    if (this === nativeStorage && ready && isDataKey(String(key))) { state[String(key)] = String(value); schedule(); return; }
+    if (this === nativeStorage && isDataKey(String(key))) { if (!ready) throw new Error("Vault data is not loaded. Sign in first."); state[String(key)] = String(value); schedule(); return; }
     return originalSet.call(this, key, value);
   };
   Storage.prototype.removeItem = function (key) {
-    if (this === nativeStorage && ready && isDataKey(String(key))) { delete state[String(key)]; schedule(); return; }
+    if (this === nativeStorage && isDataKey(String(key))) { if (!ready) throw new Error("Vault data is not loaded. Sign in first."); delete state[String(key)]; schedule(); return; }
     return originalRemove.call(this, key);
   };
   function authUI() {
