@@ -1128,16 +1128,19 @@ function generateReports(data) {
   };
 }
 
+const insightEscape=value=>VaultCloud.escape(String(value??""));
+const insightMoney=value=>currencySymbol+" "+Number(value).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+const insightMetric=(label,value)=>'<div class="analytics-row"><span class="analytics-label">'+insightEscape(label)+'</span><strong class="analytics-value">'+insightEscape(value)+'</strong></div>';
+const insightDetail=value=>'<p class="analytics-detail">'+insightEscape(value)+'</p>';
+const insightTile=(title,body)=>'<div class="analytics-tile"><h3>'+insightEscape(title)+'</h3>'+body+'</div>';
+const insightValue=value=>'<div class="analytics-value">'+insightEscape(value)+'</div>';
 function renderReports(data = ledger) {
-  const reports = generateReports(data);
-  const reportsDiv = document.getElementById("reportsOutput");
-  reportsDiv.innerHTML = `
-    <p class="line"><strong>Daily Avg:</strong> Income ${VaultCloud.escape(currencySymbol)} ${reports.avgDailyIncome.toFixed(2)}, Expense ${VaultCloud.escape(currencySymbol)} ${reports.avgDailyExpense.toFixed(2)}</p>
-    <p class="line"><strong>Monthly Avg:</strong> Income ${VaultCloud.escape(currencySymbol)} ${reports.avgMonthlyIncome.toFixed(2)}, Expense ${VaultCloud.escape(currencySymbol)} ${reports.avgMonthlyExpense.toFixed(2)}</p>
-    <p class="line"><strong>Yearly Avg:</strong> Income ${VaultCloud.escape(currencySymbol)} ${reports.avgYearlyIncome.toFixed(2)}, Expense ${VaultCloud.escape(currencySymbol)} ${reports.avgYearlyExpense.toFixed(2)}</p>
-    <p class="line"><strong>Highest:</strong> Income ${VaultCloud.escape(currencySymbol)} ${reports.highestIncome}, Expense ${VaultCloud.escape(currencySymbol)} ${reports.highestExpense}</p>
-    <p class="line"><strong>Lowest:</strong> Income ${VaultCloud.escape(currencySymbol)} ${reports.lowestIncome}, Expense ${VaultCloud.escape(currencySymbol)} ${reports.lowestExpense}</p>
-  `;
+ const v=generateReports(data);
+ const credits=data.some(t=>t.type==="income"),debits=data.some(t=>t.type==="expense");
+ document.getElementById("reportsOutput").innerHTML=[
+ ...["Daily","Monthly","Yearly"].map(p=>insightTile(p+" average",insightMetric("Income / credits",insightMoney(v["avg"+p+"Income"]))+insightMetric("Expense / debits",insightMoney(v["avg"+p+"Expense"])))),
+ insightTile("Highest and lowest",insightMetric("Highest income",credits?insightMoney(v.highestIncome):"—")+insightMetric("Lowest income",credits?insightMoney(v.lowestIncome):"—")+insightMetric("Highest expense",debits?insightMoney(v.highestExpense):"—")+insightMetric("Lowest expense",debits?insightMoney(v.lowestExpense):"—"))
+ ].join("");
 }
 
 function generateAdvancedReports(data = ledger) {
@@ -1176,44 +1179,13 @@ function generateAdvancedReports(data = ledger) {
 }
 
 function renderAdvancedReports(data = ledger) {
-  const { topIncomes, topExpenses, frequentTransactions, recurringTransactions } = generateAdvancedReports(data);
-  
-  // Top incomes
-  document.getElementById("topIncomesList").innerHTML = topIncomes.length ?
-    topIncomes
-    .map(
-      txn =>
-      `<li>${VaultCloud.escape(txn.account)} | ${VaultCloud.escape(txn.desc)} – ${VaultCloud.escape(currencySymbol)} ${txn.amount} on ${VaultCloud.escape(txn.date)}</li>`
-    )
-    .join("") :
-    "<li>No transactions found</li>";
-  
-  // Top expenses
-  document.getElementById("topExpensesList").innerHTML = topExpenses.length ?
-    topExpenses
-    .map(
-      txn =>
-      `<li>${VaultCloud.escape(txn.account)} | ${VaultCloud.escape(txn.desc)} – ${VaultCloud.escape(currencySymbol)} ${txn.amount} on ${VaultCloud.escape(txn.date)}</li>`
-    )
-    .join("") :
-    "<li>No transactions found</li>";
-  
-  // Frequent accounts
-  document.getElementById("frequentList").innerHTML = frequentTransactions.length ?
-    frequentTransactions
-    .map(([account, count]) => `<li>${VaultCloud.escape(account)} – ${count} transactions</li>`)
-    .join("") :
-    "<li>No transactions found</li>";
-  
-  // Recurring
-  document.getElementById("recurringList").innerHTML = recurringTransactions.length ?
-    recurringTransactions
-    .map(
-      txn =>
-      `<li>${VaultCloud.escape(txn.date)} | ${VaultCloud.escape(txn.account)} | ${VaultCloud.escape(txn.desc)} – ${VaultCloud.escape(currencySymbol)} ${txn.amount} (${txn.count} times)</li>`
-    )
-    .join("") :
-    "<li>No transactions found</li>";
+ const {topIncomes,topExpenses,frequentTransactions,recurringTransactions}=generateAdvancedReports(data);
+ const details=t=>[t.account,t.desc,t.date].filter(Boolean).join(" · ");
+ const top=rows=>rows.map(t=>insightMetric(t.account||"Uncategorized",insightMoney(t.amount))+insightDetail(details(t))).join("")||insightDetail("No transactions found");
+ document.getElementById("topIncomesList").innerHTML=top(topIncomes);
+ document.getElementById("topExpensesList").innerHTML=top(topExpenses);
+ document.getElementById("frequentList").innerHTML=frequentTransactions.map(([account,count])=>insightMetric(account,count+" transactions")).join("")||insightDetail("No repeated accounts found");
+ document.getElementById("recurringList").innerHTML=recurringTransactions.map(t=>insightMetric((t.account||"Uncategorized")+" · "+(t.type==="income"?"Credit":"Debit")+" · "+insightMoney(t.amount),t.count+" times")+insightDetail(details(t))).join("")||insightDetail("No repeated transaction patterns found");
 }
 
 function generateUpcomingExpectations(data) {
@@ -1265,48 +1237,14 @@ function renderUpcomingExpectations(data = ledger) {
 
 // ===== Special Insights =====
 function updateSpecialInsights(data = ledger) {
-  if (!data.length) {
-    document.getElementById("highestIncome").innerHTML = "<strong>Highest Income:</strong> No data found";
-    document.getElementById("highestExpense").innerHTML = "<strong>Highest Expense:</strong> No data found";
-    document.getElementById("zeroDays").innerHTML = "<strong>Zero Spent Days:</strong> No data found";
-    document.getElementById("incomeRatio").innerHTML = "<strong>Income Ratio:</strong> No data found";
-    return;
-  }
-  
-  // Highest Income
-  let highestIncome = data.filter(t => t.type === "income").sort((a, b) => b.amount - a.amount)[0];
-  document.getElementById("highestIncome").innerHTML =
-    highestIncome ?
-    `<strong>Highest Income:</strong> ${VaultCloud.escape(currencySymbol)} ${highestIncome.amount} (${VaultCloud.escape(highestIncome.desc)} on ${VaultCloud.escape(highestIncome.date)})` :
-    "<strong>Highest Income:</strong> No data found";
-  
-  // Highest Expense
-  let highestExpense = data.filter(t => t.type === "expense").sort((a, b) => b.amount - a.amount)[0];
-  document.getElementById("highestExpense").innerHTML =
-    highestExpense ?
-    `<strong>Highest Expense:</strong> ${VaultCloud.escape(currencySymbol)} ${highestExpense.amount} (${VaultCloud.escape(highestExpense.desc)} on ${VaultCloud.escape(highestExpense.date)})` :
-    "<strong>Highest Expense:</strong> No data found";
-  
-  // Zero Spent Days (list format)
-  let expenseDates = new Set(data.filter(t => t.type === "expense").map(t => t.date));
-  let allDates = new Set(data.map(t => t.date));
-  let zeroSpentDays = [...allDates].filter(d => !expenseDates.has(d));
-  
-  if (zeroSpentDays.length) {
-    document.getElementById("zeroDays").innerHTML =
-      `<strong>Zero Spent Days:</strong><ul>${zeroSpentDays.map(date => `<li>${VaultCloud.escape(date)}</li>`).join("")}</ul>`;
-  } else {
-    document.getElementById("zeroDays").innerHTML = "<strong>Zero Spent Days:</strong> No data found";
-  }
-  
-  // Income Ratio (Expense / Income * 100)
-  let totalIncome = data.filter(t => t.type === "income").reduce((sum, t) => sum + t.amount, 0);
-  let totalExpense = data.filter(t => t.type === "expense").reduce((sum, t) => sum + t.amount, 0);
-  let ratio = totalIncome ? ((totalExpense / totalIncome) * 100).toFixed(1) : null;
-  document.getElementById("incomeRatio").innerHTML =
-    ratio !== null ?
-    `<strong>Income Ratio:</strong> ${ratio}%` :
-    "<strong>Income Ratio:</strong> No income data";
+ const credits=data.filter(t=>t.type==="income"),debits=data.filter(t=>t.type==="expense");
+ const highest=rows=>{const t=rows.reduce((best,x)=>!best||Number(x.amount)>Number(best.amount)?x:best,null);return insightValue(t?insightMoney(t.amount):"—")+(t?insightDetail([t.account,t.desc,t.date].filter(Boolean).join(" · ")):"");};
+ document.getElementById("highestIncome").innerHTML=highest(credits);
+ document.getElementById("highestExpense").innerHTML=highest(debits);
+ const expenseDates=new Set(debits.map(t=>t.date)),zeroDates=[...new Set(data.map(t=>t.date))].filter(d=>!expenseDates.has(d));
+ document.getElementById("zeroDays").innerHTML=insightValue(zeroDates.length)+'<p class="analytics-detail analytics-dates">'+insightEscape(zeroDates.length?zeroDates.join(" · "):"No recorded transaction days without debits.")+'</p>';
+ const income=credits.reduce((s,t)=>s+Number(t.amount),0),expense=debits.reduce((s,t)=>s+Number(t.amount),0);
+ document.getElementById("incomeRatio").innerHTML=insightValue(income?(expense/income*100).toFixed(1)+"%":"—")+insightDetail("Debits ÷ credits × 100");
 }
 
 // Auto-update on changes

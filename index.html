@@ -42,7 +42,7 @@
   
   
   
-  <link rel="stylesheet" href="styles/style.css?v=20261208-shared-receipt">
+  <link rel="stylesheet" href="styles/style.css?v=20261208-insights">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="scripts/cloud.js?v=20261208-audit-ui" defer></script>
   <script src="scripts/report-preview.js?v=20261207-txn-permissions"></script>
@@ -84,7 +84,8 @@
 #homeLedgerAudit .audit-footer{display:flex;align-items:flex-start;gap:8px;margin:16px 0 0;padding-top:12px;border-top:1px solid var(--line,#363636);color:var(--muted,#aaa69c);font-size:.78rem;line-height:1.5}
 @media(max-width:1050px){#homeLedgerAudit .audit-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){#homeLedgerAudit .audit-summary{padding:14px}#homeLedgerAudit .audit-metrics{gap:8px}#homeLedgerAudit .audit-metric{padding:10px}#homeLedgerAudit .audit-metric strong{font-size:1.05rem}}
-</style></head>
+</style><link rel="stylesheet" href="styles/insights.css?v=20261208-shared">
+</head>
 
 <body data-vault-layout="dashboard">
 <header class="vault-shell">
@@ -291,33 +292,21 @@
     </div>
   <p id="budgetStatus"></p>
 </div>
-  <section id="reportsSection" class="card">
-    <h2><i class="fa-solid fa-chart-simple"></i> Basic Reports</h2>
-    <div id="reportsOutput"></div>
+  <div class="period-analytics">
+  <section id="reportsSection" class="report-table-section">
+    <h2>Basic reports</h2><p class="analytics-note">Averages per recorded day, month or year.</p>
+    <div id="reportsOutput" class="analytics-grid"></div>
   </section>
-  <section id="advancedReports" class="card">
-    <h2><i class="fa-solid fa-chart-simple"></i> Advanced Reports</h2>
-    
-    <div class="report-section" id="topIncomesSection">
-      <h3>Top 5 Incomes</h3>
-      <ul id="topIncomesList"></ul>
-    </div>
-    
-    <div class="report-section" id="topExpensesSection">
-      <h3>Top 5 Expenses</h3>
-      <ul id="topExpensesList"></ul>
-    </div>
-    
-    <div class="report-section" id="frequentSection">
-      <h3>Frequent Transactions</h3>
-      <ul id="frequentList"></ul>
-    </div>
-    
-    <div class="report-section" id="recurringSection">
-      <h3>Recurring Transactions</h3>
-      <ul id="recurringList"></ul>
+  <section id="advancedReports" class="report-table-section">
+    <h2>Advanced reports</h2><p class="analytics-note">Top transactions, frequently used accounts and repeated transaction patterns.</p>
+    <div class="analytics-grid">
+      <div class="analytics-tile"><h3>Top 5 incomes</h3><div id="topIncomesList"></div></div>
+      <div class="analytics-tile"><h3>Top 5 expenses</h3><div id="topExpensesList"></div></div>
+      <div class="analytics-tile"><h3>Frequent transactions</h3><div id="frequentList"></div></div>
+      <div class="analytics-tile"><h3>Recurring transactions</h3><div id="recurringList"></div></div>
     </div>
   </section>
+  </div>
   <!--       <section class="card">
   <h2><i class="fa-solid fa-clock"></i> Upcoming Expected Transactions</h2>
   <div class="report-section" id="upcomingSection">
@@ -345,19 +334,23 @@
     </div>
     
   </div>
-  <div class="special-insights card">
-    <h2><i class="fa-solid fa-chart-column"></i> Special Insights</h2>
-    <p id="highestIncome" class="line">Highest Income: -</p>
-    <p id="highestExpense" class="line">Highest Expense: -</p>
-    <p id="zeroDays" class="line">Zero Spent Days: -</p>
-    <p id="incomeRatio" class="line">Income Ratio: -</p>
+  <div class="period-analytics">
+  <section class="report-table-section special-insights">
+    <h2>Special insights</h2><p class="analytics-note">Highest transactions, recorded days without debits, and debit-to-credit ratio.</p>
+    <div class="analytics-grid">
+      <div class="analytics-tile"><h3>Highest income</h3><div id="highestIncome"></div></div>
+      <div class="analytics-tile"><h3>Highest expense</h3><div id="highestExpense"></div></div>
+      <div class="analytics-tile"><h3>Zero spent days</h3><div id="zeroDays"></div></div>
+      <div class="analytics-tile"><h3>Income ratio</h3><div id="incomeRatio"></div></div>
+    </div>
+  </section>
   </div>
     <footer><p>VaultSphere · Next Dimension Customs · NDC Cloud</p></footer>
  
 </main>
 <script src="scripts/dashboard-profile.js?v=20261207-profile-card"></script>
 <script src="scripts/attachments-compression.js?v=20261208-2"></script>
-<script src="scripts/script.js?v=20261208-references"></script>
+<script src="scripts/script.js?v=20261208-shared-insights"></script>
 <script>
 (function(){
   const root=document.getElementById("homeLedgerAudit");
