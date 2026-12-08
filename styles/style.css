@@ -479,3 +479,23 @@ th.transaction-id { white-space:nowrap; }
 .audit-meta{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center}.audit-action{color:var(--gold2);text-transform:capitalize}.audit-actor{margin:8px 0;font-size:.88rem}
 .audit-change{margin-top:14px;min-width:0}.audit-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:6px}.audit-pair>div{padding:10px;border-radius:8px;min-width:0}.audit-before{background:color-mix(in srgb,var(--danger) 9%,var(--panel));border:1px solid color-mix(in srgb,var(--danger) 35%,var(--line))}.audit-after{background:color-mix(in srgb,var(--success) 9%,var(--panel));border:1px solid color-mix(in srgb,var(--success) 35%,var(--line))}.audit-before small{color:var(--danger)}.audit-after small{color:var(--success)}.audit-value{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:5px}.audit-value button{display:block;margin-top:8px}.audit-details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}.audit-details summary{cursor:pointer;color:var(--gold2)}.audit-media{display:block;width:100%;max-height:70dvh;object-fit:contain;border:0}.audit-media:is(iframe){height:65dvh}
 @media(max-width:520px){.audit-pair{grid-template-columns:1fr}.audit-body{padding:12px}.audit-header{padding:14px}.audit-event{padding:12px}}
+
+/* Shared semantic metric cards */
+.accounting-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.accounting-metric{--metric:var(--muted);display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0;padding:16px;border:1px solid var(--line-strong);border-inline-start:3px solid var(--metric);border-radius:12px;background:var(--panel2)}
+.accounting-metric.tone-debit{--metric:var(--info)}
+.accounting-metric.tone-credit{--metric:var(--gold2)}
+.accounting-metric.tone-success{--metric:var(--success)}
+.accounting-metric.tone-danger{--metric:var(--danger)}
+.accounting-metric.tone-funds{--metric:var(--gold2)}
+.accounting-metric.tone-warning{--metric:var(--warning)}
+.accounting-metric-top{display:flex;align-items:center;gap:9px;font-size:.85rem;font-weight:600;color:var(--muted)}
+.accounting-metric-icon{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--metric);border-radius:9px;color:var(--metric);background:var(--panel3)}
+.accounting-metric-value{font:700 clamp(1.35rem,2.5vw,1.85rem)/1.2 "Space Grotesk",sans-serif;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.accounting-metric-badge,.accounting-result-count{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border:1px solid var(--metric,var(--line-strong));border-radius:999px;background:var(--panel3);color:var(--metric,var(--muted));font-size:.75rem;font-weight:700;line-height:1.5}
+.accounting-summary-note{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--muted);font-size:.85rem}
+.accounting-summary-note i{color:var(--info);margin-top:4px}
+@media(max-width:480px){.accounting-metrics{gap:8px}.accounting-metric{padding:12px;gap:8px}}
+.accounting-metric-description{color:var(--muted);font-size:.8rem;line-height:1.4;overflow-wrap:anywhere}
+.accounting-metric.is-outstanding .accounting-metric-value{color:var(--metric)}
+.accounting-metric-top>span:last-child{overflow-wrap:anywhere;min-width:0}

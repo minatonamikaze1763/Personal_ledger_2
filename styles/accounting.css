@@ -1,6 +1,6 @@
 .accounting-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1rem;margin:1rem 0}.accounting-grid label{display:flex;flex-direction:column;gap:.45rem;min-width:0}.accounting-grid input,.accounting-grid select{width:100%;min-width:0;box-sizing:border-box}.accounting-actions{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin:.75rem 0}.accounting-dialog{width:min(820px,92vw);max-width:92vw;max-height:85vh;overflow:auto}.accounting-dialog .accounting-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.accounting-line{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:.5rem;align-items:end;margin:.5rem 0}.accounting-line label{display:flex;flex-direction:column;gap:.35rem;min-width:0}.accounting-line input,.accounting-line select{width:100%;min-width:0}.accounting-dialog #formError{color:#ef7575;white-space:normal}.accounting-positive{color:#66c98b}.accounting-negative{color:#ef7575}@media(max-width:680px){.accounting-grid,.accounting-dialog .accounting-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.accounting-line{grid-template-columns:1fr 1fr}.accounting-line label:first-child{grid-column:1/-1}}@media(max-width:390px){.accounting-grid,.accounting-dialog .accounting-grid{grid-template-columns:1fr}}
 
-#outstandingCards{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}#outstandingCards[hidden]{display:none}#outstandingCards .report-filter{margin:0}#outstandingCards h2{margin:.6rem 0 0}.audit-table td:nth-child(6),.audit-table td:nth-child(7){white-space:pre-wrap;overflow-wrap:anywhere;min-width:240px;max-width:420px}
+#outstandingCards{margin:1rem 0}#outstandingCards[hidden]{display:none}.audit-table td:nth-child(6),.audit-table td:nth-child(7){white-space:pre-wrap;overflow-wrap:anywhere;min-width:240px;max-width:420px}
 
 /* Accounting filters are grid cells, not flex-row dropdowns. */
 .accounting-page .report-filter .accounting-grid{align-items:start;grid-auto-rows:auto}
@@ -12,20 +12,7 @@
 
 /* Semantic accounting summaries, independent of table presentation. */
 .accounting-page .accounting-summary{margin:0 0 16px;min-width:0}
-.accounting-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
-.accounting-metric{--metric:var(--muted);display:flex;flex-direction:column;align-items:flex-start;gap:12px;min-width:0;padding:16px;border:1px solid var(--line-strong);border-inline-start:3px solid var(--metric);border-radius:12px;background:var(--panel2)}
-.accounting-metric.tone-debit{--metric:var(--info)}
-.accounting-metric.tone-credit{--metric:var(--gold2)}
-.accounting-metric.tone-success{--metric:var(--success)}
-.accounting-metric.tone-danger{--metric:var(--danger)}
-.accounting-metric.tone-warning{--metric:var(--warning)}
-.accounting-metric-top{display:flex;align-items:center;gap:9px;font-size:.85rem;font-weight:600;color:var(--muted)}
-.accounting-metric-icon{display:grid;place-items:center;width:32px;height:32px;flex:none;border:1px solid var(--metric);border-radius:9px;color:var(--metric);background:var(--panel3)}
-.accounting-metric-value{font:700 clamp(1.35rem,2.5vw,1.85rem)/1.2 "Space Grotesk",sans-serif;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.accounting-metric-badge,.accounting-result-count{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border:1px solid var(--metric,var(--line-strong));border-radius:999px;background:var(--panel3);color:var(--metric,var(--muted));font-size:.75rem;font-weight:700;line-height:1.5}
-.accounting-summary-note{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--muted);font-size:.85rem}
-.accounting-summary-note i{color:var(--info);margin-top:4px}
-@media(max-width:480px){.accounting-metrics{gap:8px}.accounting-metric{padding:12px;gap:8px}}
+
 
 
 /* Keep upload cards out of the narrow accounting input columns. */
