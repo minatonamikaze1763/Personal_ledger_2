@@ -86,7 +86,22 @@
 .ledger-audit .audit-total {border-top:1px solid var(--border-color,#555);padding-top:12px;margin-top:16px}
 .ledger-audit .audit-dot {display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
 </style>
-</head>
+<style>
+#ledgerPeriodResults .period-analytics{display:grid;gap:16px;margin-top:24px;min-width:0}
+.period-analytics .analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.period-analytics .analytics-tile{padding:15px;background:var(--panel2,#181818);border:1px solid var(--line,#393939);border-radius:10px;min-width:0}
+.period-analytics .analytics-tile h3{margin:0 0 12px;color:var(--gold2,#d8b66e);font-size:.92rem}
+.period-analytics .analytics-value{font-size:1.2rem;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.period-analytics .analytics-row{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line,#393939)}
+.period-analytics .analytics-row:last-child{border-bottom:0}
+.period-analytics .analytics-label{color:var(--muted,#aaa69c);font-size:.83rem;overflow-wrap:anywhere}
+.period-analytics .analytics-detail{font-size:.78rem;color:var(--muted,#aaa69c);overflow-wrap:anywhere;margin:4px 0 0}
+.period-analytics .analytics-chart{height:260px;position:relative;min-width:0}
+.period-analytics .analytics-chart-wide{height:300px}
+.period-analytics .analytics-note{color:var(--muted,#aaa69c);font-size:.84rem;margin:6px 0 12px}
+.period-analytics .analytics-dates{max-height:180px;overflow:auto;overflow-wrap:anywhere}
+@media(max-width:650px){.period-analytics .analytics-grid{grid-template-columns:minmax(0,1fr)}.period-analytics .analytics-chart{height:230px}}
+</style></head>
 <body data-vault-layout="report">
 <header class="vault-shell">
   <a class="skip-link" href="#workspace">Skip to content</a>
@@ -224,13 +239,16 @@ document.addEventListener("vault-ready", () => {
     if (!selection.multiple && selection.selectedIndex < 0 && names.length) selection.selectedIndex = 0;
   });
   const money = n => n.toFixed(2);
+  let periodCharts = [];
   form.addEventListener("submit", event => {
     event.preventDefault();
     const selected = Array.from(selection.selectedOptions, option => option.value);
     if (!selected.length || start.value > end.value) {
       status.textContent = "Select ledger(s) and a valid date range."; return;
     }
+    periodCharts.forEach(chart=>chart.destroy()); periodCharts=[];
     results.replaceChildren();
+    const analysisRows=[];
     const totals = {opening:0,debit:0,credit:0,closing:0};
     const audited = [], expenseAccounts = new Map();
     selected.forEach((name,index) => {
@@ -241,6 +259,7 @@ document.addEventListener("vault-ready", () => {
       const change = tx => tx.type === "income" ? amount(tx) : tx.type === "expense" ? -amount(tx) : 0;
       const opening = ordered.filter(tx => day(tx) && day(tx)<start.value).reduce((sum,tx)=>sum+change(tx),0);
       const rows = ordered.filter(tx => day(tx)>=start.value && day(tx)<=end.value);
+      rows.forEach(tx=>{const amt=Number(tx.amount);if(tx.amount!=null&&String(tx.amount).trim()!==""&&Number.isFinite(amt)&&amt>=0&&["income","expense"].includes(tx.type))analysisRows.push({...tx,date:day(tx),amount:amt,ledgerName:name});});
       let balance = opening, debit = 0, credit = 0;
       const relevant = ordered.filter(tx => day(tx) && day(tx)<=end.value);
       const invalid = relevant.filter(tx => tx.amount == null || String(tx.amount).trim()==="" || !Number.isFinite(Number(tx.amount)) || Number(tx.amount)<0 || !["income","expense"].includes(tx.type)).length;
@@ -365,6 +384,63 @@ document.addEventListener("vault-ready", () => {
       const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download="ledger-balance-verification.csv";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
     });
     verification.append(auditExport);
+    // Home analytics, scoped to all selected ledger transactions before pagination.
+    const analytics=el("div","period-analytics");
+    const section=(title,description)=>{const n=el("section","report-table-section");n.append(heading(title),el("p","analytics-note",description));analytics.append(n);return n;};
+    const tile=(title)=>{const n=el("div","analytics-tile");n.append(el("h3","",title));return n;};
+    const metric=(label,value,detail)=>{const n=el("div","analytics-row");n.append(el("span","analytics-label",label),el("strong","analytics-value",value));if(detail)n.append(el("p","analytics-detail",detail));return n;};
+    const grid=()=>el("div","analytics-grid");
+    const sorted=analysisRows.slice().sort((a,b)=>a.date.localeCompare(b.date));
+    const credits=sorted.filter(t=>t.type==="income"),debits=sorted.filter(t=>t.type==="expense");
+    const sum=rows=>rows.reduce((a,t)=>a+t.amount,0);
+    const creditTotal=sum(credits),debitTotal=sum(debits);
+    const groups=length=>{const map=new Map();sorted.forEach(t=>{const key=t.date.slice(0,length);const v=map.get(key)||{income:0,expense:0};v[t.type]+=t.amount;map.set(key,v);});return map;};
+    const daily=groups(10),monthly=groups(7),yearly=groups(4);
+    const scope=selected.length+" selected ledger(s) · "+start.value+" — "+end.value;
+    const basic=section("Basic reports",scope+" · Averages per recorded day, month or year, matching Home.");
+    const basicGrid=grid();
+    [["Daily average",daily],["Monthly average",monthly],["Yearly average",yearly]].forEach(([title,map])=>{const c=tile(title);c.append(metric("Income / credits",fmt(map.size?creditTotal/map.size:0)),metric("Expense / debits",fmt(map.size?debitTotal/map.size:0)));basicGrid.append(c);});
+    const extrema=tile("Highest and lowest");
+    const extremes=(rows,high)=>rows.reduce((v,t)=>v===null?t.amount:high?Math.max(v,t.amount):Math.min(v,t.amount),null);
+    [["Highest income",credits,true],["Lowest income",credits,false],["Highest expense",debits,true],["Lowest expense",debits,false]].forEach(([label,rows,high])=>{const v=extremes(rows,high);extrema.append(metric(label,v===null?"—":fmt(v)));});basicGrid.append(extrema);basic.append(basicGrid);
+    const advanced=section("Advanced reports","Top transactions, frequently used accounts and repeated transaction patterns.");
+    const advancedGrid=grid();
+    const txDetails=t=>[t.account||"Uncategorized",t.desc||"",t.ledgerName,t.date].filter(Boolean).join(" · ");
+    [["Top 5 incomes",credits],["Top 5 expenses",debits]].forEach(([title,rows])=>{const c=tile(title);rows.slice().sort((a,b)=>b.amount-a.amount).slice(0,5).forEach(t=>{c.append(metric(t.account||"Uncategorized",fmt(t.amount)),el("p","analytics-detail",txDetails(t)));});if(!rows.length)c.append(note("No transactions found"));advancedGrid.append(c);});
+    const accounts=new Map(),patterns=new Map();
+    sorted.forEach(t=>{const account=String(t.account||"Uncategorized");accounts.set(account,(accounts.get(account)||0)+1);const key=JSON.stringify([account,t.amount,t.type]);const p=patterns.get(key)||{account,amount:t.amount,type:t.type,count:0};p.count++;patterns.set(key,p);});
+    const frequent=tile("Frequent transactions"),recurring=tile("Recurring transactions");
+    const frequentRows=[...accounts].filter(x=>x[1]>1).sort((a,b)=>b[1]-a[1]);
+    const repeated=[...patterns.values()].filter(x=>x.count>1).sort((a,b)=>b.count-a.count);
+    frequentRows.forEach(([account,count])=>frequent.append(metric(account,count+" transactions")));
+    repeated.forEach(p=>recurring.append(metric(p.account+" · "+(p.type==="income"?"Credit":"Debit")+" · "+fmt(p.amount),p.count+" times")));
+    if(!frequentRows.length)frequent.append(note("No repeated accounts found"));if(!repeated.length)recurring.append(note("No repeated transaction patterns found"));
+    advancedGrid.append(frequent,recurring);advanced.append(advancedGrid);
+    const visuals=section("Visual insights","Recorded credits and debits follow the Home report model; these include capital and transfers, not just operating income or expenses.");
+    const charts=grid();
+    function chartTile(title,wide=false){const c=tile(title),wrap=el("div","analytics-chart"+(wide?" analytics-chart-wide":"")),canvas=el("canvas");canvas.setAttribute("role","img");canvas.setAttribute("aria-label",title);wrap.append(canvas);c.append(wrap);return {c,canvas,wrap};}
+    const pie=chartTile("Income vs expense"),bar=chartTile("Monthly totals");charts.append(pie.c,bar.c);visuals.append(charts);
+    const trend=section("Balance trend","Combined closing balance by transaction date, starting with the selected ledgers’ opening balances.");
+    const lineChart=chartTile("Balance over time",true);trend.append(lineChart.c);
+    const labels=[start.value],balances=[totals.opening];let running=totals.opening;
+    daily.forEach((v,date)=>{running+=v.income-v.expense;labels.push(date);balances.push(Math.round(running*100)/100);});
+    if(labels[labels.length-1]!==end.value){labels.push(end.value);balances.push(totals.closing);}
+    const special=section("Special insights","Highest transactions, recorded days without debits, and debit-to-credit ratio.");
+    const specialGrid=grid();
+    [["Highest income",credits],["Highest expense",debits]].forEach(([title,rows])=>{const c=tile(title),t=rows.reduce((best,x)=>!best||x.amount>best.amount?x:best,null);c.append(el("div","analytics-value",t?fmt(t.amount):"—"));if(t)c.append(el("p","analytics-detail",txDetails(t)));specialGrid.append(c);});
+    const zero=tile("Zero spent days"),zeroDates=[...daily].filter(([date,v])=>v.expense===0).map(([date])=>date);
+    zero.append(el("div","analytics-value",String(zeroDates.length)),el("p","analytics-detail",zeroDates.length?zeroDates.join(" · "):"No recorded transaction days without debits."));zero.lastChild.classList.add("analytics-dates");
+    const ratio=tile("Income ratio");ratio.append(el("div","analytics-value",creditTotal?(debitTotal/creditTotal*100).toFixed(1)+"%":"—"),note("Debits ÷ credits × 100"));specialGrid.append(zero,ratio);special.append(specialGrid);
+    results.append(analytics);
+    if(typeof Chart==="function"){
+      const opts={responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:"#aaa69c"}}}};
+      const axes={x:{ticks:{color:"#aaa69c"},grid:{color:"#302d28"}},y:{ticks:{color:"#aaa69c"},grid:{color:"#302d28"},beginAtZero:true}};
+      try{
+        if(creditTotal||debitTotal)periodCharts.push(new Chart(pie.canvas,{type:"pie",data:{labels:["Income / credits","Expense / debits"],datasets:[{data:[creditTotal,debitTotal],backgroundColor:["#62c58a","#ff8177"]}]},options:opts}));else pie.wrap.replaceChildren(note("No nonzero transactions in this period."));
+        if(monthly.size)periodCharts.push(new Chart(bar.canvas,{type:"bar",data:{labels:[...monthly.keys()],datasets:[{label:"Income / credits",data:[...monthly.values()].map(v=>v.income),backgroundColor:"#62c58a"},{label:"Expense / debits",data:[...monthly.values()].map(v=>v.expense),backgroundColor:"#ff8177"}]},options:{...opts,scales:axes}}));else bar.wrap.replaceChildren(note("No transactions in this period."));
+        periodCharts.push(new Chart(lineChart.canvas,{type:"line",data:{labels,datasets:[{label:"Combined balance",data:balances,borderColor:"#83b7e9",backgroundColor:"#83b7e9",fill:false,tension:0}]},options:{...opts,scales:{...axes,y:{...axes.y,beginAtZero:false}}}}));
+      }catch(error){console.error("Report chart rendering",error);visuals.append(note("Some charts could not be displayed."));}
+    }else{[pie,bar,lineChart].forEach(c=>c.wrap.replaceChildren(note("Chart library unavailable.")));}
     status.textContent = selected.length+" ledger report(s) generated.";
   });
 });
