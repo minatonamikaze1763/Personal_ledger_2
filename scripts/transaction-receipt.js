@@ -84,6 +84,9 @@
       ["Ledger", ledger],
       ["Account", value(transaction.account) || missing],
       ["Entry by user", value(transaction.entryByUser) || missing],
+      ["UPI transaction ID", value(String(transaction.upiId ?? "")) || missing],
+      ["Bank UTR", value(String(transaction.utr ?? "")) || missing],
+      ["Custom reference", value(String(transaction.customReference ?? "")) || missing],
       ["Type", direction],
       ["Amount", amount],
       ["Description", value(transaction.desc) || "No description"]
