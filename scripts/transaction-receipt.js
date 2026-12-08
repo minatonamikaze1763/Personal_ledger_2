@@ -436,7 +436,19 @@
     return pdf;
   }
 
+  // One preview stylesheet owned by the shared receipt renderer, independent of page styles.
+  function ensurePreviewStyles() {
+    let style = document.getElementById("vault-shared-receipt-styles");
+    if (!style) {
+      style = document.createElement("style");
+      style.id = "vault-shared-receipt-styles";
+      style.textContent = "/* PDF receipt preview — application chrome remains dark; the PDF is white A4. */\n.vault-receipt-dialog { box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(980px,calc(100% - 28px)); max-height:calc(100% - 28px); background:var(--panel); color:var(--text); border:1px solid var(--line-strong); border-radius:14px; padding:16px; box-shadow:0 24px 80px #0009; overflow:auto;text-align:left; }\n.vault-receipt-dialog::backdrop { background:#000b; }\n.vault-receipt-dialog .receipt-preview-header { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:0 0 14px;padding:0; }\n.vault-receipt-dialog .receipt-preview-header h2 { font-size:1.1rem; margin:0 0 3px; }\n.vault-receipt-dialog .receipt-preview-header p,.vault-receipt-dialog .receipt-preview-hint { font-size:.8rem; color:var(--muted); margin:0; }\n.vault-receipt-dialog .receipt-preview-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }\n.vault-receipt-dialog .receipt-preview-link { display:inline-flex; gap:7px; align-items:center; justify-content:center; min-height:40px; padding:9px 12px; border:1px solid var(--line-strong); border-radius:8px; background:var(--panel2); color:var(--text); text-decoration:none; font-size:.84rem; font-weight:600; }\n.vault-receipt-dialog .receipt-preview-link:hover { background:var(--panel3); color:var(--text); }\n.vault-receipt-dialog .receipt-preview-link.receipt-download { background:var(--gold2); color:#17140a; border-color:var(--gold2); }\n.vault-receipt-dialog .receipt-preview-link.receipt-download:hover { background:#f6d773; color:#17140a; }\n.vault-receipt-dialog .receipt-preview-frame { display:block; width:100%; height:min(69vh,720px); border:1px solid var(--line-strong); border-radius:8px; background:#fff; }\n.vault-receipt-dialog .receipt-preview-hint { margin-top:10px; }\n@media(max-width:540px) { .vault-receipt-dialog { padding:12px; } .vault-receipt-dialog .receipt-preview-actions { width:100%; } .vault-receipt-dialog .receipt-preview-actions > * { flex:1 1 auto; } .vault-receipt-dialog .receipt-preview-frame { height:55vh; } }\n.vault-receipt-dialog .receipt-preview-actions button{width:auto;min-height:40px;margin:0;padding:9px 12px;border:1px solid var(--line-strong);border-radius:8px;background:var(--panel2);color:var(--text);font-size:.84rem;font-weight:600;cursor:pointer}\n.vault-receipt-dialog .receipt-preview-actions>*{box-sizing:border-box;margin:0}\n.vault-receipt-dialog .receipt-preview-header h2,.vault-receipt-dialog .receipt-preview-header p{text-align:left;padding:0}\n";
+    }
+    document.head.append(style);
+  }
+
   function showPreview(blob, transactionId) {
+    ensurePreviewStyles();
     const url = URL.createObjectURL(blob);
     const dialog = document.createElement("dialog");
     dialog.className = "vault-receipt-dialog";
