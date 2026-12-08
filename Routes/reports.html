@@ -234,7 +234,7 @@ document.addEventListener("vault-ready", () => {
       title.classList.add("vault-ledger-heading");
       const wrapper = document.createElement("div"); wrapper.className = "table-scroll";
       const table = document.createElement("table"); table.className = "report-table"; table.id = "ledger-period-"+(index+1);
-      table.innerHTML = '<thead><tr><th>Sl.No</th><th>Transaction ID</th><th>Date</th><th>Account</th><th>Description</th><th>Type</th><th>Debit</th><th>Credit</th><th>Closing Balance</th><th data-export-ignore>Actions</th></tr></thead><tbody></tbody>';
+      table.innerHTML = '<thead><tr><th>Sl.No</th><th>Transaction ID</th><th>Date</th><th>Account</th><th>Description</th><th>Type</th><th>Debit</th><th>Credit</th><th>Closing Balance</th><th>UPI transaction ID</th><th>Bank UTR</th><th>Custom reference</th><th data-export-ignore>Actions</th></tr></thead><tbody></tbody>';
       wrapper.append(table); section.append(title,summary,wrapper); results.append(section);
       const preview = VaultPreview.mount(table);
       table.tBodies[0].replaceChildren();
@@ -246,7 +246,7 @@ document.addEventListener("vault-ready", () => {
         const row = table.tBodies[0].insertRow();
         row.insertCell().setAttribute("data-preview-number","");
         const desc = String(tx.desc || "") + (tx.transactionType === "linked-transaction" ? (tx.transferredFrom === name ? " · to Ledger: "+tx.transferredTo : " · from Ledger: "+tx.transferredFrom) : "");
-        const values = [VaultCloud.transactionId(tx)||"Pending",tx.date,tx.account,desc,isDebit?"Debit":isCredit?"Credit":tx.type,isDebit?"-"+money(amount(tx)):"-",isCredit?"+"+money(amount(tx)):"-",money(balance)];
+        const values = [VaultCloud.transactionId(tx)||"Pending",tx.date,tx.account,desc,isDebit?"Debit":isCredit?"Credit":tx.type,isDebit?"-"+money(amount(tx)):"-",isCredit?"+"+money(amount(tx)):"-",money(balance),tx.upiId ?? "",tx.utr ?? "",tx.customReference ?? ""];
         values.forEach((value,i) => {const cell = row.insertCell(); cell.textContent = String(value ?? ""); if(i===6 && isDebit) cell.className="expense-label"; if(i===7 && isCredit) cell.className="income-label";});
         VaultPreview.actionCell(row, VaultPreview.transactionActions(name,tx));
       });
