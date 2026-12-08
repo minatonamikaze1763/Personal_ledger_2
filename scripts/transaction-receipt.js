@@ -282,9 +282,9 @@
       y += 3;
     }
     function summary() {
-      const start = y, qSize = 49, qX = right - qSize - 4, qY = start + 2;
+      const start = y, qSize = 45, qX = right - qSize - 4, qY = start + 2;
       const wordsLines = wrap(model.amountWords, contentWidth - 10, 9);
-      const height = 64 + wordsLines.length * 4;
+      const height = 60 + wordsLines.length * 4;
       pdf.setFillColor("#f6f5f1"); pdf.setDrawColor("#dedbd2");
       pdf.roundedRect(left, start, contentWidth, height, 2.5, 2.5, "FD");
       const debit = model.direction === "Debit";
@@ -312,9 +312,9 @@
           pdf.rect(qX + (first + 4) * unit, qY + (row + 4) * unit, (col - first) * unit, unit, "F");
         }
       }
-      textAt("SCAN RECEIPT DETAILS", qX + 4, start + 52, 7.5, true, muted);
-      textAt("AMOUNT IN WORDS", left + 5, start + 57, 8.2, true, muted);
-      wordsLines.forEach((part, i) => textAt(part, left + 5, start + 62 + i * 4, 9, true));
+      textAt("SCAN RECEIPT DETAILS", qX + 1, start + 48, 7.5, true, muted);
+      textAt("AMOUNT IN WORDS", left + 5, start + 53, 8.2, true, muted);
+      wordsLines.forEach((part, i) => textAt(part, left + 5, start + 58 + i * 4, 9, true));
       y += height + 5;
     }
     const transactionFields = model.entries.filter(([label]) => !["Amount","Type","Description","Transaction ID"].includes(label));
@@ -325,7 +325,7 @@
     // Each row is measured before drawing. A long field expands the row rather than clipping.
     function grid(fields, columns, density) {
       const gap = 3, padding = 3, width = (contentWidth - gap * (columns - 1)) / columns;
-      const labelSize = 7.5 * density, valueSize = 9.6 * density;
+      const labelSize = 8.2 * density, valueSize = 10 * density;
       const labelStep = 3.1 * density, valueStep = 4.45 * density, labelGap = 1.5 * density;
       const rows = [];
       for (let i = 0; i < fields.length; i += columns) {
@@ -365,7 +365,7 @@
       String(raw).replace(" IST (UTC+05:30)"," IST")
     ]);
     function layout(density, maxDescription = Infinity) {
-      const tx = grid(transactionFields,2,density), profile = grid(profileFields,2,density), address = grid(addresses,1,density), stamps = grid(timestampFields,3,density);
+      const tx = grid(transactionFields,3,density), profile = grid(profileFields,3,density), address = grid(addresses,1,density), stamps = grid(timestampFields,3,density);
       const descSize = 9.6*density, descStep=4.45*density;
       const allDesc=wrap(descriptionText,contentWidth-7,descSize);
       const desc = allDesc.slice(0,maxDescription), overflow = allDesc.slice(desc.length);
