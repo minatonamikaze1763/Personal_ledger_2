@@ -66,7 +66,18 @@ function open(k,record=null){if(k==="approvals")k="approval";if(k==="recurring")
  if(k==="schedule")h+=select("frequency","Repeat",option("daily","Daily")+option("weekly","Weekly")+option("monthly","Monthly"));
  VaultAttachments.cleanup($("fields"));
  $("fields").innerHTML=h;
- for(const [field,title] of [["proof","Payment proof"],["bill","Bill"],["invoice","Invoice"]]){const input=$(field);if(input){const wrapper=input.parentElement;const div=document.createElement("div");wrapper.replaceWith(div);div.append(input);VaultAttachments.mount(input,title);}}
+ if(!simple){
+ const documents=document.createElement("section");documents.className="accounting-documents";
+ const heading=document.createElement("h3");heading.textContent="Supporting documents";
+ const grid=document.createElement("div");grid.className="txn-attachments-grid";
+ documents.append(heading,grid);
+ for(const [field,title] of [["proof","Payment proof"],["bill","Bill"],["invoice","Invoice"]]){
+  const input=$(field);if(!input)continue;
+  const wrapper=input.parentElement;const div=document.createElement("div");
+  div.append(input);wrapper.remove();grid.append(div);VaultAttachments.mount(input,title);
+ }
+ $("fields").append(documents);
+}
  if(["journal","approval","schedule"].includes(k)){$("lines").innerHTML='<button type="button" id="addLine" class="report-btn">Add posting line</button>';$("addLine").onclick=addLine;addLine();addLine();}
  if(k==="depreciation")$("amount").value=fmt(Math.min(selected.amount-selected.salvage-depreciation(selected),Math.round((selected.amount-selected.salvage)/selected.life))).replaceAll(",","");
  $("entryDialog").showModal();
