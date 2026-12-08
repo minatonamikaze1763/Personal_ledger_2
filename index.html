@@ -65,9 +65,9 @@
 #homeLedgerAudit .audit-total{border-top:1px solid var(--border-color,#555);padding-top:12px;margin-top:16px}
 #homeLedgerAudit .audit-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px}
 #homeLedgerAudit .audit-summary{padding:22px;border:1px solid var(--line-strong,#514735);border-radius:14px}
-#homeLedgerAudit .audit-header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:18px}
-#homeLedgerAudit .audit-title{display:flex;align-items:center;gap:12px;min-width:0}
-#homeLedgerAudit .audit-title h2{margin:0;font-size:1.2rem}
+#homeLedgerAudit .ledger-summary-header{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:0 0 18px;padding:0;position:static;top:auto;border:0;background:transparent;z-index:auto}
+#homeLedgerAudit .audit-title{display:flex;align-items:center;gap:12px;min-width:0;margin:0;padding:0;text-align:left;justify-content:flex-start}
+#homeLedgerAudit .audit-title h2{margin:0;padding:0;text-align:left;font-size:1.2rem}
 #homeLedgerAudit .audit-eyebrow{display:block;color:var(--gold2,#d8b66e);font-size:.68rem;font-weight:700;letter-spacing:.12em;margin-bottom:4px}
 #homeLedgerAudit .audit-symbol{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:10px;background:var(--panel3,#2c261b);color:var(--gold2,#d8b66e);border:1px solid var(--line,#4c4130);font-size:1.2rem}
 #homeLedgerAudit .audit-badge{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:8px;border:1px solid currentColor;font-size:.8rem;font-weight:700}
@@ -393,7 +393,7 @@
     const summary=el("section","card audit-card audit-summary");
     const icon=(name,cls="")=>{const i=el("i","fa-solid "+name+" "+cls);i.setAttribute("aria-hidden","true");return i;};
     const symbol=name=>{const n=el("div","audit-symbol");n.append(icon(name));return n;};
-    const header=el("div","audit-header"),title=el("div","audit-title"),copy=el("div");
+    const header=el("div","ledger-summary-header"),title=el("div","audit-title"),copy=el("div");
     copy.append(el("span","audit-eyebrow","LEDGER INSIGHTS"),el("h2","","Ledger arithmetic audit"));
     title.append(symbol("fa-clipboard-check"),copy);
     const badge=el("span","audit-badge "+(active.errors?"audit-warn":"audit-ok"));
