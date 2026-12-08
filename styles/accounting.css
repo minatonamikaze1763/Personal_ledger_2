@@ -23,3 +23,6 @@
 .accounting-dialog .accounting-documents .attachment-info{flex:1;min-width:0}
 .accounting-dialog .accounting-documents .attachment-title,.accounting-dialog .accounting-documents .attachment-status{overflow-wrap:normal;word-break:normal}
 @media(max-width:760px){.accounting-dialog .accounting-documents .txn-attachments-grid{grid-template-columns:minmax(0,1fr)}.accounting-dialog .accounting-documents .attachment-card{padding:12px}.accounting-dialog .accounting-documents .attachment-thumb{width:44px;height:44px}.accounting-dialog .accounting-documents .attachment-actions .attachment-button{flex:1 1 auto}.accounting-dialog{padding:16px;box-sizing:border-box}.accounting-dialog #fields{align-items:start;gap:12px}.accounting-dialog #fields>label{margin:0;min-width:0}}
+
+/* Keep accounting summary cards aligned in complete desktop rows. */
+@media (min-width: 1024px){.accounting-page .accounting-metrics{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}}
