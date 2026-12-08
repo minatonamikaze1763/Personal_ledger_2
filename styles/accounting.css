@@ -26,3 +26,6 @@
 
 /* Keep accounting summary cards aligned in complete desktop rows. */
 @media (min-width: 1024px){.accounting-page .accounting-metrics{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}}
+
+/* Separate the informational note from the summary metric grid. */
+.accounting-page .accounting-metrics + .accounting-summary-note{margin-top:16px}
