@@ -284,6 +284,9 @@ function renderTable(data = ledger, showRecurringOnly = false) {
         ${entry.type === "income" ? "+" + entry.amount.toFixed(2) : "-"}
       </td>
       <td>${balance.toFixed(2)}</td>
+      <td>${VaultCloud.escape(String(entry.upiId ?? ""))}</td>
+      <td>${VaultCloud.escape(String(entry.utr ?? ""))}</td>
+      <td>${VaultCloud.escape(String(entry.customReference ?? ""))}</td>
       <td class="actions">
         
       </td>
