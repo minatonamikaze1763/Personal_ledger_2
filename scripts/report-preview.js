@@ -113,8 +113,14 @@
     const input = document.createElement("input");
     input.type = "search"; input.placeholder = "Search records…"; input.setAttribute("aria-label", "Search report records");
     if (search) toolbar.append(input);
+    const column = document.createElement("select");
+    column.setAttribute("aria-label", "Filter column");
+    const filter = document.createElement("input");
+    filter.type = "search"; filter.placeholder = "Filter column…"; filter.setAttribute("aria-label", "Column filter value");
+    const clear = document.createElement("button"); clear.type = "button"; clear.className = "report-btn"; clear.textContent = "Clear table filters";
+    toolbar.append(column, filter, clear);
     if (table.tFoot) heading.querySelector("span").textContent = "10 records per page · Totals for the generated report";
-    const existingExport = ({ledgerTransactionTable:"exportLedgerTransactions",transactionTable:"exportAccountTransactions"})[table.id];
+    const existingExport = ({results:"export",ledgerTransactionTable:"exportLedgerTransactions",transactionTable:"exportAccountTransactions"})[table.id];
     let exportButton = existingExport && document.getElementById(existingExport);
     if (!exportButton) {
       exportButton = document.createElement("button");
@@ -136,37 +142,54 @@
     table.classList.add("workspace-preview-table");
     let cache = [], matched = [], page = 1;
     let sortIndex = -1, sortDirection = 1;
-    const indicators = Array.from(table.querySelectorAll(".sort-indicator"));
+    let signature = "", indicators = [];
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
     function compareRows(a, b) {
       const pinned = Number(b.dataset.previewPinned === "true") - Number(a.dataset.previewPinned === "true");
       if (pinned) return pinned;
-      const x = a.cells[sortIndex]?.textContent.trim() || "";
-      const y = b.cells[sortIndex]?.textContent.trim() || "";
+      const x = a.cells[sortIndex]?.textContent.trim() || "", y = b.cells[sortIndex]?.textContent.trim() || "";
       const empty = value => !value || /^[-—–]$/.test(value);
       if (empty(x) || empty(y)) return Number(empty(x)) - Number(empty(y));
-      const field = indicators.find(el => el.closest("th").cellIndex === sortIndex)?.dataset.col;
-      const numeric = ["debit", "credit", "balance"].includes(field);
-      const nx = Number(x.replace(/[₹,\s]/g, ""));
-      const ny = Number(y.replace(/[₹,\s]/g, ""));
+      const field = indicators.find(el => el.closest("th").cellIndex === sortIndex)?.dataset.col || "";
+      const numeric = /amount|debit|credit|balance|total|income|expense|count|quantity|rate|percentage|value|cost|₹|profit|loss|difference|variance|days/i.test(field);
+      const parse = v => Number(v.replace(/[₹,%\s]/g, "").replace(/^\((.*)\)$/, "-$1"));
+      const nx = parse(x), ny = parse(y);
       return sortDirection * (numeric && Number.isFinite(nx) && Number.isFinite(ny) ? nx - ny : collator.compare(x, y));
     }
-    indicators.forEach(indicator => {
-      const header = indicator.closest("th");
-      indicator.addEventListener("click", () => {
-        const index = header.cellIndex;
-        sortDirection = sortIndex === index ? -sortDirection : 1;
-        sortIndex = index;
-        indicators.forEach(el => {
-          const selected = el === indicator;
-          el.textContent = selected ? (sortDirection === 1 ? "▲" : "▼") : "⇅";
-          el.closest("th").setAttribute("aria-sort", selected ? (sortDirection === 1 ? "ascending" : "descending") : "none");
+    function prepareHeaders() {
+      const headers = Array.from(table.tHead?.rows[0]?.cells || []);
+      const labels = headers.map(header => { const clone = header.cloneNode(true); clone.querySelectorAll(".sort-indicator").forEach(el => el.remove()); return clone.textContent.trim(); });
+      const key = labels.join("|");
+      if (key !== signature) {
+        signature = key; sortIndex = -1; sortDirection = 1; filter.value = ""; column.replaceChildren(new Option("All columns", ""));
+        headers.forEach((header, i) => {
+          if (!/^(sl\.?\s*no\.?|s\.?\s*no\.?|#|actions?)$/i.test(labels[i]) && !header.hasAttribute("data-export-ignore")) column.add(new Option(labels[i], String(i)));
         });
-        page = 1;
-        refilter();
-        render();
+      }
+      indicators = [];
+      headers.forEach((header, i) => {
+        if (/^(sl\.?\s*no\.?|s\.?\s*no\.?|#|actions?)$/i.test(labels[i]) || header.hasAttribute("data-export-ignore")) return;
+        let indicator = header.querySelector(".sort-indicator");
+        if (!indicator) { indicator = document.createElement("button"); indicator.type = "button"; indicator.className = "sort-indicator"; header.append(" ", indicator); }
+        indicator.dataset.col = labels[i];
+        indicator.setAttribute("aria-label", "Sort by " + labels[i]);
+        indicator.setAttribute("role", "button"); indicator.tabIndex = 0;
+        indicator.onclick = () => {
+          sortDirection = sortIndex === i ? -sortDirection : 1; sortIndex = i;
+          updateIndicators(); page = 1; refilter(); render();
+        };
+        indicator.onkeydown = e => { if (indicator.tagName !== "BUTTON" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); indicator.click(); } };
+        indicators.push(indicator);
       });
-    });
+      updateIndicators();
+    }
+    function updateIndicators() {
+      indicators.forEach(el => {
+        const selected = el.closest("th").cellIndex === sortIndex;
+        el.textContent = selected ? (sortDirection === 1 ? "▲" : "▼") : "⇅";
+        el.closest("th").setAttribute("aria-sort", selected ? (sortDirection === 1 ? "ascending" : "descending") : "none");
+      });
+    }
     function refreshIds(rows) {
       rows.forEach(row => VaultCloud.refreshTransactionCells(row));
     }
@@ -174,6 +197,8 @@
       refreshIds(cache);
       const q = input.value.trim().toLowerCase();
       matched = cache.filter(row => !q || Array.from(row.cells).some(cell => !cell.classList.contains("actions") && !cell.hasAttribute("data-preview-number") && cell.textContent.toLowerCase().includes(q)));
+      const term = filter.value.trim().toLowerCase();
+      if (term) matched = matched.filter(row => column.value === "" ? Array.from(row.cells).some(cell => !cell.classList.contains("actions") && !cell.hasAttribute("data-preview-number") && cell.textContent.toLowerCase().includes(term)) : (row.cells[Number(column.value)]?.textContent.toLowerCase() || "").includes(term));
       if (sortIndex !== -1) matched.sort(compareRows);
       matched.forEach((row,index) => { const cell = row.querySelector("[data-preview-number]"); if (cell) cell.textContent = String(index + 1); });
     }
@@ -188,9 +213,9 @@
       body.replaceChildren(...visible);
       if (!matched.length) {
         const row = body.insertRow(), cell = row.insertCell();
-        cell.colSpan = table.tHead.rows[0].cells.length;
+        cell.colSpan = table.tHead?.rows[0]?.cells.length || 1;
         cell.className = "preview-empty";
-        cell.textContent = q ? "No matching records." : "No records to display.";
+        cell.textContent = q || filter.value.trim() ? "No matching records." : "No records to display.";
       }
       status.textContent = matched.length ? `Showing ${start + 1}–${Math.min(start + PAGE_SIZE, matched.length)} of ${matched.length} records` : "0 records";
       pageLabel.textContent = `Page ${page} of ${pages}`;
@@ -199,11 +224,16 @@
     previous.addEventListener("click", () => { page--; render(); });
     next.addEventListener("click", () => { page++; render(); });
     input.addEventListener("input", () => { page = 1; refilter(); render(); });
+    const applyFilters = () => { page = 1; refilter(); render(); };
+    column.addEventListener("change", applyFilters);
+    filter.addEventListener("input", applyFilters);
+    clear.addEventListener("click", () => { input.value = ""; filter.value = ""; column.value = ""; applyFilters(); });
     const api = {
-      capture() { cache = Array.from(body.rows); page = 1; input.value = ""; refilter(); render(); },
+      capture() { prepareHeaders(); cache = Array.from(body.rows).filter(row => !row.querySelector(".preview-empty")); page = 1; refilter(); render(); },
       exportRows() { refilter(); return matched.slice(); }
     };
     previews.set(table, api);
+    prepareHeaders();
     render();
     return api;
   }

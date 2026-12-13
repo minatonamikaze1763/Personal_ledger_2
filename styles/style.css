@@ -499,3 +499,11 @@ th.transaction-id { white-space:nowrap; }
 .accounting-metric-description{color:var(--muted);font-size:.8rem;line-height:1.4;overflow-wrap:anywhere}
 .accounting-metric.is-outstanding .accounting-metric-value{color:var(--metric)}
 .accounting-metric-top>span:last-child{overflow-wrap:anywhere;min-width:0}
+
+/* Shared data table controls */
+.preview-toolbar select { min-height:38px; max-width:100%; background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 10px; }
+.workspace-preview-table button.sort-indicator { font:inherit; background:transparent; border:0; padding:2px 4px; color:var(--muted); cursor:pointer; }
+.workspace-preview-table .sort-indicator:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.workspace-preview-table th[aria-sort=ascending] .sort-indicator,.workspace-preview-table th[aria-sort=descending] .sort-indicator { color:var(--text); }
+@media(max-width:540px){.preview-toolbar select{width:100%;}}
+@media print{.preview-toolbar,.preview-pagination,.sort-indicator{display:none!important;}}
