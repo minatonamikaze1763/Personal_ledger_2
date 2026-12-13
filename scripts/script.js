@@ -4,8 +4,8 @@ let editingId = null; // replace editingIndex
 let currentLedgerKey = "";
 let isUsingFilter = false;
 let globalFilterData = [];
-let sortState = { col: null, dir: "asc" };
-let sortedLedger = [];
+
+
 let currencySymbol = "";
 let hasUnsavedChanges = false;
 const SETTINGS_KEY = "vaultSettings";
@@ -299,6 +299,7 @@ function renderTable(data = ledger, showRecurringOnly = false) {
       ...(VaultCloud.can("editTransactions") ? [{ label: "Edit", icon: "fa-pen", run: () => editEntry(entry.id) }] : []),
       ...(VaultCloud.can("deleteTransactions") ? [{ label: "Reverse", icon: "fa-rotate-left", danger: true, run: () => deleteEntry(entry.id, entry.desc) }] : [])
     ]);
+    if (entry.type === "opening") row.dataset.previewPinned = "true";
     VaultCloud.attachTransactionId(row, entry);
     table.appendChild(row);
   });
@@ -346,64 +347,6 @@ function setDeafults() {
   account.value = saved && VaultMasters.isActive(saved) ? saved : "";
 }
 
-// Sort function triggered from indicators
-function sortTableColumn(colKey) {
-  // base data should always come from your current ledger/filters
-  sortedLedger = [...ledger]; // or [...filteredLedger] if you use filtering
-  
-  // toggle direction if same column clicked
-  if (sortState.col === colKey) {
-    sortState.dir = sortState.dir === "asc" ? "desc" : "asc";
-  } else {
-    sortState.col = colKey;
-    sortState.dir = "asc";
-  }
-  
-  // perform sorting
-  // perform sorting
-  sortedLedger.sort((a, b) => {
-    let valA = a[colKey];
-    let valB = b[colKey];
-    
-    // Amount and Closing Balance should always be numeric
-    if (colKey === "amount" || colKey === "closingBalance") {
-      valA = parseFloat(String(valA).replace(/[+,]/g, ""));
-      valB = parseFloat(String(valB).replace(/[+,]/g, ""));
-    }
-    
-    // Date
-    else if (colKey === "date") {
-      valA = new Date(valA);
-      valB = new Date(valB);
-    }
-    
-    // Default: compare as string (case-insensitive)
-    else {
-      valA = String(valA).toLowerCase();
-      valB = String(valB).toLowerCase();
-    }
-    
-    if (valA < valB) return sortState.dir === "asc" ? -1 : 1;
-    if (valA > valB) return sortState.dir === "asc" ? 1 : -1;
-    return 0;
-  });
-  // update indicators
-  document.querySelectorAll(".sort-indicator").forEach(el => {
-    el.textContent = "⇅";
-  });
-  const activeIndicator = document.querySelector(`.sort-indicator[data-col="${colKey}"]`);
-  if (activeIndicator) {
-    activeIndicator.textContent = sortState.dir === "asc" ? "▲" : "▼";
-  }
-  
-  // render using your existing renderTable
-  renderTable(sortedLedger);
-}
-document.querySelectorAll(".sort-indicator").forEach(indicator => {
-  indicator.addEventListener("click", () => {
-    sortTableColumn(indicator.dataset.col);
-  });
-});
 document.getElementById("entryForm").addEventListener("submit", async function(e) {
   e.preventDefault();
   if (!VaultCloud.can(editingId !== null ? "editTransactions" : "entries")) return VaultDialog.notice({title:"Permission denied",message:"This sub ID does not have permission for this transaction action."});
