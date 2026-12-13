@@ -135,6 +135,38 @@
     controls.append(previous, pageLabel, next); footer.append(status, controls); wrapper.after(footer);
     table.classList.add("workspace-preview-table");
     let cache = [], matched = [], page = 1;
+    let sortIndex = -1, sortDirection = 1;
+    const indicators = Array.from(table.querySelectorAll(".sort-indicator"));
+    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+    function compareRows(a, b) {
+      const pinned = Number(b.dataset.previewPinned === "true") - Number(a.dataset.previewPinned === "true");
+      if (pinned) return pinned;
+      const x = a.cells[sortIndex]?.textContent.trim() || "";
+      const y = b.cells[sortIndex]?.textContent.trim() || "";
+      const empty = value => !value || /^[-—–]$/.test(value);
+      if (empty(x) || empty(y)) return Number(empty(x)) - Number(empty(y));
+      const field = indicators.find(el => el.closest("th").cellIndex === sortIndex)?.dataset.col;
+      const numeric = ["debit", "credit", "balance"].includes(field);
+      const nx = Number(x.replace(/[₹,\s]/g, ""));
+      const ny = Number(y.replace(/[₹,\s]/g, ""));
+      return sortDirection * (numeric && Number.isFinite(nx) && Number.isFinite(ny) ? nx - ny : collator.compare(x, y));
+    }
+    indicators.forEach(indicator => {
+      const header = indicator.closest("th");
+      indicator.addEventListener("click", () => {
+        const index = header.cellIndex;
+        sortDirection = sortIndex === index ? -sortDirection : 1;
+        sortIndex = index;
+        indicators.forEach(el => {
+          const selected = el === indicator;
+          el.textContent = selected ? (sortDirection === 1 ? "▲" : "▼") : "⇅";
+          el.closest("th").setAttribute("aria-sort", selected ? (sortDirection === 1 ? "ascending" : "descending") : "none");
+        });
+        page = 1;
+        refilter();
+        render();
+      });
+    });
     function refreshIds(rows) {
       rows.forEach(row => VaultCloud.refreshTransactionCells(row));
     }
@@ -142,6 +174,7 @@
       refreshIds(cache);
       const q = input.value.trim().toLowerCase();
       matched = cache.filter(row => !q || Array.from(row.cells).some(cell => !cell.classList.contains("actions") && !cell.hasAttribute("data-preview-number") && cell.textContent.toLowerCase().includes(q)));
+      if (sortIndex !== -1) matched.sort(compareRows);
       matched.forEach((row,index) => { const cell = row.querySelector("[data-preview-number]"); if (cell) cell.textContent = String(index + 1); });
     }
     function render() {
