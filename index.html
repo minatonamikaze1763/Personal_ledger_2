@@ -45,7 +45,7 @@
   <link rel="stylesheet" href="styles/style.css?v=20261208-insights">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="scripts/cloud.js?v=20261208-audit-ui" defer></script>
-  <script src="scripts/report-preview.js?v=20261207-txn-permissions"></script>
+  <script src="scripts/report-preview.js?v=20261213-sorting"></script>
   <script src="scripts/dialogs.js?v=20261207-receipt2"></script>
   <script src="vendor/qrcode-generator.js?v=20261207-receipt2"></script>
   <script src="vendor/receipt-fonts.js?v=20261207-receipt2"></script>
@@ -263,9 +263,9 @@
           <th>Account <span class="sort-indicator" data-col="account">⇅</span></th>
           <th>Description <span class="sort-indicator" data-col="description">⇅</span></th>
           <th>Type <span class="sort-indicator" data-col="type">⇅</span></th>
-          <th>Debit <span class="sort-indicator" data-col="amount">⇅</span></th>
-          <th>Credit <span class="sort-indicator" data-col="amount">⇅</span></th>
-          <th>Closing Balance</th>
+          <th>Debit <span class="sort-indicator" data-col="debit">⇅</span></th>
+          <th>Credit <span class="sort-indicator" data-col="credit">⇅</span></th>
+          <th>Closing Balance <span class="sort-indicator" data-col="balance">⇅</span></th>
           <th>UPI transaction ID</th>
           <th>Bank UTR</th>
           <th>Custom reference</th>
@@ -350,7 +350,7 @@
 </main>
 <script src="scripts/dashboard-profile.js?v=20261207-profile-card"></script>
 <script src="scripts/attachments-compression.js?v=20261208-2"></script>
-<script src="scripts/script.js?v=20261208-shared-insights"></script>
+<script src="scripts/script.js?v=20261213-sorting"></script>
 <script>
 (function(){
   const root=document.getElementById("homeLedgerAudit");
