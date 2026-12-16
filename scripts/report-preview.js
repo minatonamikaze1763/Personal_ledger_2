@@ -12,8 +12,8 @@
   function financialTotals(headers, records) {
     const labels = headers.map(label => String(label || "").replace(/[▲▼⇅]/g, "").trim());
     const idx = pattern => labels.findIndex(label => pattern.test(label));
-    const debit = idx(/^(?:total\s+)?(?:debit|debits|money out)(?:\s*\(.*\))?$/i);
-    const credit = idx(/^(?:total\s+)?(?:credit|credits|money in)(?:\s*\(.*\))?$/i);
+    const debit = idx(/^(?:total\s+)?(?:debit|debits|debit balance|money out)(?:\s*\(.*\))?$/i);
+    const credit = idx(/^(?:total\s+)?(?:credit|credits|credit balance|money in)(?:\s*\(.*\))?$/i);
     const closing = idx(/^(?:final|closing|running)\s+balance(?:\s*\(.*\))?$/i);
     const type = idx(/^type$/i), amount = idx(/^amount(?:\s*\(.*\))?$/i);
     const get = (row, index) => monetaryNumber(row.values[index]);
