@@ -45,6 +45,7 @@
   <link rel="stylesheet" href="styles/style.css?v=20261216-loading">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="scripts/cloud.js?v=20261208-audit-ui" defer></script>
+  <script src="scripts/ledger-view.js?v=20261216-unified-ledgers"></script>
   <script src="scripts/report-preview.js?v=20261213-standard-tables"></script>
   <script src="scripts/dialogs.js?v=20261207-receipt2"></script>
   <script src="vendor/qrcode-generator.js?v=20261207-receipt2"></script>
@@ -350,7 +351,7 @@
 </main>
 <script src="scripts/dashboard-profile.js?v=20261207-profile-card"></script>
 <script src="scripts/attachments-compression.js?v=20261208-2"></script>
-<script src="scripts/script.js?v=20261213-sorting"></script>
+<script src="scripts/script.js?v=20261216-unified-ledgers"></script>
 <script>
 (function(){
   const root=document.getElementById("homeLedgerAudit");
@@ -379,7 +380,7 @@
     if(!currentLedgerKey)return;
     const start=document.getElementById("startDate").value,end=document.getElementById("endDate").value;
     if(start&&end&&start>end){root.hidden=true;return;}
-    const active=calculate(currentLedgerKey,ledger,start,end);
+    const active=calculate(currentLedgerKey,ledgerProjection(),start,end);
     const expenses=new Map();
     active.period.forEach(t=>{if(!valid(t)||t.type!=="expense"||t.transactionType==="linked-transaction"||t.transferredFrom||t.transferredTo)return;const key=String(t.account||"Uncategorized");expenses.set(key,(expenses.get(key)||0)-delta(t));});
     const expenseTotal=Array.from(expenses.values()).reduce((a,b)=>a+b,0);
@@ -406,7 +407,7 @@
     verify.append(exportButton);root.append(verify);
     const distribution=card("2. Closing balance distribution");
     const names=[...new Set(JSON.parse(VaultCloud.storage.getItem("ledgers")||"[]"))];
-    const all=names.map(name=>name===currentLedgerKey?active:calculate(name,JSON.parse(VaultCloud.storage.getItem(name)||"[]"),start,end));
+    const all=names.map(name=>name===currentLedgerKey?active:calculate(name,VaultLedgerView.forLedger(name,VaultCloud.storage),start,end));
     const net=all.reduce((a,l)=>a+l.closing,0),positive=all.filter(l=>l.closing>0).sort((a,b)=>b.closing-a.closing),total=positive.reduce((a,l)=>a+l.closing,0);
     distribution.append(note("All ledgers · closing balances at the selected end date"),el("h3","",money(net)));
     const colors=["#16a34a","#3b82f6","#f59e0b","#8b5cf6","#0891b2","#64748b"];
