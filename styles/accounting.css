@@ -45,3 +45,10 @@
 .finance-report-links{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 .finance-report-links .report-btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
 @media(max-width:680px){.finance-allocation{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.finance-allocation>button{grid-column:1/-1}.finance-closing-summary{grid-template-columns:1fr}}
+
+/* Align allocation actions with the actual input controls. */
+.finance-allocation{align-items:end}
+.finance-allocation label{margin:0}
+.finance-allocation input,.finance-allocation select,.finance-allocation>.finance-remove{height:44px;min-height:44px;margin:0;box-sizing:border-box}
+.finance-allocation>.finance-remove{align-self:end;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:0 14px}
+@media(max-width:680px){.finance-allocation>.finance-remove{grid-column:1/-1;justify-self:end;width:auto}}
