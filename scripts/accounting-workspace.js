@@ -3,6 +3,8 @@
 const E=VaultAccounting,$=id=>document.getElementById(id),esc=VaultCloud.escape, fmt=n=>(n/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 let balanceExportSummary=[];
 let workflow={requests:[],schedules:[]},audit=[],book,legacy,data,masters,rows=[],headers=[],page=0,kind,selected=null,busy=false;
+const reportCache=new Map();let workflowLoaded=false,auditLoaded=false;
+const invalidateReports=()=>reportCache.clear();
 const metric=(label,amount,tone,icon,status,signed=false)=>({label,amount,tone,icon,status,signed});
 const difference=(label,n,trial=false)=>metric(label,n,n===0?"success":"warning",n===0?"circle-check":"triangle-exclamation",n===0?"Balanced · Equal":trial?(n>0?"Debit exceeds credit":"Credit exceeds debit"):"Out of balance",true);
 const profitMetric=n=>metric("Net profit / loss",n,n>0?"success":n<0?"danger":"neutral",n>0?"arrow-trend-up":n<0?"arrow-trend-down":"equals",n>0?"Profit · Positive":n<0?"Loss · Negative":"Break-even",true);
@@ -30,10 +32,12 @@ function dateRange(preset,day=today()){
  }}
 function reportLoading(active){$("reportSection").setAttribute("aria-busy",String(active));$("reportLoading").hidden=!active;}
 const settings=()=>JSON.parse(VaultCloud.storage.getItem("vaultSettings")||"{}");
-const read=()=>{const saved=settings().accountingBook?.value||E.empty();const branches=VaultMasters.linkedBranchCentres();book={...saved,centres:[...new Set([...saved.centres,...branches.map(b=>b.value)])]};masters=VaultMasters.read();data=Object.fromEntries(JSON.parse(VaultCloud.storage.getItem("ledgers")||"[]").map(n=>[n,JSON.parse(VaultCloud.storage.getItem(n)||"[]")]));legacy=E.legacyPostings(data,masters);};
+const read=()=>{const saved=settings().accountingBook?.value||E.empty();const branches=VaultMasters.linkedBranchCentres();book={...saved,centres:[...new Set([...saved.centres,...branches.map(b=>b.value)])]};masters=VaultMasters.read();data=Object.fromEntries(JSON.parse(VaultCloud.storage.getItem("ledgers")||"[]").map(n=>[n,null]));legacy=null;invalidateReports();};
+const ledgerData=()=>Object.fromEntries(Object.keys(data).map(n=>[n,JSON.parse(VaultCloud.storage.getItem(n)||"[]")]));
+const ensureLegacy=()=>{if(!legacy)legacy=E.legacyPostings(ledgerData(),masters);return legacy;};
 const centreLabel=value=>VaultMasters.linkedBranchCentres().find(b=>b.value===value)?.label||value;
 const centreOptions=()=>book.centres.map(c=>option(c,centreLabel(c))).join("");
-const all=()=>[...legacy.journals,...book.journals];
+const all=()=>[...ensureLegacy().journals,...book.journals];
 const option=(value,label=value)=>'<option value="'+esc(value)+'">'+esc(label)+'</option>';
 const accounts=(query="")=>{const map=new Map();for(const g of masters)if(E.groups.includes(g.name)||(["Customers","Finance"].includes(g.name)&&VaultMasters.isImportedMaster(g.name)))for(const n of g.accounts){
  const acct=VaultMasters.isImportedMaster(g.name)?E.acct("Assets",g.name+": "+n):E.acct(g.name,n);
@@ -60,9 +64,26 @@ function filters(){const y=$("fy").value;return {from:$("from").value||(y?y+"-04
 function render(){
  const {from,to,centre}=filters(), inRange=j=>(!from||j.date>=from)&&(!to||j.date<=to)&&(!centre||j.centre===centre);
  const module=$("module").value; $("results").classList.toggle("audit-table",module==="audit"); $("outstandingCards").hidden=module!=="outstanding"; const label=$("module").selectedOptions[0].textContent;$("heading").textContent=label;
+ const cacheKey=JSON.stringify([module,from,to,centre]);
+ const query=$("query").value.trim().toLowerCase();
+ const filterRows=entries=>query?entries.filter(r=>r.cells.some(c=>String(c).toLowerCase().includes(query))):entries.slice();
+ const legacyMessage=()=>legacy?
+  "Historical entries are projected from existing classifications; "+legacy.unclassified+" unclassified entries use a historical equity clearing account. Review opening balances and transfer clearing before relying on financial statements. Bank and cash postings from accounting vouchers also appear in ledger reporting as read-only projections.":
+  "Only the selected report is prepared. Historical journal classifications are evaluated on demand. Accounting bank/cash postings remain available in ledger reporting.";
+ $("legacyNote").textContent=legacyMessage();
  $("closeFinance").hidden=!VaultCloud.can("accounting"); $("add").hidden=module==="approvals"?!(VaultCloud.can("entries")||VaultCloud.can("accounting")):!VaultCloud.can("accounting")||["trial","balance","profit","audit","outstanding","finance-pending","finance-closed","customer-differences"].includes(module); $("runRecurring").hidden=module!=="recurring"||!VaultCloud.can("accounting");
  $("add").textContent=module==="journal"?"New journal voucher":module==="reconciliation"?"New reconciliation":module==="centre"?"New cost centre":module==="year"?"Add financial year":"New entry";
- const set=(h,r)=>{headers=h;rows=r;};const journals=all();let summary="",summaryMetrics=[];
+ const cached=reportCache.get(cacheKey);
+ if(cached){
+   headers=cached.headers;rows=filterRows(cached.rows);
+   balanceExportSummary=cached.balanceExportSummary;
+   $("outstandingCards").innerHTML=cached.outstandingHTML;
+   renderSummary(cached.summary,cached.summaryMetrics,rows.length);
+   draw();return;
+ }
+ const set=(h,r)=>{headers=h;rows=r;};
+ const journals=["journal","trial","balance","profit","outstanding","centre"].includes(module)?all():null;
+ let summary="",summaryMetrics=[];
  if(module==="approvals"){set(["Date","Request ID","Description","Amount (₹)","UPI ID","UTR","Tags","Submitted by","Status","Reviewer"],workflow.requests.filter(r=>inRange(r.journal)).map(r=>({cells:[r.journal.date,r.id,r.journal.description,fmt(r.journal.lines.reduce((s,l)=>s+l.debit,0)),r.journal.upiId,r.journal.utr,r.journal.tags.join(", "),r.submittedBy,r.status,r.reviewedBy||"—"],request:r,attachments:r.journal.attachments})));summary="Pending vouchers do not affect balances until approved by the workspace owner.";}
  else if(module==="recurring"){set(["Next date","Schedule ID","Description","Frequency","Amount (₹)","Status"],workflow.schedules.filter(r=>inRange({date:r.nextDate,centre:r.journal.centre})).map(r=>({cells:[r.nextDate,r.id,r.journal.description,r.frequency,fmt(r.journal.lines.reduce((s,l)=>s+l.debit,0)),r.active?"Active":"Paused"],schedule:r})));summary="Run due schedules to generate approval requests; each occurrence is generated once.";}
  else if(module==="audit"){set(["Timestamp","Actor","Action","Transaction / voucher","Previous values","Updated values"],audit.filter(a=>inRange({date:a.at.slice(0,10),centre:""})).slice().reverse().map(a=>({cells:[VaultCloud.auditTime(a.at),a.actor,a.action,a.transactionId,VaultCloud.auditChanges(a).map(c=>(VaultCloud.auditLabels[c.key]||c.key)+": "+VaultCloud.auditValue(c.before,c.key)).join("; "),VaultCloud.auditChanges(a).map(c=>(VaultCloud.auditLabels[c.key]||c.key)+": "+VaultCloud.auditValue(c.after,c.key)).join("; ")],auditEvent:a})));summary="Server-recorded history from the date this feature was enabled.";}
@@ -110,8 +131,10 @@ function render(){
  else if(module==="year"){set(["Financial year","Start date","End date"],book.years.map(y=>({cells:[y+"-"+(y+1),y+"-04-01",(y+1)+"-03-31"]})));}
  else if(module==="gst"){set(["Date","Type","Party","Invoice reference","Taxable (₹)","GST (₹)","Total (₹)"],book.journals.filter(j=>j.kind.startsWith("gst-")&&inRange(j)&&!book.journals.some(x=>x.kind==="reversal"&&x.link===j.id&&(!to||x.date<=to))).map(j=>{const tax=j.lines.filter(l=>l.name==="GST Input Credit"||l.name==="GST Output Payable").reduce((s,l)=>s+l.debit+l.credit,0);const gross=j.lines.reduce((s,l)=>s+l.debit,0);return {cells:[j.date,j.kind==="gst-sale"?"Sale":"Purchase",j.party,j.reference,fmt(gross-tax),fmt(tax),fmt(gross)],proof:j.proof};}));summary="Bookkeeping register only; not a GST return or eligibility assessment.";}
  else if(module==="investor"){set(["Date","Investor","Description","Contribution (₹)","Withdrawal (₹)","Reference"],book.journals.filter(j=>j.kind==="investor"&&inRange(j)&&!book.journals.some(x=>x.kind==="reversal"&&x.link===j.id&&(!to||x.date<=to))).map(j=>({cells:[j.date,j.party,j.description,fmt(j.lines.filter(l=>l.name==="Investor Capital").reduce((s,l)=>s+l.credit,0)),fmt(j.lines.filter(l=>l.name==="Investor Capital").reduce((s,l)=>s+l.debit,0)),j.reference],proof:j.proof})));}
- const q=$("query").value.trim().toLowerCase();rows=rows.filter(r=>r.cells.some(c=>String(c).toLowerCase().includes(q)));page=0;balanceExportSummary=module==="balance"?summaryMetrics.map(m=>[m.label,fmt(m.amount),m.status]):[];renderSummary(summary,summaryMetrics,rows.length);draw();
- $("legacyNote").textContent="Historical entries are projected from existing classifications; "+legacy.unclassified+" unclassified entries use a historical equity clearing account. Review opening balances and transfer clearing before relying on financial statements. Bank and cash postings from accounting vouchers also appear in ledger reporting as read-only projections.";
+ page=0;balanceExportSummary=module==="balance"?summaryMetrics.map(m=>[m.label,fmt(m.amount),m.status]):[];
+ reportCache.set(cacheKey,{headers:headers.slice(),rows:rows.slice(),summary,summaryMetrics,balanceExportSummary,outstandingHTML:$("outstandingCards").innerHTML});
+ rows=filterRows(rows);renderSummary(summary,summaryMetrics,rows.length);draw();
+ $("legacyNote").textContent=legacyMessage();
 }
 function draw(){$("results").tHead.innerHTML="<tr><th>Sl.No</th>"+headers.map(h=>"<th>"+esc(h)+"</th>").join("")+"<th data-export-ignore>Actions</th></tr>";const preview=VaultPreview.mount($("results"),{search:false});const body=$("results").tBodies[0];body.innerHTML="";rows.forEach((r,i)=>{const tr=document.createElement("tr");tr.innerHTML="<td data-preview-number>"+(i+1)+"</td>"+r.cells.map(c=>"<td>"+esc(c)+"</td>").join("")+"<td class=\"actions\"></td>";headers.forEach((heading,index)=>{
  const value=Number(String(r.cells[index]??"").replaceAll(",",""));
@@ -314,7 +337,7 @@ async function saveClosing(event){
   if(JSON.stringify(saved).length>850000)throw Error("Workspace proof storage limit reached.");
   VaultCloud.storage.setItem("vaultSettings",JSON.stringify(saved));
   const synced=await VaultCloud.flush();
-  book=next;$("closingDialog").close();render();
+  book=next;invalidateReports();$("closingDialog").close();render();
   await VaultDialog.notice(synced?{title:"Closing entry saved",message:close?
    "Balance closed. Cash/bank allocations and any short/excess adjustment were posted.":"Partial payment posted. The remaining balance is still pending.",variant:"success"}:
    {title:"Cloud save pending",message:"Cloud confirmation failed. Do not submit the same payment again; resolve the pending save first."});
@@ -338,20 +361,20 @@ async function save(event){event.preventDefault();if(busy||(!VaultCloud.can("acc
  if(kind==="asset"){j.amount=a;j.life=Number(val("life"));j.salvage=num("salvage");j.lines=E.pair(fixed("Fixed Assets"),b(),a);}
  if(kind==="depreciation"){j.amount=a;j.link=selected.id;j.lines=E.pair(fixed("Depreciation"),fixed("Accumulated Depreciation"),a);}
  if(kind==="gst"){const sale=val("direction")==="sale",tax=num("tax"),counter=chosen("counter");if(counter.group!==(sale?"Income":"Expenses")||!j.reference.trim())throw Error("Select the correct income/expense account and enter the invoice reference.");j.kind=sale?"gst-sale":"gst-purchase";j.lines=sale?[E.line(b(),a+tax,"D"),E.line(counter,a,"C")]:[E.line(counter,a,"D"),E.line(b(),a+tax,"C")];if(tax)j.lines.push(E.line(fixed(sale?"GST Output Payable":"GST Input Credit"),tax,sale?"C":"D"));}
- if(kind==="approval"||kind==="schedule"){j.kind="journal";workflow=await VaultCloud.workflowAction({action:kind==="approval"?"submit":"schedule",journal:j,frequency:val("frequency")});read();$("entryDialog").close();render();await VaultDialog.notice({title:"Saved",message:kind==="approval"?"Submitted for approval.":"Recurring schedule created.",variant:"success"});return;}
+ if(kind==="approval"||kind==="schedule"){j.kind="journal";workflow=await VaultCloud.workflowAction({action:kind==="approval"?"submit":"schedule",journal:j,frequency:val("frequency")});read();workflowLoaded=true;$("entryDialog").close();render();await VaultDialog.notice({title:"Saved",message:kind==="approval"?"Submitted for approval.":"Recurring schedule created.",variant:"success"});return;}
  const norm=v=>String(v||"").trim().toLowerCase(),refs=[j.upiId,j.utr].map(norm).filter(Boolean),fingerprint=x=>JSON.stringify([x.date,norm(x.description),x.lines.map(l=>[l.group,l.name,l.debit,l.credit]).sort()]);
  if(book.journals.some(x=>x.kind!=="reversal"&&(refs.some(r=>[x.upiId,x.utr].map(norm).includes(r))||fingerprint(x)===fingerprint(j)))&&!await VaultDialog.confirm({title:"Possible duplicate",message:"A matching reference or identical voucher was found.",confirmLabel:"Post anyway",variant:"danger"}))return;
  next.journals.push(j);
  }
  if(!E.validateBook(next))throw Error("Invalid or unbalanced entry, duplicate master, or settlement exceeds outstanding amount.");
  const s=settings();s.accountingBook={value:next};if(JSON.stringify(s).length>850000)throw Error("Workspace proof storage limit reached.");
- VaultCloud.storage.setItem("vaultSettings",JSON.stringify(s));if(!await VaultCloud.flush()){book=next;$("entryDialog").close();refreshSelectors();render();await VaultDialog.notice({title:"Cloud save pending",message:"Resolve the cloud save error before entering more records."});return;}
- book=next;$("entryDialog").close();refreshSelectors();render();await VaultDialog.notice({title:"Entry saved",message:"Accounting record successfully saved.",variant:"success"});
+ VaultCloud.storage.setItem("vaultSettings",JSON.stringify(s));if(!await VaultCloud.flush()){book=next;invalidateReports();$("entryDialog").close();refreshSelectors();render();await VaultDialog.notice({title:"Cloud save pending",message:"Resolve the cloud save error before entering more records."});return;}
+ book=next;invalidateReports();$("entryDialog").close();refreshSelectors();render();await VaultDialog.notice({title:"Entry saved",message:"Accounting record successfully saved.",variant:"success"});
  }catch(e){$("formError").textContent=e.message;}finally{busy=false;stopLoading();}}
 function refreshSelectors(){for(const [id,values] of [["fy",book.years.map(y=>[y,y+"-"+(y+1)])],["centre",book.centres.map(c=>[c,centreLabel(c)])]]){const el=$(id),old=el.value;el.innerHTML=option("",id==="fy"?"All years":"All centres")+values.map(([v,l])=>option(v,l)).join("");el.value=old;}}
 function exportCSV(){const safe=v=>'"'+String(v??"").replace(/^[=+\-@\t\r]/,"'$&").replaceAll('"','""')+'"';const csv=[...(balanceExportSummary.length?[["Balance sheet summary","Amount (₹)","Status"],...balanceExportSummary,[]]:[]),["Sl.No",...headers],...(VaultPreview.exportRows($("results"))||[]).map((r,i)=>[i+1,...Array.from(r.cells).slice(1,-1).map(c=>c.textContent)])].map(r=>r.map(safe).join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="VaultSphere-"+$("module").value+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-async function reverseVoucher(j){if(!VaultCloud.can("accounting"))return;if(!await VaultDialog.confirm({title:"Reverse voucher?",message:"Post an equal and opposite journal without deleting the original?",confirmLabel:"Reverse",variant:"danger"}))return;const next=structuredClone(book);next.journals.push({id:id(),kind:"reversal",link:j.id,date:today(),description:"Reversal: "+j.description.slice(0,280),party:j.party,centre:j.centre,reference:j.id,author:VaultCloud.username+(VaultCloud.isOwner?"-admin":"-sub-user"),createdAt:new Date().toISOString(),lines:j.lines.map(l=>({...l,debit:l.credit,credit:l.debit}))});if(!E.validateBook(next))return VaultDialog.notice({title:"Invalid reversal",message:"This voucher cannot be reversed."});const s=settings();s.accountingBook={value:next};VaultCloud.storage.setItem("vaultSettings",JSON.stringify(s));if(await VaultCloud.flush()){book=next;render();}else await VaultDialog.notice({title:"Cloud save pending",message:"Resolve the cloud save error before continuing."});}
-async function review(action,id){if(!VaultCloud.can("accounting"))return;if(!await VaultDialog.confirm({title:action==="run"?"Generate due requests?":action+" entry?",message:"This updates the server-managed workflow.",confirmLabel:"Continue"}))return;try{workflow=await VaultCloud.workflowAction({action,id});read();render();}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}}
+async function reverseVoucher(j){if(!VaultCloud.can("accounting"))return;if(!await VaultDialog.confirm({title:"Reverse voucher?",message:"Post an equal and opposite journal without deleting the original?",confirmLabel:"Reverse",variant:"danger"}))return;const next=structuredClone(book);next.journals.push({id:id(),kind:"reversal",link:j.id,date:today(),description:"Reversal: "+j.description.slice(0,280),party:j.party,centre:j.centre,reference:j.id,author:VaultCloud.username+(VaultCloud.isOwner?"-admin":"-sub-user"),createdAt:new Date().toISOString(),lines:j.lines.map(l=>({...l,debit:l.credit,credit:l.debit}))});if(!E.validateBook(next))return VaultDialog.notice({title:"Invalid reversal",message:"This voucher cannot be reversed."});const s=settings();s.accountingBook={value:next};VaultCloud.storage.setItem("vaultSettings",JSON.stringify(s));if(await VaultCloud.flush()){book=next;invalidateReports();render();}else await VaultDialog.notice({title:"Cloud save pending",message:"Resolve the cloud save error before continuing."});}
+async function review(action,id){if(!VaultCloud.can("accounting"))return;if(!await VaultDialog.confirm({title:action==="run"?"Generate due requests?":action+" entry?",message:"This updates the server-managed workflow.",confirmLabel:"Continue"}))return;try{workflow=await VaultCloud.workflowAction({action,id});read();workflowLoaded=true;render();}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}}
 async function init(){
  await VaultMasters.refreshVahan();read();
  const requested=new URLSearchParams(location.search).get("module");
