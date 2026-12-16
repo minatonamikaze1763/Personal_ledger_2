@@ -393,10 +393,15 @@ async function refreshSelectedModule(){
  if(busy)return;
  const button=$("refresh");button.disabled=true;reportLoading(true);
  try{
-  await VaultCloud.refreshState();
-  await VaultMasters.refreshVahan();
-  read();workflowLoaded=false;auditLoaded=false;
-  await loadSelectedModule(true);refreshSelectors();render();
+  const module=$("module").value;
+  if(["approvals","recurring","audit"].includes(module)){
+   await VaultCloud.refreshState();
+   await VaultMasters.refreshVahan();
+   read();workflowLoaded=false;auditLoaded=false;
+   await loadSelectedModule(true);refreshSelectors();render();
+  }else{
+   await fetchReportModule(module,true);
+  }
  }catch(e){await VaultDialog.notice({title:"Refresh unavailable",message:e.message});}
  finally{reportLoading(false);button.disabled=false;}
 }
