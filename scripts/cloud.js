@@ -253,22 +253,26 @@
   function authUI() {
     const overlay = document.createElement("div");
     overlay.id = "vault-auth-overlay";
-    overlay.innerHTML = `<div class="vault-auth-card"><div class="vault-auth-eyebrow">NEXT DIMENSION CUSTOMS</div><h1>Vault <span>Ledger</span></h1><p>Sign in to manage your finances securely.</p><form id="vault-auth-form"><label>Username<input required id="vault-username" autocomplete="username" minlength="3" maxlength="32" placeholder="Enter username"></label><label>Password<input required type="password" id="vault-password" autocomplete="current-password" minlength="12" placeholder="Enter password"></label><div id="vault-auth-error" role="alert"></div><button class="primary-button" id="vault-login-button" type="submit">Sign in</button><button class="vault-switch" type="button" id="vault-register-button">Create an account</button></form></div>`;
+    overlay.innerHTML = `<div class="vault-auth-card"><div class="vault-auth-eyebrow">NEXT DIMENSION CUSTOMS</div><h1>Vault <span>Ledger</span></h1><p>Sign in to manage your finances securely.</p><form id="vault-auth-form"><label>Username<input required id="vault-username" autocomplete="username" minlength="3" maxlength="32" placeholder="Enter username"></label><label>Password<input required type="password" id="vault-password" autocomplete="current-password" minlength="12" placeholder="Enter password"></label><div id="vault-auth-error" role="alert"></div><button class="primary-button" id="vault-login-button" type="submit"><span class="btn-text">Sign in</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button><button class="vault-switch" type="button" id="vault-register-button">Create an account</button></form></div>`;
     document.body.appendChild(overlay);
     for (const child of document.body.children) if (child !== overlay) child.inert = true;
     let registering = false;
-    overlay.querySelector("#vault-register-button").onclick = () => { registering = !registering; overlay.querySelector("#vault-login-button").textContent = registering ? "Create account" : "Sign in"; overlay.querySelector("#vault-register-button").textContent = registering ? "Already have an account? Sign in" : "Create an account"; };
+    const loginButton = overlay.querySelector("#vault-login-button");
+    const btnText = loginButton.querySelector(".btn-text");
+    const btnSpinner = loginButton.querySelector(".btn-spinner");
+    overlay.querySelector("#vault-register-button").onclick = () => { registering = !registering; btnText.textContent = registering ? "Create account" : "Sign in"; overlay.querySelector("#vault-register-button").textContent = registering ? "Already have an account? Sign in" : "Create an account"; };
     overlay.querySelector("#vault-auth-form").onsubmit = async event => {
       event.preventDefault();
       const username = overlay.querySelector("#vault-username").value.trim();
       const password = overlay.querySelector("#vault-password").value;
-      const button = overlay.querySelector("#vault-login-button");
-      button.disabled = true;
+      loginButton.disabled = true;
+      btnText.hidden = true;
+      btnSpinner.hidden = false;
       try {
-        if (registering) { await api("/register", "POST", { username, password }); registering = false; overlay.querySelector("#vault-login-button").textContent = "Sign in"; overlay.querySelector("#vault-register-button").textContent = "Create an account"; overlay.querySelector("#vault-auth-error").textContent = "Account created. Sign in now."; }
+        if (registering) { await api("/register", "POST", { username, password }); registering = false; btnText.textContent = "Sign in"; overlay.querySelector("#vault-register-button").textContent = "Create an account"; overlay.querySelector("#vault-auth-error").textContent = "Account created. Sign in now."; }
         else { const result = await api("/login", "POST", { username, password }); const expiresAt = Date.parse(result.expiresAt); if (!result.token || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new Error("Invalid session expiry"); activateSession({ token: result.token, expiresAt }, true); await load(); overlay.remove(); for (const child of document.body.children) child.inert = false; document.documentElement.classList.remove("vault-loading"); document.dispatchEvent(new Event("vault-ready")); }
       } catch (err) { clearSession(); overlay.querySelector("#vault-auth-error").textContent = err.message; }
-      finally { button.disabled = false; }
+      finally { loginButton.disabled = false; btnText.hidden = false; btnSpinner.hidden = true; }
     };
   }
   async function load() {

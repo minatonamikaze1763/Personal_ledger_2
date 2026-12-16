@@ -556,14 +556,103 @@ function editEntry(id) {
   hasUnsavedChanges = true;
 }
 
+async function reconcileHomeFromCloudState() {
+  if (!VaultCloud.ready) return;
+
+  // Preserve UI state before reconciliation
+  const savedScrollY = window.scrollY;
+  const savedFilterState = {
+    isUsingFilter,
+    globalFilterData: [...globalFilterData],
+    dateRange: document.getElementById("dateRange")?.value,
+    startDate: document.getElementById("startDate")?.value,
+    endDate: document.getElementById("endDate")?.value,
+    searchInput: document.getElementById("tableSearch")?.value,
+    filterColumn: document.getElementById("filterColumn")?.value,
+    filterValue: document.getElementById("filterValue")?.value,
+    pageSize: document.getElementById("pageSize")?.value,
+    currentPage: parseInt(document.getElementById("pageNumber")?.textContent || "1", 10)
+  };
+
+  // Reload ledger data from VaultCloud memory storage
+  const savedLedgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
+  const currentLedger = VaultCloud.storage.getItem(currentLedgerKey);
+  if (currentLedger) {
+    ledger = JSON.parse(currentLedger);
+  }
+
+  // Invalidate projection cache to force recomputation with updated accounting book
+  invalidateLedgerProjectionCache();
+
+  // Re-render transaction table with preserved filter state
+  isUsingFilter = savedFilterState.isUsingFilter;
+  globalFilterData = savedFilterState.globalFilterData;
+  if (savedFilterState.dateRange) document.getElementById("dateRange").value = savedFilterState.dateRange;
+  if (savedFilterState.startDate) document.getElementById("startDate").value = savedFilterState.startDate;
+  if (savedFilterState.endDate) document.getElementById("endDate").value = savedFilterState.endDate;
+  if (savedFilterState.searchInput) document.getElementById("tableSearch").value = savedFilterState.searchInput;
+  if (savedFilterState.filterColumn) document.getElementById("filterColumn").value = savedFilterState.filterColumn;
+  if (savedFilterState.filterValue) document.getElementById("filterValue").value = savedFilterState.filterValue;
+  if (savedFilterState.pageSize) document.getElementById("pageSize").value = savedFilterState.pageSize;
+
+  renderTable();
+  renderCharts(ledgerProjection());
+
+  // Refresh financial totals and account balances
+  buildFilterAccounts();
+  handleDateRangeChange();
+  updateLedgerSelect();
+
+  // Reconcile undo/redo history: remove deleted transaction from history stacks
+  if (lastState && lastState.transactions) {
+    const deletedTxnId = lastState.deletedTransactionId;
+    if (deletedTxnId) {
+      lastState.transactions = lastState.transactions.filter(tx => tx.id !== deletedTxnId);
+      if (redoState && redoState.transactions) {
+        redoState.transactions = redoState.transactions.filter(tx => tx.id !== deletedTxnId);
+      }
+    }
+  }
+
+  // Restore scroll position
+  window.scrollTo(0, savedScrollY);
+
+  // Restore pagination if applicable
+  if (savedFilterState.currentPage > 1) {
+    const pageInput = document.getElementById("pageNumber");
+    if (pageInput) {
+      pageInput.textContent = savedFilterState.currentPage;
+    }
+  }
+}
+
 async function deleteEntry(id, desc) {
   if (!VaultCloud.can("deleteTransactions")) return;
   // Search in both ledger and projected accounting entries
   const projected = ledgerProjection();
   const entry = projected.find(tx => tx.id === id) || ledger.find(tx => tx.id === id);
-  if (!entry) return;
+  if (!entry) {
+    await VaultDialog.notice({ title: "Transaction not found", message: "The selected transaction could not be located in the current ledger." });
+    return;
+  }
   const transactionId = VaultCloud.transactionId(entry);
-  if (!await VaultDialog.confirm({
+  if (!transactionId || !/^TRAN\d{7}$/.test(transactionId)) {
+    await VaultDialog.notice({ title: "Invalid transaction ID", message: "This transaction does not have a valid public ID. Please sync with NDC Cloud before deleting." });
+    return;
+  }
+
+  // For accounting-source transactions, show journal-specific confirmation
+  if (entry.accountingSource) {
+    const approved = await VaultDialog.confirm({
+      title: "Delete journal entry?",
+      message: "This will permanently delete the entire journal voucher and all associated accounting postings. This action cannot be undone.",
+      detail: transactionId + " · " + (entry.desc || ""),
+      confirmLabel: "Delete permanently",
+      variant: "danger",
+      icon: "fa-trash"
+    });
+    if (!approved) return;
+  } else if (!await VaultDialog.confirm({
     title: "Delete transaction?",
     message: "This will permanently remove the transaction from the ledger. This action cannot be undone.",
     detail: transactionId + " · " + (entry.desc || desc || ""),
@@ -571,9 +660,13 @@ async function deleteEntry(id, desc) {
     variant: "danger",
     icon: "fa-trash"
   })) return;
+
   try {
     await VaultCloud.deleteTransaction(transactionId);
-    location.reload();
+    // Track deleted transaction ID for undo/redo reconciliation
+    if (!lastState) lastState = { transactions: [] };
+    lastState.deletedTransactionId = transactionId;
+    await reconcileHomeFromCloudState();
   } catch (e) {
     await VaultDialog.notice({ title: "Deletion failed", message: e.message });
   }
@@ -1344,12 +1437,14 @@ function showLowBalancePlan(balance) {
 document.addEventListener("vault-ready", async function() {
   Object.assign(settings, loadSettingsValues());
   applySettings();
-  await VaultMasters.refreshVahan();
-  document.getElementById("txnBranch").replaceChildren(...VaultMasters.linkedBranchCentres().map(b=>new Option(b.label,b.value)));
+
+  // Initialize branch selector with cached data first (synchronous)
+  const cachedBranches = VaultMasters.linkedBranchCentres();
+  document.getElementById("txnBranch").replaceChildren(...cachedBranches.map(b=>new Option(b.label,b.value)));
   buildAccountSelector();
-  
+
   let savedLedgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
-  
+
   savedLedgers = [...new Set(savedLedgers)];
 
   // Ledger lifecycle is managed exclusively in Masters. An empty workspace remains empty.
@@ -1394,9 +1489,40 @@ document.addEventListener("vault-ready", async function() {
   if (reportTarget?.id) {
     // Check both ledger and projected accounting entries
     const projected = ledgerProjection();
-    const targetEntry = projected.find(tx => tx.id === reportTarget.id) || ledger.find(tx => tx.id === reportTarget.id);
+    let targetEntry = null;
+
+    // For accounting-source entries, use exact projected identity (id + accountingSource)
+    if (reportTarget.accountingSource) {
+      targetEntry = projected.find(tx =>
+        tx.id === reportTarget.id &&
+        tx.accountingSource === true &&
+        tx.accountingJournalId === reportTarget.accountingJournalId &&
+        tx.accountingLine === reportTarget.accountingLine
+      );
+      // Validate transactionId matches if provided
+      if (targetEntry && reportTarget.transactionId) {
+        const actualTxnId = VaultCloud.transactionId(targetEntry);
+        if (actualTxnId !== reportTarget.transactionId) {
+          targetEntry = null; // Identity mismatch - transaction may have been re-synced
+        }
+      }
+    } else {
+      // Legacy lookup for regular ledger entries
+      targetEntry = projected.find(tx => tx.id === reportTarget.id) || ledger.find(tx => tx.id === reportTarget.id);
+    }
+
     if (!targetEntry) void VaultDialog.notice({ title: "Transaction unavailable", message: "This transaction no longer exists in the selected ledger." });
     else if (reportTarget.action === "delete") deleteEntry(targetEntry.id, targetEntry.desc);
     else editEntry(targetEntry.id);
+  }
+
+  // Defer VAHAN sync to background - don't block Home page render
+  try {
+    await VaultMasters.refreshVahan();
+    // Update branch selector with fresh VAHAN data
+    const freshBranches = VaultMasters.linkedBranchCentres();
+    document.getElementById("txnBranch").replaceChildren(...freshBranches.map(b=>new Option(b.label,b.value)));
+  } catch (e) {
+    console.warn("VAHAN sync failed (non-blocking):", e.message);
   }
 });

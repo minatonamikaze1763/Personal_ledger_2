@@ -137,20 +137,80 @@
     return { label: "Print transaction", icon: "fa-print", run: () => VaultReceipt.open(ledger, tx) };
   }
   function transactionActions(ledger, tx) {
-    if(tx?.accountingSource)return [
-      {label:"View accounting posting",icon:"fa-eye",run:()=>details([
-        ["Transaction ID",VaultCloud.transactionId(tx)||"Pending sync"],
-        ["Ledger",ledger],["Date",tx.date],["Branch",window.VaultMasters?.branchLabel(tx.branch)||tx.branch||"HO"],
-        ["Account",tx.account],["Direction",tx.type==="income"?"Debit to bank/cash (received)":"Credit from bank/cash (paid)"],
-        ["Amount",Number(tx.amount).toFixed(2)],["Description",tx.desc],
-        ["Finance",tx.financeAccount||"—"],["Customer",(()=>{const c=window.VaultMasters?.linkedCustomers().find(c=>c.id===tx.customerAccount);return c?c.id+" – "+c.name:tx.customerAccount||"—";})()],
-        ["Bank UTR",tx.utr||"—"],["Recorded by",tx.entryByUser||"—"],
-        ["Source","Accounting journal · read-only projection; no duplicate ledger transaction"]
-      ])},
-      {label:"Open accounting journal",icon:"fa-book",run:()=>location.assign((location.pathname.includes("/Routes/")?"accounting.html":"Routes/accounting.html")+"?module=journal&query="+encodeURIComponent(tx.accountingJournalId))},
-      ...(VaultCloud.can("editTransactions") ? [{ label: "Edit transaction", icon: "fa-pen", run: () => openLedger(ledger, tx.accountingJournalId, "edit") }] : []),
-      ...(VaultCloud.can("deleteTransactions") ? [{ label: "Delete transaction", icon: "fa-trash", danger: true, run: () => openLedger(ledger, tx.accountingJournalId, "delete") }] : [])
-    ];
+    if (tx?.accountingSource) {
+      const isHomePage = location.pathname.endsWith("index.html") || location.pathname.endsWith("/");
+      const projectedId = tx.id; // e.g., "accounting:journalId:lineIndex"
+      const transactionId = VaultCloud.transactionId(tx);
+      return [
+        {label:"View accounting posting",icon:"fa-eye",run:()=>details([
+          ["Transaction ID",transactionId||"Pending sync"],
+          ["Ledger",ledger],["Date",tx.date],["Branch",window.VaultMasters?.branchLabel(tx.branch)||tx.branch||"HO"],
+          ["Account",tx.account],["Direction",tx.type==="income"?"Debit to bank/cash (received)":"Credit from bank/cash (paid)"],
+          ["Amount",Number(tx.amount).toFixed(2)],["Description",tx.desc],
+          ["Finance",tx.financeAccount||"—"],["Customer",(()=>{const c=window.VaultMasters?.linkedCustomers().find(c=>c.id===tx.customerAccount);return c?c.id+" – "+c.name:tx.customerAccount||"—";})()],
+          ["Bank UTR",tx.utr||"—"],["Recorded by",tx.entryByUser||"—"],
+          ["Source","Accounting journal · read-only projection; no duplicate ledger transaction"]
+        ])},
+        {label:"Open accounting journal",icon:"fa-book",run:()=>location.assign((location.pathname.includes("/Routes/")?"accounting.html":"Routes/accounting.html")+"?module=journal&query="+encodeURIComponent(tx.accountingJournalId))},
+        ...(VaultCloud.can("editTransactions") ? [{
+          label: "Edit transaction",
+          icon: "fa-pen",
+          run: () => {
+            if (isHomePage) {
+              // On Home page: accounting journal entries are read-only
+              VaultDialog.notice({ title: "Edit not available", message: "Accounting journal entries cannot be edited from the home ledger. Use the Accounting workspace to modify journal vouchers." });
+            } else {
+              // From reports: navigate to Home with edit action
+              openLedger(ledger, projectedId, "edit");
+            }
+          }
+        }] : []),
+        ...(VaultCloud.can("deleteTransactions") ? [{
+          label: "Delete transaction",
+          icon: "fa-trash",
+          danger: true,
+          run: async () => {
+            if (isHomePage && transactionId) {
+              // On Home page: invoke local delete handler directly with projected identity
+              const deleteHandler = window.deleteEntry || (window.VaultPreview && window.VaultPreview.deleteEntry);
+              if (deleteHandler) {
+                deleteHandler(projectedId, tx.desc);
+              } else {
+                // Fallback: store full identity for vault-ready handler
+                const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ledger));
+                const ledgerKey = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+                sessionStorage.setItem("vault-report-target", JSON.stringify({
+                  ledgerKey,
+                  id: projectedId,
+                  action: "delete",
+                  accountingSource: true,
+                  accountingJournalId: tx.accountingJournalId,
+                  accountingLine: tx.accountingLine,
+                  transactionId: transactionId
+                }));
+                location.assign("../index.html");
+              }
+            } else if (transactionId) {
+              // From reports: navigate to Home with full identity
+              const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ledger));
+              const ledgerKey = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+              sessionStorage.setItem("vault-report-target", JSON.stringify({
+                ledgerKey,
+                id: projectedId,
+                action: "delete",
+                accountingSource: true,
+                accountingJournalId: tx.accountingJournalId,
+                accountingLine: tx.accountingLine,
+                transactionId: transactionId
+              }));
+              location.assign("../index.html");
+            } else {
+              VaultDialog.notice({ title: "Invalid transaction ID", message: "This transaction does not have a valid public ID. Please sync with NDC Cloud before deleting." });
+            }
+          }
+        }] : [])
+      ];
+    }
     return [
       { label: "View details", icon: "fa-eye", run: () => details([
         ["Transaction ID", VaultCloud.transactionId(tx) || "Pending"], ["Ledger", ledger],
