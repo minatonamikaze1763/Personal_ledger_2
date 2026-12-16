@@ -47,7 +47,6 @@ html.vault-loading::after { content:"VaultSphere · Loading workspace…"; posit
   position: absolute;
   inset: 0;
   background: rgba(12, 12, 12, 0.85);
-  backdrop-filter: blur(2px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -152,6 +151,7 @@ button.primary,.submit,.report-btn.primary,#vault-login-button,#saveProfile { co
 
 /* Scoped loading spinner inside buttons */
 .btn-spinner { display:inline-flex; align-items:center; justify-content:center; }
+.btn-spinner[hidden], .btn-text[hidden] { display:none !important; }
 .btn-spinner i { animation:vault-spin .8s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
   .btn-spinner i { animation:none !important; }

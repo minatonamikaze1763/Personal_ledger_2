@@ -1,5 +1,5 @@
 document.addEventListener("vault-ready", async () => {
-  await VaultMasters.refreshVahan();
+  void VaultMasters.refreshVahan();
   const includeSelect = document.getElementById("includeLedgers");
   const excludeSelect = document.getElementById("excludeLedgers");
   const modeRadios = document.querySelectorAll("input[name='ledgerMode']");

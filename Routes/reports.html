@@ -22,17 +22,17 @@
   <meta name="twitter:image" content="https://vaultsphere.nextdimensioncustoms.in/logo.png" />
   <link rel="icon" type="image/png" sizes="512x512" href="../logo.png?v=20261207-vaultsphere" />
   <link rel="apple-touch-icon" href="../logo.png?v=20261207-vaultsphere" />
-  <script src="../scripts/cloud.js?v=20261216-perf-fixes" defer></script>
+  <script src="../scripts/cloud.js?v=20261216-recovery2" defer></script>
 
-  <link rel="stylesheet" href="../styles/style.css?v=20261216-totals-row" />
+  <link rel="stylesheet" href="../styles/style.css?v=20261216-recovery2" />
   <link rel="stylesheet" href="../styles/reports.css?v=20261207-preview" />
   <!-- Font Awesome for Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
   <script src="../scripts/ledger-view.js?v=20261216-projected-bank-ledgers"></script>
-  <script src="../scripts/account-masters.js?v=20261216-linked-branches"></script>
-  <script src="../scripts/report-preview.js?v=20261216-perf-fixes"></script>
+  <script src="../scripts/account-masters.js?v=20261216-recovery2"></script>
+  <script src="../scripts/report-preview.js?v=20261216-recovery2"></script>
   <script src="../scripts/dialogs.js?v=20261207-receipt2"></script>
   <script src="../vendor/qrcode-generator.js?v=20261207-receipt2"></script>
   <script src="../vendor/receipt-fonts.js?v=20261207-receipt2"></script>
@@ -299,6 +299,11 @@ document.addEventListener("vault-ready", () => {
       wrapper.append(table); section.append(title,summary,wrapper); results.append(section);
       const preview = VaultPreview.mount(table);
       table.tBodies[0].replaceChildren();
+      const openingRow = table.tBodies[0].insertRow();
+      openingRow.dataset.previewPinned = "true";
+      openingRow.insertCell().setAttribute("data-preview-number", "");
+      ["—", start.value, "Balance Diff", "", "Opening Balance", "—", "—", "—", money(opening), "", "", ""].forEach(value => { openingRow.insertCell().textContent = value; });
+      VaultPreview.actionCell(openingRow, []);
       rows.forEach(tx => {
         const isDebit = tx.type === "expense", isCredit = tx.type === "income";
         if (isDebit) debit += amount(tx);
@@ -476,7 +481,7 @@ document.addEventListener("vault-ready", () => {
 
 </main>
 <script src="../scripts/navigation.js?v=20261207-checkboxes" defer></script>
-  <script src="../scripts/reports.js?v=20261216-unified-ledgers"></script>
+  <script src="../scripts/reports.js?v=20261216-recovery2"></script>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>

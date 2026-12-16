@@ -302,18 +302,7 @@ function openClosing(preselected=null){
 }
 function entryLoading(form, button, message) {
   VaultCloud.setFormLoading(form, true);
-  // Override the submit button text for custom message
-  const submitBtn = form.querySelector('button[type="submit"]');
-  if (submitBtn && message) {
-    submitBtn.textContent = message;
-  }
-  return () => {
-    VaultCloud.setFormLoading(form, false);
-    // Restore original button text
-    if (submitBtn && submitBtn.dataset.originalText) {
-      submitBtn.textContent = submitBtn.dataset.originalText;
-    }
-  };
+  return () => VaultCloud.setFormLoading(form, false);
 }
 async function saveClosing(event){
  event.preventDefault();

@@ -163,33 +163,29 @@ function getSetting(key, fallback) {
         }
       }
 
-      const transferResult = result.transferResult;
-      if (transferResult) {
-        const { transactionOut, transactionIn } = transferResult;
-        await VaultDialog.notice({
-          title: "Transfer completed",
-          message: `Transferred ${amount} (${acc}) from ${from} to ${to}.`,
-          detail: `Debit ID: ${transactionOut.id || "Pending"}\nCredit ID: ${transactionIn.id || "Pending"}`,
-          variant: "success"
-        });
-      } else {
-        await VaultDialog.notice({title:"Transfer completed",message:`Transferred ${amount} (${acc}) from ${from} to ${to}.`,variant:"success"});
-      }
-
       mark("ui-update");
-      // Reset form and refresh on success (view() already called in createTransfer)
+      // Reconcile the authoritative balances before waiting for the user to dismiss a dialog.
       transferForm.reset();
       populateAccounts();
       populateDropdowns();
       refreshLedgerTable();
       setToday();
+      VaultCloud.setFormLoading(transferForm, false);
 
       mark("complete");
       console.log("[Transfer UI Performance]", {
         uiUpdate: perf.marks["ui-update"] - perf.marks["api-response"],
         total: perf.marks.complete - perf.start
       });
+      const transferResult = result.transferResult;
+      await VaultDialog.notice({
+        title: "Transfer completed",
+        message: `Transferred ${amount} (${acc}) from ${from} to ${to}.`,
+        ...(transferResult ? { detail: `Debit ID: ${transferResult.transactionOut.id || "Pending"}\nCredit ID: ${transferResult.transactionIn.id || "Pending"}` } : {}),
+        variant: "success"
+      });
     } catch (error) {
+      VaultCloud.setFormLoading(transferForm, false);
       console.error("Transfer failed:", error);
       await VaultDialog.notice({title:"Transfer failed",message: error.message || "Failed to complete transfer. Please try again.",variant:"error"});
     } finally {
@@ -218,4 +214,5 @@ function getSetting(key, fallback) {
   });
   
   
+
 

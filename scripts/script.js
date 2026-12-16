@@ -264,7 +264,7 @@ ${ entry.type === 'income' ? '+' + entry.amount.toFixed(2) : '-' }
   renderBudgetPlan();
 }
 */
-function renderTable(displayData = ledger, showRecurringOnly = false, fullProjectedData = null) {
+function renderTable(displayData = ledgerProjection(), showRecurringOnly = false, fullProjectedData = ledgerProjection(), preservePage = false) {
   const table = document.getElementById("tableBody");
   const balanceDiv = document.getElementById("balance");
 
@@ -288,31 +288,26 @@ function renderTable(displayData = ledger, showRecurringOnly = false, fullProjec
   );
 
   // Use full projected data for opening balance calculation (defaults to displayData if not provided)
-  const fullData = fullProjectedData ? [...fullProjectedData].sort((a, b) => new Date(a.date) - new Date(b.date)) : displayData;
+  const fullData = fullProjectedData;
 
   // ===== OPENING BALANCE INJECTION =====
   // Calculate opening balance from transactions strictly before the selected period's start date
   // Use the date range filter inputs to determine the period start date
   const startDateInput = document.getElementById("startDate");
-  const endDateInput = document.getElementById("endDate");
-  const periodStartDate = startDateInput?.value ? new Date(startDateInput.value) : null;
+  const periodStartDate = startDateInput?.value;
+  const selectedAccount = document.getElementById("filter-accounts").value;
 
-  if (periodStartDate && fullData.length > 0) {
-    const beforeRange = fullData.filter(
-      txn => new Date(txn.date) < periodStartDate
-    );
-
-    if (beforeRange.length > 0) {
-      openingBalance = getClosingBalance(beforeRange);
+  if (periodStartDate && currentLedgerKey) {
+    const beforeRange = fullData.filter(txn => txn.date < periodStartDate && (!selectedAccount || txn.account === selectedAccount));
+    openingBalance = getClosingBalance(beforeRange);
 
       displayData.unshift({
-        date: periodStartDate.toISOString().split("T")[0],
+        date: periodStartDate,
         type: "opening",
         desc: "Opening Balance",
         amount: openingBalance,
         account: "Balance Diff"
       });
-    }
   }
   
   // ===== RECURRING =====
@@ -387,7 +382,7 @@ function renderTable(displayData = ledger, showRecurringOnly = false, fullProjec
     table.appendChild(row);
   });
   
-  preview.capture();
+  preview.capture({ preservePage });
   // ===== SUMMARY UI =====
   openingBalanceSpan.textContent = openingBalance.toFixed(2);
   totalIncomeSpan.textContent = totalIncome.toFixed(2);
@@ -398,7 +393,6 @@ function renderTable(displayData = ledger, showRecurringOnly = false, fullProjec
   
   updateWealthLight(totalIncome, totalExpense);
   showLowBalancePlan(balance);
-  refreshReports();
   renderBudgetPlan();
 }
 
@@ -407,7 +401,7 @@ function getRecurringIndices(data) {
 
   // Build a map of keys from the full ledger projection (desc + amount)
   ledgerProjection().forEach(entry => {
-    const key = `${entry.desc.toLowerCase()}-${entry.amount}`;
+    const key = `${String(entry.desc || "").toLowerCase()}-${entry.amount}`;
     if (!ledgerKeyMap[key]) ledgerKeyMap[key] = 0;
     ledgerKeyMap[key]++;
   });
@@ -415,7 +409,7 @@ function getRecurringIndices(data) {
   // Now mark indices in the current display data if the key appears more than once
   const recurring = new Set();
   data.forEach((entry, index) => {
-    const key = `${entry.desc.toLowerCase()}-${entry.amount}`;
+    const key = `${String(entry.desc || "").toLowerCase()}-${entry.amount}`;
     if (ledgerKeyMap[key] > 1) {
       recurring.add(index);
     }
@@ -432,6 +426,7 @@ function setDeafults() {
 
 document.getElementById("entryForm").addEventListener("submit", async function(e) {
   e.preventDefault();
+  if (e.target.dataset.loading === "true" || deletionInProgress) return;
   if (!VaultCloud.can(editingId !== null ? "editTransactions" : "entries")) return VaultDialog.notice({title:"Permission denied",message:"This sub ID does not have permission for this transaction action."});
   if (!VaultCloud.ready || !currentLedgerKey) return VaultDialog.notice({title:"No ledger selected",message:"Create a ledger in Masters before posting transactions."});
   const account = document.getElementById("account").value;
@@ -481,23 +476,27 @@ document.getElementById("entryForm").addEventListener("submit", async function(e
       if (!transactionId || !/^TRAN\d{7}$/.test(transactionId)) {
         throw new Error("This transaction does not have a valid public ID. Please sync with NDC Cloud before editing.");
       }
-      await VaultCloud.editTransaction(transactionId, payload);
+      await VaultCloud.editTransaction(transactionId, { ...payload, amount });
       editingId = null;
     } else {
       // Create new transaction via focused API
       await VaultCloud.createTransaction(payload);
     }
 
+    ledger = JSON.parse(VaultCloud.storage.getItem(currentLedgerKey) || "[]");
+    invalidateLedgerProjectionCache();
     document.getElementById("type").disabled = false;
     form.reset();
     updateEntryFormAccess();
     buildAccountSelector();
     setDeafults();
-    clearFilters();
+    buildFilterAccounts();
+    applyFilters(true);
   } catch (error) {
     await VaultDialog.notice({ title: editingId !== null ? "Edit failed" : "Transaction failed", message: error.message });
   } finally {
     VaultCloud.setFormLoading(form, false);
+    updateEntryFormAccess();
   }
 });
 
@@ -602,8 +601,7 @@ function editEntry(id) {
   document.getElementById("type").disabled = Boolean(entry.transactionType);
   focusInput();
 
-  // Save state
-  saveToLocalStorage();
+  // Capture undo state without writing during an edit preview.
   saveLastState();
   renderCharts(ledgerProjection());
   transactions.push(1);
@@ -649,42 +647,21 @@ async function reconcileHomeFromCloudState() {
   if (savedFilterState.filterValue) document.getElementById("filterValue").value = savedFilterState.filterValue;
   if (savedFilterState.pageSize) document.getElementById("pageSize").value = savedFilterState.pageSize;
 
-  renderTable();
-  renderCharts(ledgerProjection());
-
-  // Refresh financial totals and account balances
   buildFilterAccounts();
-  handleDateRangeChange();
-  updateLedgerSelect();
-
-  // Reconcile undo/redo history: remove deleted transaction from history stacks
-  if (lastState && lastState.transactions) {
-    const deletedTxnId = lastState.deletedTransactionId;
-    if (deletedTxnId) {
-      lastState.transactions = lastState.transactions.filter(tx => tx.id !== deletedTxnId);
-      if (redoState && redoState.transactions) {
-        redoState.transactions = redoState.transactions.filter(tx => tx.id !== deletedTxnId);
-      }
-    }
-  }
+  updateLedgerSelect(false);
+  applyFilters(true);
 
   // Restore scroll position
   window.scrollTo(0, savedScrollY);
 
-  // Restore pagination if applicable
-  if (savedFilterState.currentPage > 1) {
-    const pageInput = document.getElementById("pageNumber");
-    if (pageInput) {
-      pageInput.textContent = savedFilterState.currentPage;
-    }
-  }
+
 }
 
 async function deleteEntry(id, desc) {
   if (!VaultCloud.can("deleteTransactions")) return;
 
   // Mutation guard: prevent concurrent deletions
-  if (deletionInProgress) return;
+  if (deletionInProgress || document.getElementById("entryForm").dataset.loading === "true") return;
   deletionInProgress = true;
 
   // Search in both ledger and projected accounting entries
@@ -723,18 +700,21 @@ async function deleteEntry(id, desc) {
       return;
     }
 
-    const table = document.querySelector("#ledgerTable");
+    const table = document.querySelector("#ledgerTransactionTable");
     VaultCloud.setTableLoading(table, true, "Deleting receivable/payable…");
-
+    let committed = false, failure;
     try {
       await VaultCloud.deleteJournal(journalId);
+      committed = true;
+      lastState = redoState = null;
       await reconcileHomeFromCloudState();
     } catch (error) {
-      await VaultDialog.notice({ title: "Deletion failed", message: error.message });
+      failure = error;
     } finally {
       VaultCloud.setTableLoading(table, false);
       deletionInProgress = false;
     }
+    if (failure) await VaultDialog.notice({ title: committed ? "Deletion completed; refresh needed" : "Deletion failed", message: failure.message });
     return;
   }
 
@@ -785,9 +765,8 @@ async function deleteEntry(id, desc) {
     await VaultCloud.deleteTransaction(transactionId);
     serverDeletionSucceeded = true;
 
-    // Track deleted transaction ID for undo/redo reconciliation
-    if (!lastState) lastState = { transactions: [] };
-    lastState.deletedTransactionId = transactionId;
+    // Deletion is irreversible; do not allow stale undo snapshots to restore it.
+    lastState = redoState = null;
 
     await reconcileHomeFromCloudState();
 
@@ -940,7 +919,7 @@ function handleDateRangeChange(applyFiltersImmediately = true) {
   if (applyFiltersImmediately !== false) applyFilters();
 }
 
-function applyFilters() {
+function applyFilters(preservePage = false) {
   isUsingFilter = true;
   
   const desc = document.getElementById('searchDesc').value.toLowerCase();
@@ -951,7 +930,8 @@ function applyFilters() {
   const maxAmount = parseFloat(document.getElementById('maxAmount').value);
   const selectedAccount = document.getElementById('filter-accounts').value;
   
-  const filtered = ledgerProjection().filter(entry => {
+  const fullProjected = ledgerProjection();
+  const filtered = fullProjected.filter(entry => {
     const matchesDesc = desc ? String(entry.desc || '').toLowerCase().includes(desc) || VaultCloud.transactionId(entry).toLowerCase().includes(desc) : true;
     const matchesType = type ? entry.type === type : true;
     const matchesStart = startDate ? entry.date >= startDate : true;
@@ -972,8 +952,7 @@ function applyFilters() {
   });
   
   globalFilterData = filtered;
-  const fullProjected = ledgerProjection();
-  renderTable(filtered, false, fullProjected);
+  renderTable(filtered, false, fullProjected, preservePage === true);
   renderCharts(filtered);
   renderReports(filtered);
   renderAdvancedReports(filtered);
@@ -992,8 +971,8 @@ function clearFilters() {
   
   const dateRange = document.getElementById("dateRange");
   dateRange.value = getSetting("defaultFilter", "thisMonth");
-  handleDateRangeChange();
-  refreshReports();
+  handleDateRangeChange(false);
+  applyFilters();
 }
 
 function saveToLocalStorage() {
@@ -1013,7 +992,6 @@ function restoreHistory(snapshot) {
   for (const [name, data] of snapshot) VaultCloud.storage.setItem(name, data);
   ledger = JSON.parse(VaultCloud.storage.getItem(currentLedgerKey) || "[]");
   invalidateLedgerProjectionCache();
-  renderTable();
   applyFilters();
 }
 function saveLastState() {
@@ -1244,9 +1222,9 @@ function updateEntryFormAccess() {
   form.hidden = !VaultCloud.can(editingId !== null ? "editTransactions" : "entries");
   for (const control of form.elements) control.disabled = !allowed;
   const submit = form.querySelector('button[type="submit"]');
-  submit.innerHTML = editingId !== null ? '<i class="fa-solid fa-pen" aria-hidden="true"></i> Save changes' : '<i class="fa-solid fa-plus" aria-hidden="true"></i> Add entry';
+  submit.innerHTML = `<span class="btn-text">${editingId !== null ? '<i class="fa-solid fa-pen" aria-hidden="true"></i> Save changes' : '<i class="fa-solid fa-plus" aria-hidden="true"></i> Add entry'}</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i></span>`;
 }
-function updateLedgerSelect() {
+function updateLedgerSelect(resetFilters = true) {
   const select = document.getElementById("ledgerSelect");
   const ledgers = [...new Set(JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]"))].sort((a,b) => a.localeCompare(b));
   select.replaceChildren();
@@ -1256,7 +1234,7 @@ function updateLedgerSelect() {
   select.disabled = !ledgers.length;
   document.getElementById("noLedgerMessage").hidden = !!ledgers.length;
   updateEntryFormAccess();
-  clearFilters();
+  if (resetFilters) clearFilters();
 }
 // 📥 Change selected ledger
 document.getElementById("ledgerSelect").addEventListener("change", function(e) {
@@ -1271,9 +1249,8 @@ document.getElementById("ledgerSelect").addEventListener("change", function(e) {
   lastState = redoState = null;
   invalidateLedgerProjectionCache();
 
-  renderTable();
+  buildFilterAccounts();
   applyFilters();
-  renderCharts(ledgerProjection());
 });
 
 function applySettings() {
@@ -1479,8 +1456,6 @@ function updateSpecialInsights(data = ledgerProjection()) {
 
 // Auto-update on changes
 function refreshReports() {
-  setToday();
-  saveToLocalStorage();
   renderCharts();
   renderReports();
   renderAdvancedReports();
@@ -1620,7 +1595,7 @@ document.addEventListener("vault-ready", async function() {
 
   setToday();
   setDeafults()
-  updateLedgerSelect();
+  updateLedgerSelect(false);
   if (!VaultCloud.can("settings")) document.querySelectorAll(".dashboard-profile-edit").forEach(el => { el.hidden = true; });
   if (!VaultCloud.can("entries")) {
     document.getElementById("scrollTopBtn").hidden = true;
@@ -1635,10 +1610,9 @@ document.addEventListener("vault-ready", async function() {
 
   // Consolidate initial rendering - batch DOM operations
   requestAnimationFrame(() => {
-    renderTable(projected, false, projected);
-    renderCharts(projected);
     buildFilterAccounts();
     handleDateRangeChange(false);
+    applyFilters();
 
     // Handle report target navigation after initial render
     if (reportTarget?.id) {
@@ -1669,7 +1643,10 @@ document.addEventListener("vault-ready", async function() {
   try {
     await VaultMasters.refreshVahan();
     const freshBranches = VaultMasters.linkedBranchCentres();
-    document.getElementById("txnBranch").replaceChildren(...freshBranches.map(b=>new Option(b.label,b.value)));
+    const branch = document.getElementById("txnBranch");
+    const selectedBranch = branch.value;
+    branch.replaceChildren(...freshBranches.map(b=>new Option(b.label,b.value)));
+    if ([...branch.options].some(o => o.value === selectedBranch)) branch.value = selectedBranch;
   } catch (e) {
     console.warn("VAHAN sync failed (non-blocking):", e.message);
   }

@@ -386,9 +386,9 @@
     function refilter() {
       refreshIds(cache);
       const q = input.value.trim().toLowerCase();
-      matched = cache.filter(row => !q || Array.from(row.cells).some(cell => !cell.classList.contains("actions") && !cell.hasAttribute("data-preview-number") && cell.textContent.toLowerCase().includes(q)));
+      matched = cache.filter(row => row.dataset.previewPinned === "true" || !q || Array.from(row.cells).some(cell => !cell.classList.contains("actions") && !cell.hasAttribute("data-preview-number") && cell.textContent.toLowerCase().includes(q)));
       const term = filter.value.trim().toLowerCase();
-      if (term) matched = matched.filter(row => column.value === "" ? Array.from(row.cells).some(cell => !cell.classList.contains("actions") && !cell.hasAttribute("data-preview-number") && cell.textContent.toLowerCase().includes(term)) : (row.cells[Number(column.value)]?.textContent.toLowerCase() || "").includes(term));
+      if (term) matched = matched.filter(row => row.dataset.previewPinned === "true" || (column.value === "" ? Array.from(row.cells).some(cell => !cell.classList.contains("actions") && !cell.hasAttribute("data-preview-number") && cell.textContent.toLowerCase().includes(term)) : (row.cells[Number(column.value)]?.textContent.toLowerCase() || "").includes(term)));
       if (sortIndex !== -1) matched.sort(compareRows);
       matched.forEach((row,index) => { const cell = row.querySelector("[data-preview-number]"); if (cell) cell.textContent = String(index + 1); });
       updateTotals();
@@ -423,7 +423,7 @@
     filter.addEventListener("input", applyFilters);
     clear.addEventListener("click", () => { input.value = ""; filter.value = ""; column.value = ""; applyFilters(); });
     const api = {
-      capture() { prepareHeaders(); cache = Array.from(body.rows).filter(row => !row.querySelector(".preview-empty"));sourceOrder.clear();cache.forEach((row,i)=>sourceOrder.set(row,i)); page = 1; refilter(); render(); },
+      capture({ preservePage = false } = {}) { prepareHeaders(); cache = Array.from(body.rows).filter(row => !row.querySelector(".preview-empty"));sourceOrder.clear();cache.forEach((row,i)=>sourceOrder.set(row,i)); if (!preservePage) page = 1; refilter(); render(); },
       exportRows() { refilter(); return matched.slice(); }
     };
     previews.set(table, api);

@@ -141,12 +141,24 @@
   };
   async function api(path, method = "GET", body, options = {}) {
     const start = performance.now();
-    const response = await fetch(API + path, { method, headers: { "Content-Type": "application/json", ...(token() ? { Authorization: "Bearer " + token() } : {}) }, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store", signal: options.signal });
+    const signal = (method === "GET" || path === "/bootstrap")
+      ? (options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000))
+      : options.signal;
+    const response = await fetch(API + path, { method, headers: { "Content-Type": "application/json", ...(token() ? { Authorization: "Bearer " + token() } : {}) }, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store", signal });
     const fetchTime = performance.now() - start;
     const parseStart = performance.now();
-    const result = await response.json().catch(() => ({}));
+    let result;
+    try { result = await response.json(); }
+    catch (error) {
+      if (response.ok) throw new Error("Invalid server response. Please retry.");
+      result = {};
+    }
     const parseTime = performance.now() - parseStart;
-    if (!response.ok) throw new Error(result.error || "Request failed (" + response.status + ")");
+    if (!response.ok) {
+      const error = new Error(result.error || "Request failed (" + response.status + ")");
+      error.status = response.status;
+      throw error;
+    }
     // Attach performance metadata if available from server
     if (result._perf) result._perf.clientFetch = fetchTime, result._perf.clientParse = parseTime;
     const serverTiming = response.headers.get("Server-Timing");
@@ -182,46 +194,38 @@
     ready = true;
   }
 
-  /**
-   * Incremental view update for focused mutations.
-   * Only updates affected ledger data, transactionIds, and entryByUsers.
-   * Preserves unchanged state for better performance.
-   */
-  function updateView(snapshot, options = {}) {
-    const { affectedLedgers = [], transactionIds = [], entryByUsers = [] } = options;
-    suspended = true;
-
-    // Update ledgers array if changed
-    if (snapshot.ledgers && JSON.stringify(snapshot.ledgers) !== state.ledgers) {
-      state.ledgers = JSON.stringify(snapshot.ledgers);
+  function updateView(snapshot) {
+    if (!Array.isArray(snapshot.ledgers) || !snapshot.data || !Number.isSafeInteger(snapshot.revision)) {
+      throw new Error("The server did not return a valid workspace. Retry the same operation to reconcile.");
     }
-
-    // Update only affected ledger data
-    for (const name of affectedLedgers.length ? affectedLedgers : (snapshot.ledgers || [])) {
-      const entries = (snapshot.data || {})[name] || [];
-      // Update assignedNumbers and assignedAuthors for new/changed entries
-      for (const entry of entries) {
-        if (validTransactionId(entry.transactionId)) assignedNumbers.set(transactionIdentity(entry), entry.transactionId);
-        if (validAuthor(entry.entryByUser)) assignedAuthors.set(transactionIdentity(entry), entry.entryByUser);
-      }
-      state[name] = JSON.stringify(entries);
-    }
-
-    // Update transactionIds and entryByUsers incrementally
-    if (transactionIds.length) applyAssignments(transactionIds, []);
-    if (entryByUsers.length) applyAssignments([], entryByUsers);
-
-    // Update other state fields if provided
-    if (snapshot.currentLedgerKey) state.currentLedgerKey = snapshot.currentLedgerKey;
-    if (snapshot.settings) state.vaultSettings = JSON.stringify(snapshot.settings);
-    if (snapshot.lastSelectedAccount) state.lastSelectedAccount = snapshot.lastSelectedAccount;
-
-    suspended = false;
-    revision = snapshot.revision || revision;
-    ready = true;
-
-    // Refresh visible transaction ID cells
-    refreshTransactionCells(document);
+    if (snapshot.revision < revision) throw new Error("Workspace changed. Refresh before continuing.");
+    const selectedLedger = state.currentLedgerKey;
+    const selectedAccount = state.lastSelectedAccount;
+    view(snapshot);
+    if (snapshot.ledgers.includes(selectedLedger)) state.currentLedgerKey = selectedLedger;
+    if (selectedAccount !== undefined) state.lastSelectedAccount = selectedAccount;
+  }
+  // Keep a mutation ID for retries of the same submission after transport failures.
+  const retryMutations = new Map();
+  let focusedMutationInProgress = false;
+  async function createFocused(path, payload) {
+    if (!ready) throw new Error("Workspace not loaded.");
+    if (focusedMutationInProgress) throw new Error("Another transaction is being saved.");
+    focusedMutationInProgress = true;
+    const key = path + JSON.stringify(payload);
+    const mutationId = retryMutations.get(key) || crypto.randomUUID();
+    try {
+      if (!await flush()) throw new Error("Resolve pending cloud saves first.");
+      retryMutations.set(key, mutationId);
+      const result = await api(path, "POST", { ...payload, revision, mutationId });
+      updateView(result);
+      retryMutations.delete(key);
+      return result;
+    } catch (error) {
+      // Explicit input/permission rejection is definitive; network and server errors may have committed.
+      if ([400, 401, 403, 404, 413, 422].includes(error.status)) retryMutations.delete(key);
+      throw error;
+    } finally { focusedMutationInProgress = false; }
   }
   function snapshot() {
     const names = parse(state.ledgers, []);
@@ -324,14 +328,14 @@
           const result = await api("/bootstrap", "POST", { username, password });
           const expiresAt = Date.parse(result.expiresAt);
           if (!result.token || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new Error("Invalid session expiry");
+          if (typeof result.access?.isOwner !== "boolean" || !result.access?.permissions || !Array.isArray(result.state?.ledgers) || !result.state?.data) throw new Error("Invalid workspace response. Please retry sign-in.");
           activateSession({ token: result.token, expiresAt }, true);
           // Apply bootstrap result directly
           access = result.access;
           view({ ...result.state, revision: result.revision, transactionIds: result.transactionIds, entryByUsers: result.entryByUsers });
           // Handle legacy import for owners with empty cloud workspace
-          const old = legacySnapshot();
-          const oldHasData = old.ledgers.some(name => (old.data[name] || []).length);
-          if (access.isOwner && result.revision === 0 && oldHasData) {
+          const old = access.isOwner && result.revision === 0 ? legacySnapshot() : null;
+          if (old?.ledgers.some(name => (old.data[name] || []).length)) {
             const approve = await VaultDialog.confirm({
               title: "Import existing browser ledgers?",
               message: "Existing ledger records were found on this device. Import them into your signed-in NDC Cloud account?",
@@ -359,9 +363,8 @@
     if (typeof bootstrap.access?.isOwner !== "boolean" || !bootstrap.access?.permissions) throw new Error("VaultSphere server update required.");
     if (!bootstrap.state || !Array.isArray(bootstrap.state.ledgers) || !bootstrap.state.data) throw new Error("Invalid workspace response; financial data was not loaded.");
     access = bootstrap.access;
-    const old = legacySnapshot();
-    const oldHasData = old.ledgers.some(name => (old.data[name] || []).length);
-    if (access.isOwner && bootstrap.revision === 0 && oldHasData) {
+    const old = access.isOwner && bootstrap.revision === 0 ? legacySnapshot() : null;
+    if (old?.ledgers.some(name => (old.data[name] || []).length)) {
       const approve = await VaultDialog.confirm({
         title: "Import existing browser ledgers?",
         message: "Existing ledger records were found on this device. Import them into your signed-in NDC Cloud account?",
@@ -375,46 +378,51 @@
     } else { view({ ...bootstrap.state, revision: bootstrap.revision, transactionIds: bootstrap.transactionIds, entryByUsers: bootstrap.entryByUsers }); }
     banner(access.isOwner ? "Connected to NDC Cloud" : "Connected as sub ID: " + access.username);
   }
+  let initializing = false;
+  const bootstrapInert = new Map();
   async function initialize() {
-    document.documentElement.classList.add("vault-loading");
-    try {
-      const saved = readSession();
-      if (saved) activateSession(saved);
-      if (!token()) throw new Error("Sign in required");
-      await load();
+    if (initializing || ready) return;
+    initializing = true;
+    const saved = readSession();
+    if (saved) activateSession(saved);
+    if (!token()) {
+      clearSession();
+      authUI();
+      initializing = false;
       document.documentElement.classList.remove("vault-loading");
-      document.dispatchEvent(new Event("vault-ready"));
+      return;
     }
-    catch (error) {
-      // Distinguish error types - only clear session for confirmed auth/permission failures
-      const isAuthError = error.message.includes("401") || error.message.includes("403") ||
-        error.message.includes("Invalid credentials") || error.message.includes("Invalid session") ||
-        error.message.includes("Session expired") || error.message.includes("Sign in required") ||
-        error.message.includes("Workspace unavailable") || error.message.includes("server update required");
-
-      const isTransientError = error.message.includes("503") || error.message.includes("Failed to fetch") ||
-        error.message.includes("NetworkError") || error.message.includes("Service unavailable") ||
-        error.name === "TypeError" && error.message.includes("fetch");
-
-      if (isAuthError && !isTransientError) {
+    const blocked = Array.from(document.body.children).filter(el => !["SCRIPT", "STYLE", "LINK"].includes(el.tagName) && el.id !== "vault-status" && el.id !== "vault-load-retry");
+    const previousInert = blocked.map(el => { if (!bootstrapInert.has(el)) bootstrapInert.set(el, el.inert); return bootstrapInert.get(el); });
+    blocked.forEach(el => { el.inert = true; });
+    document.documentElement.classList.remove("vault-loading");
+    banner("Loading workspace…");
+    document.getElementById("vault-load-retry")?.remove();
+    try {
+      await load();
+      blocked.forEach((el, index) => { el.inert = previousInert[index]; });
+      document.dispatchEvent(new Event("vault-ready"));
+    } catch (error) {
+      if (error.status === 401 || error.status === 403) {
+        blocked.forEach((el, index) => { el.inert = previousInert[index]; });
         clearSession();
-        document.documentElement.classList.remove("vault-loading");
-        authUI();
-        if (error.message !== "Sign in required") banner(error.message, true);
-      } else if (isTransientError) {
-        // Preserve session for transient errors - show retry option
-        document.documentElement.classList.remove("vault-loading");
-        banner("Connection issue: " + error.message + ". Retrying…", true);
-        // Retry once after a short delay
-        setTimeout(() => initialize(), 2000);
-      } else {
-        // Other errors - clear session as safety
-        clearSession();
-        document.documentElement.classList.remove("vault-loading");
         authUI();
         banner(error.message, true);
+      } else {
+        // Never expose unverified balances, or repeat a failing request indefinitely.
+        blocked.forEach((el, index) => { el.inert = previousInert[index]; });
+        banner("Workspace not loaded: " + (error.name === "TimeoutError" ? "Server response timed out." : error.message) + " Retry to reconnect.", true);
+        const retry = document.createElement("button");
+        retry.id = "vault-load-retry";
+        retry.className = "primary-button";
+        retry.textContent = "Retry workspace";
+        retry.style.cssText = "position:fixed;bottom:78px;right:16px;z-index:111";
+        retry.onclick = () => { retry.remove(); void initialize(); };
+        document.body.append(retry);
+        // Keep the uninitialized application noninteractive until authoritative data arrives.
+        blocked.forEach(el => { el.inert = true; });
       }
-    }
+    } finally { initializing = false; }
   }
   let logoutInProgress = false;
   async function logout() {
@@ -452,24 +460,40 @@
     if(!events.length)body.append(el("p","","No recorded edits since audit history was enabled."));
     d.onclose=()=>d.remove();document.body.append(d);d.showModal();
   }
-  window.VaultCloud = { async refreshState(){ if(!ready)throw Error("Workspace not loaded."); if(!await flush())throw Error("Resolve unsaved changes before refreshing."); const current=await api("/state"); view(current); banner("Connected to NDC Cloud · reports refreshed"); return revision; }, vahanWorkspace: () => api("/vahan-workspace"), connectVahanWorkspace: payload => api("/vahan-workspace", "POST", payload), disconnectVahanWorkspace: () => api("/vahan-workspace", "DELETE"), showAuditEvents, auditChanges, auditTime, auditValue, auditLabels, workflow:()=>api("/workflow"), async workflowAction(payload){if(!await flush())throw Error("Resolve pending cloud saves first.");const result=await api("/workflow","POST",{...payload,revision});view(result.snapshot);return result.workflow;}, audit: () => api("/audit"), async showHistory(transactionId) { const loadingDialog = document.createElement("dialog"); loadingDialog.className = "vault-audit-dialog"; loadingDialog.innerHTML = `<header class="audit-header"><div><h2>Transaction history</h2><small>${transactionId}</small></div><button class="audit-close" type="button">Close</button></header><div class="audit-body"><div class="ledger-table-loading-content"><div class="ledger-table-spinner" aria-hidden="true"></div><span class="ledger-table-loading-message">Loading history…</span></div></div>`; loadingDialog.querySelector(".audit-close").onclick = () => loadingDialog.close(); document.body.append(loadingDialog); loadingDialog.showModal(); try { const result=await api("/audit"); const events=(result.events||[]).filter(e=>e.transactionId===transactionId||e.after?.row?.reversalOf===transactionId); loadingDialog.close(); loadingDialog.remove(); showAuditEvents(events,transactionId); }catch(e){ loadingDialog.close(); loadingDialog.remove(); await VaultDialog.notice({title:"History unavailable",message:e.message});} }, async deleteTransaction(transactionId) { if (!await flush()) throw new Error("Resolve pending cloud saves first."); const result = await api("/delete", "POST", {transactionId,revision}); view(result); return result; }, async deleteJournal(journalId) { if (!await flush()) throw new Error("Resolve pending cloud saves first."); const result = await api("/delete", "POST", {journalId,targetType:"due",revision}); view(result); return result; }, async editTransaction(transactionId, updates) { if (!await flush()) throw new Error("Resolve pending cloud saves first."); const result = await api("/edit", "POST", {transactionId,updates,revision}); view(result); return result; }, async fetchReport(module, filters = {}, options = {}) { if (!ready) throw new Error("Workspace not loaded."); const params = new URLSearchParams({ module, ...filters }); const result = await api("/report?" + params.toString(), "GET", undefined, { signal: options.signal }); return result; }, async createTransfer(payload) { if (!ready) throw new Error("Workspace not loaded."); if (!await flush()) throw new Error("Resolve pending cloud saves first."); const mutationId = crypto.randomUUID(); const result = await api("/transfers", "POST", { ...payload, revision, mutationId }); const affectedLedgers = result.transferResult ? [result.transferResult.fromLedger, result.transferResult.toLedger] : []; updateView(result, { affectedLedgers, transactionIds: result.transactionIds, entryByUsers: result.entryByUsers }); return result; }, async createTransaction(payload) { if (!ready) throw new Error("Workspace not loaded."); if (!await flush()) throw new Error("Resolve pending cloud saves first."); const mutationId = crypto.randomUUID(); const result = await api("/transactions", "POST", { ...payload, revision, mutationId }); const affectedLedgers = result.transactionResult ? [result.transactionResult.ledger] : []; updateView(result, { affectedLedgers, transactionIds: result.transactionIds, entryByUsers: result.entryByUsers }); return result; },
+  const formLoadingState = new WeakMap();
+  window.VaultCloud = { async refreshState(){ if(!ready)throw Error("Workspace not loaded."); if(!await flush())throw Error("Resolve unsaved changes before refreshing."); const current=await api("/state"); view(current); banner("Connected to NDC Cloud · reports refreshed"); return revision; }, vahanWorkspace: () => api("/vahan-workspace"), connectVahanWorkspace: payload => api("/vahan-workspace", "POST", payload), disconnectVahanWorkspace: () => api("/vahan-workspace", "DELETE"), showAuditEvents, auditChanges, auditTime, auditValue, auditLabels, workflow:()=>api("/workflow"), async workflowAction(payload){if(!await flush())throw Error("Resolve pending cloud saves first.");const result=await api("/workflow","POST",{...payload,revision});view(result.snapshot);return result.workflow;}, audit: () => api("/audit"), async showHistory(transactionId) { const loadingDialog = document.createElement("dialog"); loadingDialog.className = "vault-audit-dialog"; loadingDialog.innerHTML = `<header class="audit-header"><div><h2>Transaction history</h2><small>${transactionId}</small></div><button class="audit-close" type="button">Close</button></header><div class="audit-body"><div class="ledger-table-loading-content"><div class="ledger-table-spinner" aria-hidden="true"></div><span class="ledger-table-loading-message">Loading history…</span></div></div>`; loadingDialog.querySelector(".audit-close").onclick = () => loadingDialog.close(); document.body.append(loadingDialog); loadingDialog.showModal(); try { const result=await api("/audit"); if (!loadingDialog.open) { loadingDialog.remove(); return; } const events=(result.events||[]).filter(e=>e.transactionId===transactionId||e.after?.row?.reversalOf===transactionId); loadingDialog.close(); loadingDialog.remove(); showAuditEvents(events,transactionId); }catch(e){ const wasOpen=loadingDialog.open; loadingDialog.close(); loadingDialog.remove(); if(wasOpen) await VaultDialog.notice({title:"History unavailable",message:e.message});} }, async deleteTransaction(transactionId) { if (!await flush()) throw new Error("Resolve pending cloud saves first."); const result = await api("/delete", "POST", {transactionId,revision}); view(result); return result; }, async deleteJournal(journalId) { if (!await flush()) throw new Error("Resolve pending cloud saves first."); const result = await api("/delete", "POST", {journalId,targetType:"due",revision}); view(result); return result; }, async editTransaction(transactionId, updates) { if (!await flush()) throw new Error("Resolve pending cloud saves first."); const result = await api("/edit", "POST", {transactionId,updates,revision}); view(result); return result; }, async fetchReport(module, filters = {}, options = {}) { if (!ready) throw new Error("Workspace not loaded."); const params = new URLSearchParams({ module, ...filters }); const result = await api("/report?" + params.toString(), "GET", undefined, { signal: options.signal }); return result; }, createTransfer: payload => createFocused("/transfers", payload), createTransaction: payload => createFocused("/transactions", payload),
 
   // Scoped loading utilities for consistent black-and-gold spinner
   setFormLoading(form, isLoading) {
     if (!form) return;
+    if (isLoading) {
+      if (form.dataset.loading === "true") return;
+      const controls = Array.from(form.elements);
+      formLoadingState.set(form, controls.map(control => [control, control.disabled]));
+      for (const control of controls) control.disabled = true;
+    } else {
+      const saved = formLoadingState.get(form);
+      if (!saved) return;
+      for (const [control, disabled] of saved) control.disabled = disabled;
+      formLoadingState.delete(form);
+    }
     const submitBtn = form.querySelector('button[type="submit"]');
     if (submitBtn) {
-      submitBtn.disabled = isLoading;
       const btnText = submitBtn.querySelector('.btn-text');
       const btnSpinner = submitBtn.querySelector('.btn-spinner');
-      if (btnText) btnText.hidden = isLoading;
-      if (btnSpinner) btnSpinner.hidden = !isLoading;
-      if (!btnText && !btnSpinner) submitBtn.textContent = isLoading ? "Processing..." : submitBtn.dataset.originalText || "Submit";
-    }
-    for (const control of form.elements) {
-      if (control.tagName !== "BUTTON") control.disabled = isLoading;
+      if (btnText && btnSpinner) {
+        btnText.hidden = isLoading;
+        btnSpinner.hidden = !isLoading;
+      } else if (isLoading) {
+        submitBtn.dataset.originalHtml = submitBtn.innerHTML;
+        submitBtn.innerHTML = '<span class="btn-spinner"><i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i></span> Processing…';
+      } else if (submitBtn.dataset.originalHtml !== undefined) {
+        submitBtn.innerHTML = submitBtn.dataset.originalHtml;
+        delete submitBtn.dataset.originalHtml;
+      }
     }
     form.dataset.loading = isLoading ? "true" : "false";
+    form.setAttribute("aria-busy", String(isLoading));
   },
 
   setButtonLoading(button, isLoading, loadingText = "Processing...") {
@@ -489,11 +513,14 @@
       if (!overlay) {
         overlay = document.createElement('div');
         overlay.className = 'ledger-table-loading-overlay';
+        overlay.setAttribute('role', 'status');
+        table.setAttribute('aria-busy', 'true');
         overlay.innerHTML = `<div class="ledger-table-loading-content"><div class="ledger-table-spinner" aria-hidden="true"></div><span class="ledger-table-loading-message">${message}</span></div>`;
         wrapper.style.position = 'relative';
         wrapper.appendChild(overlay);
       }
     } else if (overlay) {
+      table.removeAttribute("aria-busy");
       overlay.remove();
     }
   },

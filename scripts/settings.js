@@ -329,10 +329,10 @@ async function initVahanLink() {
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const formEl = event.target;
+    const data = new FormData(formEl);
     VaultCloud.setFormLoading(formEl, true);
     status.textContent = "Verifying VAHAN dealership admin credentials…";
     try {
-      const data = new FormData(formEl);
       await VaultCloud.connectVahanWorkspace({username: data.get("username"), password: data.get("password")});
       formEl.reset();
       status.textContent = "Connected successfully.";
