@@ -27,7 +27,7 @@
     $("accountCount").textContent = groups.reduce((n, group) => n + group.accounts.length, 0);
     const selection = accountMaster.value;
     accountMaster.replaceChildren(new Option("Select master", ""));
-    groups.forEach(group => accountMaster.append(new Option(group.name, group.name)));
+    groups.filter(group => !VaultMasters.isImportedMaster(group.name)).forEach(group => accountMaster.append(new Option(group.name, group.name)));
     if (groups.some(group => group.name === selection)) accountMaster.value = selection;
     for (const form of [masterForm, accountForm]) for (const control of form.elements) control.disabled = locked();
     masterForm.hidden = accountForm.hidden = !VaultCloud.can("masters");
@@ -52,8 +52,8 @@
       const heading = el("div", "master-group-heading");
       heading.append(el("h3", "", group.name), el("p", "", group.accounts.length + " account" + (group.accounts.length === 1 ? "" : "s")));
       const controls = el("div", "master-row-actions");
-      if (VaultCloud.can("masters")) controls.append(button("Add account", "fa-plus", () => { accountMaster.value = group.name; accountName.focus(); }, locked()));
-      const protectedGroup = VaultMasters.isSystemMaster(group.name) || group.accounts.some(VaultMasters.isSystemGenerated);
+      if (VaultCloud.can("masters") && !VaultMasters.isImportedMaster(group.name)) controls.append(button("Add account", "fa-plus", () => { accountMaster.value = group.name; accountName.focus(); }, locked()));
+      const protectedGroup = VaultMasters.isImportedMaster(group.name) || VaultMasters.isSystemMaster(group.name) || group.accounts.some(VaultMasters.isSystemGenerated);
       const deleteGroup = button("Delete master", "fa-trash", () => deleteMaster(group), locked() || protectedGroup, "danger-button");
       if (protectedGroup) { const badge = el("span","master-protected"); badge.append(icon("fa-lock"), document.createTextNode(" System protected")); controls.append(badge); } else if (VaultCloud.can("masters")) controls.append(deleteGroup);
       header.append(heading, controls); card.append(header);
@@ -63,7 +63,7 @@
         name.append(icon("fa-arrow-turn-up"), el("span", "", account));
         const n = usage(account);
         row.append(name, el("span", "master-node-meta", n + " transaction" + (n === 1 ? "" : "s")));
-        if (VaultMasters.isSystemGenerated(account)) { const badge = el("span","master-protected"); badge.append(icon("fa-lock"),document.createTextNode(" System account")); row.append(badge); }
+        if (VaultMasters.isImportedAccount(account) || VaultMasters.isSystemGenerated(account)) { const badge = el("span","master-protected"); badge.append(icon("fa-lock"),document.createTextNode(" System account")); row.append(badge); }
         else if (VaultCloud.can("masters")) {
           const actions = el("div","master-row-actions");
           if (!VaultMasters.isSystemGenerated(account)) {
