@@ -1,5 +1,7 @@
 let lastState = null, redoState = null, transactions = [];
 let ledger = [];
+// Reporting-only projection. Edits and saves always use the original ledger array.
+function ledgerProjection(){return currentLedgerKey ? VaultLedgerView.merge(currentLedgerKey,ledger,VaultCloud.storage.getItem("vaultSettings")) : [];}
 let editingId = null; // replace editingIndex
 let currentLedgerKey = "";
 let isUsingFilter = false;
@@ -43,7 +45,7 @@ function buildFilterAccounts() {
   filterAccounts.innerHTML = `<option value="">All Accounts</option>`;
   
   // ✅ Collect unique accounts from ledger
-  const uniqueAccounts = [...new Set(ledger.map(entry => entry.account))].sort();
+  const uniqueAccounts = [...new Set(ledgerProjection().map(entry => entry.account))].sort();
   
   uniqueAccounts.forEach(acc => {
     const option = document.createElement("option");
@@ -204,13 +206,13 @@ function renderTable(data = ledger, showRecurringOnly = false) {
   let totalExpense = 0;
   
   // ===== SORT DATA =====
-  const displayData = [...data].sort(
+  const displayData = [...(data===ledger ? ledgerProjection() : data)].sort(
     (a, b) => new Date(a.date) - new Date(b.date)
   );
   
   // ===== OPENING BALANCE INJECTION =====
   if (isUsingFilter && displayData.length > 0) {
-    const ledgerSorted = [...ledger].sort(
+    const ledgerSorted = ledgerProjection().sort(
       (a, b) => new Date(a.date) - new Date(b.date)
     );
     
@@ -293,7 +295,7 @@ function renderTable(data = ledger, showRecurringOnly = false) {
         
       </td>
     `;
-    VaultPreview.actionCell(row, entry.type === "opening" ? [] : [
+    VaultPreview.actionCell(row, entry.type === "opening" ? [] : entry.accountingSource ? VaultPreview.transactionActions(currentLedgerKey,entry) : [
       { label: "View details", icon: "fa-eye", run: VaultPreview.transactionActions(currentLedgerKey, entry)[0].run },
       VaultPreview.printAction(currentLedgerKey, entry),
       ...(entry.attachments||[]).map(proof=>({label:"Download "+proof.kind,icon:"fa-download",run:()=>{const a=document.createElement("a");a.href=proof.data;a.download=proof.name;a.click();}})),
@@ -420,7 +422,7 @@ document.getElementById("entryForm").addEventListener("submit", async function(e
   buildAccountSelector();
   setDeafults();
   renderTable();
-  renderCharts(ledger);
+  renderCharts(ledgerProjection());
   clearFilters();
   
   transactions.push(1);
@@ -524,7 +526,7 @@ function editEntry(id) {
   // Save state
   saveToLocalStorage();
   saveLastState();
-  renderCharts(ledger);
+  renderCharts(ledgerProjection());
   transactions.push(1);
   hasUnsavedChanges = true;
 }
@@ -671,7 +673,7 @@ function applyFilters() {
   const maxAmount = parseFloat(document.getElementById('maxAmount').value);
   const selectedAccount = document.getElementById('filter-accounts').value;
   
-  const filtered = ledger.filter(entry => {
+  const filtered = ledgerProjection().filter(entry => {
     const matchesDesc = desc ? String(entry.desc || '').toLowerCase().includes(desc) || VaultCloud.transactionId(entry).toLowerCase().includes(desc) : true;
     const matchesType = type ? entry.type === type : true;
     const matchesStart = startDate ? entry.date >= startDate : true;
@@ -770,7 +772,7 @@ function redoChange() {
 
 let pieChart, barChart, lineChart;
 
-function renderCharts(data = ledger) {
+function renderCharts(data = ledgerProjection()) {
   if (typeof Chart === "undefined") return;
   Chart.defaults.color = "#aaa69c";
   Chart.defaults.borderColor = "#302d28";
@@ -909,7 +911,7 @@ function renderBudgetPlan() {
   
   let totalExpenses = 0;
   if (Array.isArray(ledger)) {
-    ledger.forEach(tx => {
+    ledgerProjection().forEach(tx => {
       const txDate = new Date(tx.date);
       if (
         tx.type === "expense" &&
@@ -990,7 +992,7 @@ document.getElementById("ledgerSelect").addEventListener("change", function(e) {
   
   renderTable();
   applyFilters();
-  renderCharts(ledger);
+  renderCharts(ledgerProjection());
 });
 
 function applySettings() {
@@ -1081,7 +1083,7 @@ const insightMetric=(label,value)=>'<div class="analytics-row"><span class="anal
 const insightDetail=value=>'<p class="analytics-detail">'+insightEscape(value)+'</p>';
 const insightTile=(title,body)=>'<div class="analytics-tile"><h3>'+insightEscape(title)+'</h3>'+body+'</div>';
 const insightValue=value=>'<div class="analytics-value">'+insightEscape(value)+'</div>';
-function renderReports(data = ledger) {
+function renderReports(data = ledgerProjection()) {
  const v=generateReports(data);
  const credits=data.some(t=>t.type==="income"),debits=data.some(t=>t.type==="expense");
  document.getElementById("reportsOutput").innerHTML=[
@@ -1090,7 +1092,7 @@ function renderReports(data = ledger) {
  ].join("");
 }
 
-function generateAdvancedReports(data = ledger) {
+function generateAdvancedReports(data = ledgerProjection()) {
   // Separate income & expense transactions
   const incomes = data.filter(txn => txn.type === "income");
   const expenses = data.filter(txn => txn.type === "expense");
@@ -1125,7 +1127,7 @@ function generateAdvancedReports(data = ledger) {
   return { topIncomes, topExpenses, frequentTransactions, recurringTransactions };
 }
 
-function renderAdvancedReports(data = ledger) {
+function renderAdvancedReports(data = ledgerProjection()) {
  const {topIncomes,topExpenses,frequentTransactions,recurringTransactions}=generateAdvancedReports(data);
  const details=t=>[t.account,t.desc,t.date].filter(Boolean).join(" · ");
  const top=rows=>rows.map(t=>insightMetric(t.account||"Uncategorized",insightMoney(t.amount))+insightDetail(details(t))).join("")||insightDetail("No transactions found");
@@ -1173,7 +1175,7 @@ function generateUpcomingExpectations(data) {
   return expectedTransactions;
 }
 
-function renderUpcomingExpectations(data = ledger) {
+function renderUpcomingExpectations(data = ledgerProjection()) {
   const upcoming = generateUpcomingExpectations(data);
   
   document.getElementById("upcomingList").innerHTML = upcoming.length ?
@@ -1183,7 +1185,7 @@ function renderUpcomingExpectations(data = ledger) {
 
 
 // ===== Special Insights =====
-function updateSpecialInsights(data = ledger) {
+function updateSpecialInsights(data = ledgerProjection()) {
  const credits=data.filter(t=>t.type==="income"),debits=data.filter(t=>t.type==="expense");
  const highest=rows=>{const t=rows.reduce((best,x)=>!best||Number(x.amount)>Number(best.amount)?x:best,null);return insightValue(t?insightMoney(t.amount):"—")+(t?insightDetail([t.account,t.desc,t.date].filter(Boolean).join(" · ")):"");};
  document.getElementById("highestIncome").innerHTML=highest(credits);
@@ -1344,7 +1346,7 @@ document.addEventListener("vault-ready", async function() {
     document.querySelectorAll('[onclick="undoChange()"],[onclick="redoChange()"]').forEach(el => { el.hidden = true; });
   }
   renderTable();
-  renderCharts(ledger);
+  renderCharts(ledgerProjection());
   buildFilterAccounts()
   handleDateRangeChange()
   if (reportTarget?.id) {
