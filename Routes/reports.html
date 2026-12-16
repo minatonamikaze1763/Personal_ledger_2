@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
+  <script src="../scripts/ledger-view.js?v=20261216-unified-ledgers"></script>
   <script src="../scripts/report-preview.js?v=20261213-standard-tables"></script>
   <script src="../scripts/dialogs.js?v=20261207-receipt2"></script>
   <script src="../vendor/qrcode-generator.js?v=20261207-receipt2"></script>
@@ -271,7 +272,7 @@ document.addEventListener("vault-ready", () => {
     const totals = {opening:0,debit:0,credit:0,closing:0};
     const audited = [], expenseAccounts = new Map();
     selected.forEach((name,index) => {
-      const entries = JSON.parse(VaultCloud.storage.getItem(name) || "[]");
+      const entries = VaultLedgerView.forLedger(name,VaultCloud.storage);
       const ordered = entries.slice().sort((a,b) => new Date(a.date)-new Date(b.date));
       const day = tx => String(tx.date || "").slice(0,10);
       const amount = tx => Number(tx.amount) || 0;
@@ -305,8 +306,8 @@ document.addEventListener("vault-ready", () => {
         const row = table.tBodies[0].insertRow();
         row.insertCell().setAttribute("data-preview-number","");
         const desc = String(tx.desc || "") + (tx.transactionType === "linked-transaction" ? (tx.transferredFrom === name ? " · to Ledger: "+tx.transferredTo : " · from Ledger: "+tx.transferredFrom) : "");
-        const values = [VaultCloud.transactionId(tx)||"Pending",tx.date,tx.account,desc,isDebit?"Debit":isCredit?"Credit":tx.type,isDebit?"-"+money(amount(tx)):"-",isCredit?"+"+money(amount(tx)):"-",money(balance),tx.upiId ?? "",tx.utr ?? "",tx.customReference ?? ""];
-        values.forEach((value,i) => {const cell = row.insertCell(); cell.textContent = String(value ?? ""); if(i===6 && isDebit) cell.className="expense-label"; if(i===7 && isCredit) cell.className="income-label";});
+        const values = [VaultCloud.transactionId(tx)||"Pending",tx.date,tx.account,VaultMasters.branchLabel(tx.branch),desc,isDebit?"Debit":isCredit?"Credit":tx.type,isDebit?"-"+money(amount(tx)):"-",isCredit?"+"+money(amount(tx)):"-",money(balance),tx.upiId ?? "",tx.utr ?? "",tx.customReference ?? ""];
+        values.forEach((value,i) => {const cell = row.insertCell(); cell.textContent = String(value ?? ""); if(i===7 && isDebit) cell.className="expense-label"; if(i===8 && isCredit) cell.className="income-label";});
         VaultPreview.actionCell(row, VaultPreview.transactionActions(name,tx));
       });
       const recalculated = relevant.reduce((sum,tx)=>sum+Math.round(change(tx)*100),0);
@@ -474,7 +475,7 @@ document.addEventListener("vault-ready", () => {
 
 </main>
 <script src="../scripts/navigation.js?v=20261207-checkboxes" defer></script>
-  <script src="../scripts/reports.js?v=20261207-transaction-search"></script>
+  <script src="../scripts/reports.js?v=20261216-unified-ledgers"></script>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
