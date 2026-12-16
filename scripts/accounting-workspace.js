@@ -18,7 +18,10 @@ const settings=()=>JSON.parse(VaultCloud.storage.getItem("vaultSettings")||"{}")
 const read=()=>{book=settings().accountingBook?.value||E.empty();masters=VaultMasters.read();data=Object.fromEntries(JSON.parse(VaultCloud.storage.getItem("ledgers")||"[]").map(n=>[n,JSON.parse(VaultCloud.storage.getItem(n)||"[]")]));legacy=E.legacyPostings(data,masters);};
 const all=()=>[...legacy.journals,...book.journals];
 const option=(value,label=value)=>'<option value="'+esc(value)+'">'+esc(label)+'</option>';
-const accounts=(query="")=>{const map=new Map();for(const g of masters)if(E.groups.includes(g.name)||VaultMasters.isImportedMaster(g.name))for(const n of g.accounts)map.set(JSON.stringify(E.acct(g.name,n)),g.name+" · "+n);for(const [n,g] of Object.entries(E.fixed))map.set(JSON.stringify(E.acct(g,n)),g+" · "+n);for(const n of Object.keys(data))map.set(JSON.stringify(E.acct("Assets","Ledger: "+n)),"Ledger · "+n);return [...map].filter(([v,l])=>!query||l.toLowerCase().includes(query.toLowerCase())).map(([v,l])=>option(v,l)).join("");};
+const accounts=(query="")=>{const map=new Map();for(const g of masters)if(E.groups.includes(g.name)||VaultMasters.isImportedMaster(g.name))for(const n of g.accounts){
+ const acct=VaultMasters.isImportedMaster(g.name)?E.acct("Assets",g.name+": "+n):E.acct(g.name,n);
+ map.set(JSON.stringify(acct),g.name+" · "+n);
+}for(const [n,g] of Object.entries(E.fixed))map.set(JSON.stringify(E.acct(g,n)),g+" · "+n);for(const n of Object.keys(data))map.set(JSON.stringify(E.acct("Assets","Ledger: "+n)),"Ledger · "+n);return [...map].filter(([v,l])=>!query||l.toLowerCase().includes(query.toLowerCase())).map(([v,l])=>option(v,l)).join("");};
 const banks=()=>Object.keys(data).map(n=>option(n)).join("");
 const ledger=n=>E.acct("Assets","Ledger: "+n), fixed=n=>E.acct(E.fixed[n],n);
 const id=()=>crypto.randomUUID();
@@ -33,7 +36,7 @@ const financialDues=(asOf="")=>book.journals.filter(j=>["receivable","payable"].
  const short=payments.reduce((n,x)=>n+(x.kind==="finance-closing"?Math.max(-x.difference,0):0),0);
  const excess=payments.reduce((n,x)=>n+(x.kind==="finance-closing"?Math.max(x.difference,0):0),0);
  const lastPayment=payments.length?payments[payments.length-1].date:"";
- return {j,payments,received,settled,short,excess,lastPayment,outstanding:Math.max(0,j.amount-settled),customer:j.customerAccount||j.party,finance:j.financeAccount||"Unassigned",splits:payments.filter(x=>x.kind==="finance-closing").flatMap(x=>x.allocations.map(a=>a.ledger+" ₹"+fmt(a.amount))).join("; ")};
+ return {j,payments,received,settled,short,excess,lastPayment,outstanding:Math.max(0,j.amount-settled),customer:j.customerAccount?j.customerAccount+" - "+j.party:j.party,finance:j.financeAccount||"Unassigned",splits:payments.filter(x=>x.kind==="finance-closing").flatMap(x=>x.allocations.map(a=>a.ledger+" ₹"+fmt(a.amount))).join("; ")};
 });
 const depreciation=j=>book.journals.filter(x=>x.kind==="depreciation"&&x.link===j.id).reduce((s,x)=>s+x.amount,0);
 function filters(){const y=$("fy").value;return {from:$("from").value||(y?y+"-04-01":""),to:$("to").value||(y?(Number(y)+1)+"-03-31":""),centre:$("centre").value};}
@@ -98,6 +101,12 @@ function draw(){$("results").tHead.innerHTML="<tr><th>Sl.No</th>"+headers.map(h=
 const field=(name,label,html)=>'<label>'+esc(label)+html.replace("NAME","id=\""+name+"\" name=\""+name+"\"")+'</label>';
 const input=(name,label,type="text",extra="")=>field(name,label,'<input NAME type="'+type+'" '+extra+'>');
 const select=(name,label,opts)=>field(name,label,'<select NAME required>'+opts+'</select>');
+const optionalSelect=(name,label,opts)=>field(name,label,'<select NAME>'+opts+'</select>');
+const counterAccounts=kind=>{
+ const group=kind==="receivable"?"Income":"Expenses";
+ const items=masters.find(g=>g.name===group)?.accounts||[];
+ return [...new Set([...items,...Object.keys(E.fixed).filter(n=>E.fixed[n]===group)])].map(n=>option(JSON.stringify(E.acct(group,n)),group+" · "+n)).join("");
+};
 const searchable=(name,label,opts)=>'<label>'+esc(label)+'<input type="search" class="accounting-account-search" data-target="'+esc(name)+'" placeholder="Search master, node or customer ID"></label>'+select(name,"Select account",opts);
 const amount=(name="amount",label="Amount (₹)")=>input(name,label,"number",'min="0.01" step="0.01" required');
 function addLine(){const div=document.createElement("div");div.className="accounting-line";div.innerHTML='<label>Account<input type="search" class="accounting-account-search" placeholder="Search accounts"><select required>'+accounts()+'</select></label><label>Debit (₹)<input type="number" min="0" step="0.01" value="0"></label><label>Credit (₹)<input type="number" min="0" step="0.01" value="0"></label><button type="button" class="report-btn">Remove</button>';div.lastElementChild.onclick=()=>div.remove();$("lines").insertBefore(div,$("addLine"));}
@@ -106,7 +115,15 @@ function open(k,record=null){if(k==="approvals")k="approval";if(k==="recurring")
  if(k==="reconciliation")h+=select("ledger","Bank ledger",banks())+input("statement","Statement closing balance (₹)","number","required step=0.01")+input("reference","Statement reference","text","required maxlength=120");
  if(!simple){h+=input("description","Description","text","required maxlength=300")+input("reference","Reference / UTR","text","maxlength=120")+select("entryCentre","Cost centre",option("","None")+book.centres.map(c=>option(c)).join(""))+input("proof","Payment proof (images auto-compressed; PDFs max 120 KB)","file",'accept="image/png,image/jpeg,image/webp,application/pdf"');
  if(!["journal","approval","schedule"].includes(k)){if(!record)h+=input("party",k==="asset"?"Asset name":"Party / investor","text","required maxlength=120");h+=amount();}
- if(["receivable","payable"].includes(k))h+=input("due","Due date","date","required")+searchable("counter","Income / expense account",accounts());
+ if(["receivable","payable"].includes(k)){
+ const customers=VaultMasters.linkedCustomers();
+ const finance=VaultMasters.imported().find(g=>g.name==="Finance")?.accounts||[];
+ h+=optionalSelect("customerAccount","Customer account (VAHAN)",option("","Manual party")+
+  customers.map(c=>option(c.id,c.id+" - "+c.name)).join(""));
+ h+=optionalSelect("financeAccount","Finance company / DD (optional)",option("","No linked finance company")+
+  finance.map(n=>option(n)).join(""));
+ h+=input("due","Due date","date","required")+searchable("counter","Income / expense account",counterAccounts(k));
+}
  if(["settlement","investor","asset","gst","funds-receipt","funds-return"].includes(k))h+=select("ledger","Bank / cash ledger",banks());
  if(k==="investor")h+=select("direction","Movement",option("in","Contribution")+option("out","Withdrawal"));
  if(k==="gst")h+=select("direction","Entry type",option("sale","Sale")+option("purchase","Purchase"))+input("tax","GST amount (₹)","number","required min=0 step=0.01")+select("counter","Income / expense account",accounts());
@@ -128,6 +145,15 @@ function open(k,record=null){if(k==="approvals")k="approval";if(k==="recurring")
  }
  $("fields").append(documents);
 }
+ if(["receivable","payable"].includes(k)&&$("customerAccount")){
+  $("customerAccount").addEventListener("change",()=>{
+   const client=VaultMasters.linkedCustomers().find(c=>c.id===$("customerAccount").value);
+   if(client){
+    $("party").value=client.name;
+    if(client.finance&&[...$("financeAccount").options].some(o=>o.value===client.finance))$("financeAccount").value=client.finance;
+   }
+  });
+ }
  if(["journal","approval","schedule"].includes(k)){$("lines").innerHTML='<button type="button" id="addLine" class="report-btn">Add posting line</button>';$("addLine").onclick=addLine;addLine();addLine();}
  if(k==="depreciation")$("amount").value=fmt(Math.min(selected.amount-selected.salvage-depreciation(selected),Math.round((selected.amount-selected.salvage)/selected.life))).replaceAll(",","");
  $("entryDialog").querySelectorAll(".accounting-account-search").forEach(input => {
@@ -247,7 +273,7 @@ async function save(event){event.preventDefault();if(busy||(!VaultCloud.isOwner&
  else{
  let j={id:id(),kind,date:val("date"),description:val("description"),reference:val("reference"),party:selected?.party||selected?.name||val("party"),centre:val("entryCentre"),author:VaultCloud.username+"-admin",createdAt:new Date().toISOString(),lines:[]};const a=num("amount"),b=()=>ledger(val("ledger"));j.upiId=val("upiId").trim();j.utr=val("utr").trim();j.customReference=val("customReference").trim();j.tags=val("tags").split(",").map(t=>t.trim()).filter(Boolean);j.attachments=[];for(const [field,label] of [["proof","Payment proof"],["bill","Bill"],["invoice","Invoice"]]){const f=await proof(field);if(f)j.attachments.push({...f,kind:label});}
  if(["journal","approval","schedule"].includes(kind)){for(const row of $("lines").querySelectorAll(".accounting-line")){const [d,c]=row.querySelectorAll('input[type="number"]');j.lines.push({...JSON.parse(row.querySelector("select").value),debit:E.money(d.value),credit:E.money(c.value)});}}
- if(kind==="receivable"||kind==="payable"){const counter=chosen("counter");if(counter.group!==(kind==="receivable"?"Income":"Expenses"))throw Error("Select an appropriate income or expense account.");j.amount=a;j.due=val("due");j.lines=kind==="receivable"?E.pair(fixed("Accounts Receivable"),counter,a):E.pair(counter,fixed("Accounts Payable"),a);}
+ if(kind==="receivable"||kind==="payable"){j.customerAccount=val("customerAccount");j.financeAccount=val("financeAccount");const counter=chosen("counter");if(counter.group!==(kind==="receivable"?"Income":"Expenses"))throw Error("Select an appropriate income or expense account.");j.amount=a;j.due=val("due");j.lines=kind==="receivable"?E.pair(fixed("Accounts Receivable"),counter,a):E.pair(counter,fixed("Accounts Payable"),a);}
  if(kind==="settlement"){j.amount=a;j.link=selected.id;j.lines=selected.kind==="receivable"?E.pair(b(),fixed("Accounts Receivable"),a):E.pair(fixed("Accounts Payable"),b(),a);}
  if(kind==="funds-receipt"||kind==="funds-return"){j.lines=kind==="funds-receipt"?E.pair(b(),fixed("Funds Held on Behalf of Others"),a):E.pair(fixed("Funds Held on Behalf of Others"),b(),a);}
  if(kind==="investor"){j.lines=val("direction")==="in"?E.pair(b(),fixed("Investor Capital"),a):E.pair(fixed("Investor Capital"),b(),a);}
