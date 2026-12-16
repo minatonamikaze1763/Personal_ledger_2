@@ -138,6 +138,105 @@ function open(k,record=null){if(k==="approvals")k="approval";if(k==="recurring")
  });
  $("entryDialog").showModal();
 }
+// VAHAN customer finance and standard payable/receivable closings share one balanced workflow.
+const openDues=()=>book.journals.filter(j=>["receivable","payable"].includes(j.kind)&&outstanding(j)>0);
+const dueCustomer=j=>j.customerAccount||j.party;
+const customerLabel=j=>j.customerAccount?j.customerAccount+" - "+j.party:j.party;
+const dueFinance=j=>j.financeAccount||"__none__";
+const financeLabel=value=>value==="__none__"?"Not assigned / manual":value;
+function chosenDue(){return openDues().find(j=>j.id===$("closingDue").value)||null;}
+function closingCustomerChanged(value=""){
+ const entries=openDues().filter(j=>dueCustomer(j)===$("closingCustomer").value);
+ const companies=[...new Set(entries.map(dueFinance))].sort((a,b)=>a.localeCompare(b,"en-IN"));
+ $("closingFinance").innerHTML=companies.map(n=>option(n,financeLabel(n))).join("");
+ if(companies.includes(value))$("closingFinance").value=value;
+ closingFinanceChanged();
+}
+function closingFinanceChanged(dueId=""){
+ const customer=$("closingCustomer").value, finance=$("closingFinance").value;
+ const dues=openDues().filter(j=>dueCustomer(j)===customer&&dueFinance(j)===finance);
+ $("closingDue").innerHTML=dues.map(j=>option(j.id,(j.kind==="receivable"?"Receivable":"Payable")+" · "+(j.reference||j.id)+" · ₹"+fmt(outstanding(j))+" remaining")).join("");
+ if(dues.some(j=>j.id===dueId))$("closingDue").value=dueId;
+ closingPreview();
+}
+function allocations(){
+ return [...$("closingAllocations").querySelectorAll(".finance-allocation")].map(row=>({
+  ledger:row.querySelector("select")?.value||"",amount:E.money(row.querySelector('input[type="number"]')?.value||"")
+ }));
+}
+function closingPreview(){
+ const target=chosenDue(), summary=$("closingSummary");
+ if(!target){summary.textContent="Select a pending receivable or payable.";return;}
+ const due=outstanding(target),received=allocations().reduce((n,a)=>n+Math.max(0,Number.isSafeInteger(a.amount)?a.amount:0),0);
+ const finalize=$("closingFinalize").checked;
+ const gap=received-due, remaining=Math.max(due-received,0);
+ const description=finalize?(gap<0?"Short ₹"+fmt(-gap):gap>0?"Excess ₹"+fmt(gap):"Exact payment · no difference")
+   :(gap>0?"Amount exceeds outstanding; select Finalize or reduce the payment.":"Remaining after this payment ₹"+fmt(remaining));
+ summary.innerHTML='<span>Outstanding before closing: <strong>₹'+esc(fmt(due))+'</strong></span><span>Total payments: <strong>₹'+esc(fmt(received))+'</strong></span><span class="'+(finalize&&gap<0?"accounting-negative":finalize&&gap>0?"accounting-positive":"")+'">'+esc(description)+'</span>';
+}
+function addClosingAllocation(){
+ const row=document.createElement("div");row.className="finance-allocation";
+ const ledgerLabel=document.createElement("label");ledgerLabel.textContent="Bank / cash ledger";
+ const selectEl=document.createElement("select");selectEl.required=true;
+ for(const name of Object.keys(data))selectEl.add(new Option(name,name));
+ ledgerLabel.append(selectEl);
+ const amtLabel=document.createElement("label");amtLabel.textContent="Amount (₹)";
+ const amountInput=document.createElement("input");amountInput.type="number";amountInput.required=true;amountInput.min="0.01";amountInput.step="0.01";amountInput.placeholder="0.00";amtLabel.append(amountInput);
+ const remove=document.createElement("button");remove.type="button";remove.className="report-btn";remove.textContent="Remove";remove.onclick=()=>{row.remove();closingPreview();};
+ selectEl.addEventListener("change",closingPreview);amountInput.addEventListener("input",closingPreview);
+ row.append(ledgerLabel,amtLabel,remove);$("closingAllocations").append(row);closingPreview();
+}
+function openClosing(preselected=null){
+ if(!VaultCloud.isOwner)return;
+ $("closingError").textContent="";
+ $("closingForm").reset();$("closingDate").value=today();
+ $("closingAllocations").replaceChildren();
+ const dues=openDues(), customers=[...new Map(dues.map(j=>[dueCustomer(j),customerLabel(j)])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"en-IN"));
+ if(!dues.length)return VaultDialog.notice({title:"No pending entries",message:"Create a receivable or payable before adding a closing entry."});
+ if(!Object.keys(data).length)return VaultDialog.notice({title:"No bank / cash ledger",message:"Create a bank or cash ledger in Masters before recording a payment."});
+ $("closingCustomer").innerHTML=customers.map(([v,label])=>option(v,label)).join("");
+ if(preselected&&dues.some(j=>j.id===preselected.id))$("closingCustomer").value=dueCustomer(preselected);
+ closingCustomerChanged(preselected?dueFinance(preselected):"");
+ if(preselected)closingFinanceChanged(preselected.id);
+ $("closingFinalize").checked=false;
+ addClosingAllocation();
+ $("closingDialog").showModal();
+}
+async function saveClosing(event){
+ event.preventDefault();
+ if(busy||!VaultCloud.isOwner)return;
+ const button=event.target.querySelector('[type="submit"]');button.disabled=true;busy=true;
+ try{
+  const source=chosenDue();if(!source)throw Error("Select an open payable or receivable.");
+  const date=$("closingDate").value;
+  if(!E.date(date)||date<source.date)throw Error("Payment date must be on or after the original receivable/payable.");
+  if(dueMovements(source).some(x=>x.date>date))throw Error("Payment date cannot precede a previously posted settlement.");
+  const items=allocations();const ledgers=new Set(Object.keys(data));
+  if(!items.length||items.some(x=>!ledgers.has(x.ledger)||!Number.isSafeInteger(x.amount)||x.amount<=0))throw Error("Add at least one valid positive bank/cash payment.");
+  const received=items.reduce((n,x)=>n+x.amount,0);
+  if(!Number.isSafeInteger(received)||received>1e12)throw Error("Total payment exceeds the accounting limit.");
+  const close=$("closingFinalize").checked,remaining=outstanding(source);
+  if(!close&&received>remaining)throw Error("Payment exceeds outstanding amount. Enable Finalize to account for an excess.");
+  const payload=E.closingEntry(source,items,remaining,close);
+  const next=structuredClone(book),j={id:id(),kind:"finance-closing",date,
+   description:$("closingDescription").value.trim(),reference:$("closingReference").value.trim(),
+   party:source.party,centre:source.centre,author:VaultCloud.username+"-admin",createdAt:new Date().toISOString(),
+   upiId:"",utr:$("closingUTR").value.trim(),customReference:"",tags:[],attachments:[],...payload};
+  if(!j.description)throw Error("Description is required.");
+  if(j.utr&&book.journals.some(x=>x.utr===j.utr))throw Error("This bank UTR already exists. Avoid duplicate posting.");
+  next.journals.push(j);
+  if(!E.validateBook(next))throw Error("Unbalanced or invalid closing transaction. No payment was saved.");
+  const saved=settings();saved.accountingBook={value:next};
+  if(JSON.stringify(saved).length>850000)throw Error("Workspace proof storage limit reached.");
+  VaultCloud.storage.setItem("vaultSettings",JSON.stringify(saved));
+  const synced=await VaultCloud.flush();
+  book=next;$("closingDialog").close();render();
+  await VaultDialog.notice(synced?{title:"Closing entry saved",message:close?
+   "Balance closed. Cash/bank allocations and any short/excess adjustment were posted.":"Partial payment posted. The remaining balance is still pending.",variant:"success"}:
+   {title:"Cloud save pending",message:"Cloud confirmation failed. Do not submit the same payment again; resolve the pending save first."});
+ }catch(e){$("closingError").textContent=e.message;}
+ finally{busy=false;button.disabled=false;}
+}
 const val=n=>$(n)?.value||"", num=n=>E.money(val(n)), chosen=n=>JSON.parse(val(n));
 async function proof(field="proof"){const f=await VaultAttachments.selectedFile($(field));if(!f)return undefined;if(f.size>120000||!["image/png","image/jpeg","image/webp","application/pdf"].includes(f.type))throw Error("Select an image or PDF under 120 KB.");return {name:f.name.slice(0,150),data:await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f);})};}
 async function save(event){event.preventDefault();if(busy||(!VaultCloud.isOwner&&!(kind==="approval"&&VaultCloud.can("entries"))))return;busy=true;const submit=event.target.querySelector('[type=submit]');submit.disabled=true;try{
