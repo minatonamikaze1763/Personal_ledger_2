@@ -34,6 +34,15 @@
 html { scroll-padding-top:130px; background:var(--bg); }
 body { --workspace-width:1320px; --workspace-gutter:24px; margin:0; min-height:100vh; background:var(--bg); color:var(--text); font:15px/1.55 "DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif; }
 html.vault-loading body { visibility:hidden; }
+html.vault-loading::before { content:""; position:fixed; z-index:99999; top:calc(50% - 42px); left:calc(50% - 18px); width:36px; height:36px; border:3px solid #35312a; border-top-color:#f0cb55; border-radius:50%; animation:vault-spin .8s linear infinite; }
+html.vault-loading::after { content:"VaultSphere · Loading workspace…"; position:fixed; top:calc(50% + 12px); left:0; right:0; text-align:center; color:#f0cb55; font:600 14px system-ui,sans-serif; }
+@keyframes vault-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce){html.vault-loading::before,.vault-report-spinner{animation:none!important}}
+.vault-report-loading { min-height:220px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; color:var(--text); }
+.vault-report-loading[hidden] { display:none; }
+.vault-report-spinner { width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--gold2);border-radius:50%;animation:vault-spin .8s linear infinite; }
+.report-table-section[aria-busy="true"] .table-scroll { display:none; }
+.report-table-section[aria-busy="true"] .accounting-actions { pointer-events:none;opacity:.5; }
 [hidden],.hidden { display:none!important; }
 h1,h2,h3,h4,p,ul { margin-top:0; }
 h1,h2,h3,h4 { color:var(--text); font-family:"Space Grotesk","DM Sans",system-ui,sans-serif; line-height:1.25; letter-spacing:-.025em; }
