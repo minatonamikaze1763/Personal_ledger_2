@@ -8,7 +8,7 @@
     { name: "Customers", accounts: vahan.customers.map(c => c.id + " - " + c.name) },
     { name: "Finance", accounts: vahan.finance.slice() }
   ] : [];
-  function isImportedMaster(name) { return ["customers", "finance"].includes(key(name)) && vahan.connected; }
+  function isImportedMaster(name) { return ["customers", "finance"].includes(key(name)); }
   function isImportedAccount(name) { return importedGroups().some(g => g.accounts.some(a => key(a) === key(name))); }
   function imported() { return importedGroups(); }
   async function refreshVahan() {
@@ -89,12 +89,13 @@
     if (!VaultCloud.ready) throw new Error("Sign in before accessing account masters.");
     const saved = getSettings();
     const stored = Object.hasOwn(saved, KEY) ? validate(saved[KEY]?.value) : defaults();
-    return [...stored.filter(g => !isImportedMaster(g.name)), ...importedGroups()];
+    return [...stored.filter(g => !["customers","finance"].includes(key(g.name))), ...importedGroups()];
   }
   async function save(groups) {
     if (!VaultCloud.can("masters")) throw new Error("Masters are read-only for this sub ID.");
     if (!VaultCloud.ready) throw new Error("Sign in before saving account masters.");
     const normalized = validate(groups.filter(g => !isImportedMaster(g.name)));
+    if (groups.some(g => isImportedMaster(g.name) && JSON.stringify(g.accounts) !== JSON.stringify(importedGroups().find(x => x.name === g.name)?.accounts))) throw new Error("Linked VAHAN accounts are read-only.");
     protectExisting(normalized);
     const saved = getSettings();
     saved[KEY] = { value: normalized };
