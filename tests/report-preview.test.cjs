@@ -25,6 +25,13 @@ test("debit and credit movements are calculated from Type and Amount",()=>{
  assert.deepEqual(money(result),["₹1,000.00","₹450.00","₹550.00"]);
  assert.equal(result[2].label,"Net movement");
 });
+test("trial balance debit and credit columns are treated as movements",()=>{
+ const result=totals(["Master","Account","Debit balance (₹)","Credit balance (₹)"],[
+   record(["Assets","Cash","1,000.00","0.00"],0),
+   record(["Income","Sales","0.00","1,000.00"],1)
+ ]);
+ assert.deepEqual(money(result),["₹1,000.00","₹1,000.00","₹0.00"]);
+});
 test("balanced journal totals do not double-count multiple pages",()=>{
  const rows=[record(["2026-12-12","1,02,000.00","0.00"],0),record(["2026-12-12","0.00","1,02,000.00"],1)];
  assert.deepEqual(money(totals(["Date","Debit (₹)","Credit (₹)"],rows)),["₹1,02,000.00","₹1,02,000.00","₹0.00"]);
