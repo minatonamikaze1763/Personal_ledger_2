@@ -116,7 +116,8 @@
         clone.querySelectorAll(".sort-indicator").forEach(n => n.remove());
         return csvCell(clone.textContent === "—" ? "" : clone.textContent);
       }).join(",");
-    const csv = [csvRow(header), ...rows.map(csvRow)].join("\r\n");
+    const footers=window.VaultPreview?.footerRows(table)||[];
+    const csv = [csvRow(header), ...rows.map(csvRow),...footers.map(csvRow)].join("\r\n");
     const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
