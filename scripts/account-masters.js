@@ -4,20 +4,21 @@
   const KEY = "accountMasters";
   const MAX_GROUPS = 50, MAX_ACCOUNTS = 500, MAX_NAME = 100;
   let vahan = { connected: false, customers: [], finance: [], branches: [] };
-  const importedGroups = () => vahan.connected ? [
+  const importedGroups = () => [...(vahan.connected ? [
     { name: "Customers", accounts: vahan.customers.map(c => c.id + " - " + c.name) },
     { name: "Finance", accounts: vahan.finance.slice() },
-    { name: "Branches", accounts: vahan.branches.map(b => b.name + " · " + b.id.slice(-6).toUpperCase()) }
-  ] : [];
+     ] : []), {name:"Branches",accounts:linkedBranchCentres().map(b=>b.label)}];
   function isImportedMaster(name) { return ["customers", "finance", "branches"].includes(key(name)); }
   function isImportedAccount(name) { return importedGroups().some(g => g.accounts.some(a => key(a) === key(name))); }
   function imported() { return importedGroups(); }
+  async function addBranch(raw){if(!VaultCloud.can("masters"))throw Error("Masters permission required.");const name=nameOf(raw);if(linkedBranchCentres().some(b=>key(b.label)===key(name)||key(b.value)===key(name)))throw Error("Branch already exists.");const saved=getSettings();saved.localBranches={value:[...(saved.localBranches?.value||[]),name]};VaultCloud.storage.setItem("vaultSettings",JSON.stringify(saved));if(!await VaultCloud.flush())throw Error("Branch save pending.");}
+  function branchLabel(value){return linkedBranchCentres().find(b=>b.value===value)?.label||value||"HO";}
   function linkedCustomers() { return vahan.connected ? vahan.customers.slice() : []; }
   function linkedBranches() { return vahan.connected ? vahan.branches.slice() : []; }
   function linkedBranchCentres() {
     const branches = linkedBranches(), counts = new Map();
     branches.forEach(b => counts.set(key(b.name), (counts.get(key(b.name)) || 0) + 1));
-    return branches.map(b => ({ value: "VAHAN:" + b.id, label: b.name + (counts.get(key(b.name)) > 1 ? " · " + b.id.slice(-6).toUpperCase() : " (VAHAN branch)") }));
+    return [{value:"HO",label:"HO"},...((getSettings().localBranches?.value||[]).map(b=>({value:b,label:b}))),...branches.filter(b=>key(b.name)!=="ho").map(b => ({ value: "VAHAN:" + b.id, label: b.name + (counts.get(key(b.name)) > 1 ? " · " + b.id.slice(-6).toUpperCase() : " (VAHAN branch)") }))];
   }
   async function refreshVahan() {
     try {
@@ -216,5 +217,5 @@
     });
     return counts;
   }
-  window.VaultMasters = { refreshVahan, imported, linkedCustomers, linkedBranches, linkedBranchCentres, isImportedMaster, isImportedAccount, filterOptions, read, save, defaults, validate, addMaster, addAccount, removeMaster, removeAccount, renameAccount, saveRenamedAccount, isActive, isSystem, isSystemGenerated, isSystemMaster, populate, usage, key };
+  window.VaultMasters = { addBranch, branchLabel, refreshVahan, imported, linkedCustomers, linkedBranches, linkedBranchCentres, isImportedMaster, isImportedAccount, filterOptions, read, save, defaults, validate, addMaster, addAccount, removeMaster, removeAccount, renameAccount, saveRenamedAccount, isActive, isSystem, isSystemGenerated, isSystemMaster, populate, usage, key };
 })();
