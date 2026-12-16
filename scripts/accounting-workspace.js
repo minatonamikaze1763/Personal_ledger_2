@@ -29,7 +29,7 @@ const movement=x=>x.kind==="settlement"?x.amount:x.kind==="finance-closing"?x.se
 const dueMovements=(j,asOf="")=>book.journals.filter(x=>x.link===j.id&&["settlement","finance-closing"].includes(x.kind)&&(!asOf||x.date<=asOf));
 const outstandingAt=(j,asOf="")=>Math.max(0,j.amount-dueMovements(j,asOf).reduce((s,x)=>s+movement(x),0));
 const outstanding=j=>outstandingAt(j);
-const financialDues=(asOf="")=>book.journals.filter(j=>["receivable","payable"].includes(j.kind)&&(j.customerAccount||j.financeAccount)&&(!asOf||j.date<=asOf)).map(j=>{
+const financialDues=(asOf="")=>book.journals.filter(j=>["receivable","payable"].includes(j.kind)&&(!asOf||j.date<=asOf)).map(j=>{
  const payments=dueMovements(j,asOf);
  const received=payments.reduce((n,x)=>n+(x.kind==="finance-closing"?x.receivedAmount:x.amount),0);
  const settled=payments.reduce((n,x)=>n+movement(x),0);
@@ -61,13 +61,13 @@ function render(){
  }else if(["finance-pending","finance-closed","customer-differences"].includes(module)){
  const financed=financialDues(to);
  if(module==="finance-pending"){
-  const pending=financed.filter(r=>r.outstanding>0&&inRange(r.j));
+  const pending=financed.filter(r=>r.outstanding>0&&(r.j.customerAccount||r.j.financeAccount)&&inRange(r.j));
   set(["Date","Customer ID / name","Finance company","Type","Due date","Original (₹)","Received (₹)","Outstanding (₹)","Status","Reference"],pending.map(r=>({cells:[r.j.date,r.customer,r.finance,r.j.kind,r.j.due,fmt(r.j.amount),fmt(r.received),fmt(r.outstanding),r.j.due<today()?"Overdue":"Pending",r.j.reference||"—"],action:VaultCloud.isOwner?"Close / receive":null,record:r.j})));
   summaryMetrics=[metric("Finance amount pending",pending.reduce((n,r)=>n+r.outstanding,0),"warning","clock","Pending"),metric("Received against pending",pending.reduce((n,r)=>n+r.received,0),"success","wallet","Received")];
   summary="Pending VAHAN-linked customer finance and payable balances as of "+(to||"latest entry")+".";
  }else if(module==="finance-closed"){
-  const closed=financed.filter(r=>r.outstanding===0&&r.payments.length&&(!from||r.lastPayment>=from)&&(!to||r.lastPayment<=to)&&(!centre||r.j.centre===centre));
-  set(["Closed date","Customer ID / name","Finance company","Type","Expected (₹)","Received (₹)","Short (₹)","Excess (₹)","Payment ledgers","Reference"],closed.map(r=>({cells:[r.lastPayment,r.customer,r.finance,r.j.kind,fmt(r.j.amount),fmt(r.received),fmt(r.short),fmt(r.excess),r.splits||"Standard settlement",r.j.reference||"—"]})));
+  const closed=financed.filter(r=>r.outstanding===0&&r.payments.length&&(r.j.customerAccount||r.j.financeAccount||r.payments.some(p=>p.kind==="finance-closing"))&&(!from||r.lastPayment>=from)&&(!to||r.lastPayment<=to)&&(!centre||r.j.centre===centre));
+  set(["Closed date","Customer ID / name","Finance company","Type","Expected (₹)","Received (₹)","Short (₹)","Excess (₹)","Payment ledgers","Reference"],closed.map(r=>({cells:[r.lastPayment,r.customer,r.finance,r.j.kind,fmt(r.j.amount),fmt(r.received),fmt(r.short),fmt(r.excess),r.splits||"Standard settlement",r.payments.map(p=>p.reference||p.utr).filter(Boolean).join("; ")||r.j.reference||"—"]})));
   summaryMetrics=[metric("Finance closed",closed.reduce((n,r)=>n+r.j.amount,0),"success","circle-check","Closed"),metric("Cash / bank received",closed.reduce((n,r)=>n+r.received,0),"credit","wallet","Received")];
   summary="Fully settled finance receivables and payables, including split payments and balanced adjustments.";
  }else{
