@@ -307,7 +307,7 @@ document.addEventListener("vault-ready", () => {
         row.insertCell().setAttribute("data-preview-number","");
         const desc = String(tx.desc || "") + (tx.transactionType === "linked-transaction" ? (tx.transferredFrom === name ? " · to Ledger: "+tx.transferredTo : " · from Ledger: "+tx.transferredFrom) : "");
         const values = [VaultCloud.transactionId(tx)||"Pending",tx.date,tx.account,VaultMasters.branchLabel(tx.branch),desc,isDebit?"Debit":isCredit?"Credit":tx.type,isDebit?"-"+money(amount(tx)):"-",isCredit?"+"+money(amount(tx)):"-",money(balance),tx.upiId ?? "",tx.utr ?? "",tx.customReference ?? ""];
-        values.forEach((value,i) => {const cell = row.insertCell(); cell.textContent = String(value ?? ""); if(i===7 && isDebit) cell.className="expense-label"; if(i===8 && isCredit) cell.className="income-label";});
+        values.forEach((value,i) => {const cell = row.insertCell(); cell.textContent = String(value ?? ""); if(i===6 && isDebit) cell.className="expense-label"; if(i===7 && isCredit) cell.className="income-label";});
         VaultPreview.actionCell(row, VaultPreview.transactionActions(name,tx));
       });
       const recalculated = relevant.reduce((sum,tx)=>sum+Math.round(change(tx)*100),0);
