@@ -27,6 +27,7 @@ test("exact UTR cross-source match suppresses only one matching accounting posti
  const manual={id:"manual",date:"2026-12-16",type:"income",amount:75000,utr:"UTR998",account:"Vehicle Sales"};
  const original=[manual];const before=JSON.stringify(original);
  assert.equal(V.merge("HDFC Bank",original,state(book)).length,1);
+ assert.equal(V.merge("HDFC Bank",[{...manual,date:"2026-12-15"}],state(book)).length,1); // Same UTR posted a day earlier in cashbook
  assert.equal(JSON.stringify(original),before);
  const duplicates={...close,id:"d2",lines:[{group:"Assets",name:"Ledger: HDFC Bank",debit:7500000,credit:0},{group:"Assets",name:"Ledger: HDFC Bank",debit:7500000,credit:0}]};
  assert.equal(V.merge("HDFC Bank",original,state({journals:[duplicates]})).length,2);
@@ -34,6 +35,15 @@ test("exact UTR cross-source match suppresses only one matching accounting posti
 test("independent same-amount transaction without UTR is not silently lost",()=>{
  const manual={id:"other",date:"2026-12-16",type:"income",amount:75000,account:"Sales"};
  assert.equal(V.merge("HDFC Bank",[manual],state(book)).length,2);
+});
+test("payable closing correctly shows outgoing bank credits",()=>{
+ const due={id:"payable1",kind:"payable",party:"Vendor",customerAccount:"",financeAccount:""};
+ const row={id:"payclose1",kind:"finance-closing",date:"2026-12-16",description:"Paid vendor",centre:"Attapur",...E.closingEntry(due,[{ledger:"HDFC Bank",amount:500000}],500000,true)};
+ const projected=V.merge("HDFC Bank",[],state({journals:[row]}));
+ assert.equal(projected.length,1);
+ assert.equal(projected[0].type,"expense");
+ assert.equal(projected[0].amount,5000);
+ assert.equal(projected[0].branch,"Attapur");
 });
 test("journal reversal nets original debit and credit to zero",()=>{
  const j={id:"j1",kind:"journal",date:"2026-12-15",description:"Sale",lines:E.pair(E.acct("Assets","Ledger: HDFC Bank"),E.acct("Income","Vehicle Sales"),1000000)};
