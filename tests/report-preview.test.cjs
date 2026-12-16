@@ -29,6 +29,13 @@ test("balanced journal totals do not double-count multiple pages",()=>{
  const rows=[record(["2026-12-12","1,02,000.00","0.00"],0),record(["2026-12-12","0.00","1,02,000.00"],1)];
  assert.deepEqual(money(totals(["Date","Debit (₹)","Credit (₹)"],rows)),["₹1,02,000.00","₹1,02,000.00","₹0.00"]);
 });
+test("balance sheet account balances are summed instead of taking the final row",()=>{
+ const result=totals(["Master","Account","Balance (₹)"],[
+  record(["Assets","Cash","100.00"],0),record(["Assets","Bank","350.00"],1)
+ ]);
+ assert.deepEqual(money(result),["₹450.00"]);
+ assert.equal(result[0].label,"Total Balance");
+});
 test("finance differences sum monetary columns without treating them as new bank credit",()=>{
  const rows=[record(["2026-12-12","1,00,000.00","1,02,000.00","0.00","2,000.00","2,000.00"],0)];
  const result=totals(["Date","DD amount (₹)","Received total (₹)","Short (₹)","Excess (₹)","Net difference (₹)"],rows);
