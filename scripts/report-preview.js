@@ -211,12 +211,15 @@
     controls.append(pageSizeLabel,previous,pageLabel,next); footer.append(status, controls); wrapper.after(footer);
     table.classList.add("workspace-preview-table");
     let cache = [], matched = [], page = 1, pageSize = 10;
+    const sourceOrder=new Map();
     function updateTotals(){
       const headerCells=Array.from(table.tHead?.rows[0]?.cells||[]);
       const labels=headerCells.map(h=>{const copy=h.cloneNode(true);copy.querySelectorAll(".sort-indicator").forEach(e=>e.remove());return copy.textContent.trim();});
-      const records=matched.map(row=>({order:cache.indexOf(row),values:Array.from(row.cells).map(cell=>cell.textContent.trim())}));
+      const records=matched.map(row=>({order:sourceOrder.get(row)||0,values:Array.from(row.cells).map(cell=>cell.textContent.trim())}));
       const totals=financialTotals(labels,records);
       let foot=table.tFoot, tr=foot?.querySelector('tr[data-vault-totals="true"]');
+      // Respect authored financial statement footers; never duplicate their final balance.
+      if(foot&&Array.from(foot.rows).some(row=>row.dataset.vaultTotals!=="true"))return;
       if(!totals.length){tr?.remove();return;}
       if(!foot)foot=table.createTFoot();
       if(!tr){tr=foot.insertRow();tr.dataset.vaultTotals="true";tr.className="preview-totals-row";}
@@ -292,6 +295,7 @@
       if (term) matched = matched.filter(row => column.value === "" ? Array.from(row.cells).some(cell => !cell.classList.contains("actions") && !cell.hasAttribute("data-preview-number") && cell.textContent.toLowerCase().includes(term)) : (row.cells[Number(column.value)]?.textContent.toLowerCase() || "").includes(term));
       if (sortIndex !== -1) matched.sort(compareRows);
       matched.forEach((row,index) => { const cell = row.querySelector("[data-preview-number]"); if (cell) cell.textContent = String(index + 1); });
+      updateTotals();
     }
     function render() {
       closeMenu();
@@ -311,7 +315,6 @@
       }
       status.textContent = matched.length ? `Showing ${start + 1}–${Math.min(start + limit, matched.length)} of ${matched.length} records` : "0 records";
       heading.querySelector("span").textContent = (pageSize === "all" ? "All records" : pageSize + " records per page") + " · Totals across filtered records";
-      updateTotals();
       pageLabel.textContent = `Page ${page} of ${pages}`;
       previous.disabled = page === 1; next.disabled = page >= pages;
     }
@@ -324,7 +327,7 @@
     filter.addEventListener("input", applyFilters);
     clear.addEventListener("click", () => { input.value = ""; filter.value = ""; column.value = ""; applyFilters(); });
     const api = {
-      capture() { prepareHeaders(); cache = Array.from(body.rows).filter(row => !row.querySelector(".preview-empty")); page = 1; refilter(); render(); },
+      capture() { prepareHeaders(); cache = Array.from(body.rows).filter(row => !row.querySelector(".preview-empty"));sourceOrder.clear();cache.forEach((row,i)=>sourceOrder.set(row,i)); page = 1; refilter(); render(); },
       exportRows() { refilter(); return matched.slice(); }
     };
     previews.set(table, api);
