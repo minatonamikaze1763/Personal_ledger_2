@@ -18,17 +18,32 @@ const settings=()=>JSON.parse(VaultCloud.storage.getItem("vaultSettings")||"{}")
 const read=()=>{book=settings().accountingBook?.value||E.empty();masters=VaultMasters.read();data=Object.fromEntries(JSON.parse(VaultCloud.storage.getItem("ledgers")||"[]").map(n=>[n,JSON.parse(VaultCloud.storage.getItem(n)||"[]")]));legacy=E.legacyPostings(data,masters);};
 const all=()=>[...legacy.journals,...book.journals];
 const option=(value,label=value)=>'<option value="'+esc(value)+'">'+esc(label)+'</option>';
-const accounts=()=>{const map=new Map();for(const g of masters)if(E.groups.includes(g.name))for(const n of g.accounts)map.set(JSON.stringify(E.acct(g.name,n)),g.name+" · "+n);for(const [n,g] of Object.entries(E.fixed))map.set(JSON.stringify(E.acct(g,n)),g+" · "+n);for(const n of Object.keys(data))map.set(JSON.stringify(E.acct("Assets","Ledger: "+n)),"Ledger · "+n);return [...map].map(([v,l])=>option(v,l)).join("");};
+const accounts=(query="")=>{const map=new Map();for(const g of masters)if(E.groups.includes(g.name)||VaultMasters.isImportedMaster(g.name))for(const n of g.accounts){
+ const acct=VaultMasters.isImportedMaster(g.name)?E.acct("Assets",g.name+": "+n):E.acct(g.name,n);
+ map.set(JSON.stringify(acct),g.name+" · "+n);
+}for(const [n,g] of Object.entries(E.fixed))map.set(JSON.stringify(E.acct(g,n)),g+" · "+n);for(const n of Object.keys(data))map.set(JSON.stringify(E.acct("Assets","Ledger: "+n)),"Ledger · "+n);return [...map].filter(([v,l])=>!query||l.toLowerCase().includes(query.toLowerCase())).map(([v,l])=>option(v,l)).join("");};
 const banks=()=>Object.keys(data).map(n=>option(n)).join("");
 const ledger=n=>E.acct("Assets","Ledger: "+n), fixed=n=>E.acct(E.fixed[n],n);
 const id=()=>crypto.randomUUID();
-const outstanding=j=>j.amount-book.journals.filter(x=>x.kind==="settlement"&&x.link===j.id).reduce((s,x)=>s+x.amount,0);
+const movement=x=>x.kind==="settlement"?x.amount:x.kind==="finance-closing"?x.settledAmount:0;
+const dueMovements=(j,asOf="")=>book.journals.filter(x=>x.link===j.id&&["settlement","finance-closing"].includes(x.kind)&&(!asOf||x.date<=asOf));
+const outstandingAt=(j,asOf="")=>Math.max(0,j.amount-dueMovements(j,asOf).reduce((s,x)=>s+movement(x),0));
+const outstanding=j=>outstandingAt(j);
+const financialDues=(asOf="")=>book.journals.filter(j=>["receivable","payable"].includes(j.kind)&&(!asOf||j.date<=asOf)).map(j=>{
+ const payments=dueMovements(j,asOf);
+ const received=payments.reduce((n,x)=>n+(x.kind==="finance-closing"?x.receivedAmount:x.amount),0);
+ const settled=payments.reduce((n,x)=>n+movement(x),0);
+ const short=payments.reduce((n,x)=>n+(x.kind==="finance-closing"?Math.max(-x.difference,0):0),0);
+ const excess=payments.reduce((n,x)=>n+(x.kind==="finance-closing"?Math.max(x.difference,0):0),0);
+ const lastPayment=payments.length?payments.map(x=>x.date).sort().at(-1):"";
+ return {j,payments,received,settled,short,excess,lastPayment,outstanding:Math.max(0,j.amount-settled),customer:j.customerAccount?j.customerAccount+" - "+j.party:j.party,finance:j.financeAccount||"Unassigned",splits:payments.filter(x=>x.kind==="finance-closing").flatMap(x=>x.allocations.map(a=>a.ledger+" ₹"+fmt(a.amount))).join("; ")};
+});
 const depreciation=j=>book.journals.filter(x=>x.kind==="depreciation"&&x.link===j.id).reduce((s,x)=>s+x.amount,0);
 function filters(){const y=$("fy").value;return {from:$("from").value||(y?y+"-04-01":""),to:$("to").value||(y?(Number(y)+1)+"-03-31":""),centre:$("centre").value};}
 function render(){
  const {from,to,centre}=filters(), inRange=j=>(!from||j.date>=from)&&(!to||j.date<=to)&&(!centre||j.centre===centre);
  const module=$("module").value; $("results").classList.toggle("audit-table",module==="audit"); $("outstandingCards").hidden=module!=="outstanding"; const label=$("module").selectedOptions[0].textContent;$("heading").textContent=label;
- $("add").hidden=module==="approvals"?!VaultCloud.can("entries"):!VaultCloud.isOwner||["trial","balance","profit","audit","outstanding"].includes(module); $("runRecurring").hidden=module!=="recurring"||!VaultCloud.isOwner;
+ $("closeFinance").hidden=!VaultCloud.isOwner; $("add").hidden=module==="approvals"?!VaultCloud.can("entries"):!VaultCloud.isOwner||["trial","balance","profit","audit","outstanding","finance-pending","finance-closed","customer-differences"].includes(module); $("runRecurring").hidden=module!=="recurring"||!VaultCloud.isOwner;
  $("add").textContent=module==="journal"?"New journal voucher":module==="reconciliation"?"New reconciliation":module==="centre"?"New cost centre":module==="year"?"Add financial year":"New entry";
  const set=(h,r)=>{headers=h;rows=r;};const journals=all();let summary="",summaryMetrics=[];
  if(module==="approvals"){set(["Date","Request ID","Description","Amount (₹)","UPI ID","UTR","Tags","Submitted by","Status","Reviewer"],workflow.requests.filter(r=>inRange(r.journal)).map(r=>({cells:[r.journal.date,r.id,r.journal.description,fmt(r.journal.lines.reduce((s,l)=>s+l.debit,0)),r.journal.upiId,r.journal.utr,r.journal.tags.join(", "),r.submittedBy,r.status,r.reviewedBy||"—"],request:r,attachments:r.journal.attachments})));summary="Pending vouchers do not affect balances until approved by the workspace owner.";}
@@ -43,7 +58,33 @@ function render(){
  if(module==="balance"){r=t.filter(x=>["Assets","Liabilities","Equity"].includes(x.group));const earnings=t.filter(x=>["Income","Expenses"].includes(x.group)).reduce((s,x)=>s+x.credit-x.debit,0);r.push({group:"Equity",name:"Cumulative earnings",debit:Math.max(-earnings,0),credit:Math.max(earnings,0)});}
  if(module==="trial"){set(["Master","Account","Debit balance (₹)","Credit balance (₹)"],r.map(x=>({cells:[x.group,x.name,fmt(Math.max(x.debit-x.credit,0)),fmt(Math.max(x.credit-x.debit,0))]})));const d=r.reduce((s,x)=>s+Math.max(x.debit-x.credit,0),0),c=r.reduce((s,x)=>s+Math.max(x.credit-x.debit,0),0);summaryMetrics=[metric("Total debit",d,"debit","arrow-down-long","Debit"),metric("Total credit",c,"credit","arrow-up-long","Credit"),difference("Difference",d-c,true)];}
  else{set(["Master","Account","Balance (₹)"],r.map(x=>({cells:[x.group,x.name,fmt(["Assets","Expenses"].includes(x.group)?x.debit-x.credit:x.credit-x.debit)]})));const net=r.reduce((s,x)=>s+x.credit-x.debit,0);if(module==="profit"){const income=r.filter(x=>x.group==="Income").reduce((s,x)=>s+x.credit-x.debit,0),expenses=r.filter(x=>x.group==="Expenses").reduce((s,x)=>s+x.debit-x.credit,0);summaryMetrics=[metric("Total income",income,"credit","coins","Income"),metric("Total expenses",expenses,"debit","wallet","Expenses"),profitMetric(net)];}else {const total=(group)=>r.filter(x=>x.group===group).reduce((sum,x)=>sum+(group==="Assets"?x.debit-x.credit:x.credit-x.debit),0);const assets=total("Assets"),liabilities=total("Liabilities"),equity=total("Equity");summaryMetrics=[metric("Total assets",assets,assets<0?"warning":"success","wallet","Assets"),metric("Total liabilities",liabilities,liabilities<0?"warning":"debit","landmark","Liabilities"),metric("Total equity",equity,equity<0?"danger":"credit","coins",equity<0?"Negative equity":"Equity"),metric("Liabilities + equity",liabilities+equity,"neutral","scale-balanced","Total funding"),metric("Net worth",assets-liabilities,assets-liabilities<0?"danger":"success","chart-line","Assets less liabilities",true),difference("Accounting equation difference",assets-liabilities-equity)];summary="Closing balances through "+(to||"latest entry")+" · Includes cumulative earnings. Summary is unaffected by table search."+(centre?" · Cost centre: "+centre:"");}}
- }else if(module==="receivable"||module==="payable"){set(["Date","Party","Due date","Original (₹)","Settled (₹)","Outstanding (₹)","Status","Reference"],book.journals.filter(j=>j.kind===module&&inRange(j)).map(j=>{const o=outstanding(j);return {cells:[j.date,j.party,j.due,fmt(j.amount),fmt(j.amount-o),fmt(o),!o?"Settled":j.due<today()?"Overdue":"Open",j.reference],action:o?"Settle":null,record:j,proof:j.proof};}));}
+ }else if(["finance-pending","finance-closed","customer-differences"].includes(module)){
+ const financed=financialDues(to);
+ if(module==="finance-pending"){
+  const pending=financed.filter(r=>r.outstanding>0&&(r.j.customerAccount||r.j.financeAccount)&&inRange(r.j));
+  set(["Date","Customer ID / name","Finance company","Type","Due date","Original (₹)","Received (₹)","Outstanding (₹)","Status","Reference"],pending.map(r=>({cells:[r.j.date,r.customer,r.finance,r.j.kind,r.j.due,fmt(r.j.amount),fmt(r.received),fmt(r.outstanding),r.j.due<today()?"Overdue":"Pending",r.j.reference||"—"],action:VaultCloud.isOwner?"Close / receive":null,record:r.j})));
+  summaryMetrics=[metric("Finance amount pending",pending.reduce((n,r)=>n+r.outstanding,0),"warning","clock","Pending"),metric("Received against pending",pending.reduce((n,r)=>n+r.received,0),"success","wallet","Received")];
+  summary="Pending VAHAN-linked customer finance and payable balances as of "+(to||"latest entry")+".";
+ }else if(module==="finance-closed"){
+  const closed=financed.filter(r=>r.outstanding===0&&r.payments.length&&(r.j.customerAccount||r.j.financeAccount||r.payments.some(p=>p.kind==="finance-closing"))&&(!from||r.lastPayment>=from)&&(!to||r.lastPayment<=to)&&(!centre||r.j.centre===centre));
+  set(["Closed date","Customer ID / name","Finance company","Type","Expected (₹)","Received (₹)","Short (₹)","Excess (₹)","Payment ledgers","Reference"],closed.map(r=>({cells:[r.lastPayment,r.customer,r.finance,r.j.kind,fmt(r.j.amount),fmt(r.received),fmt(r.short),fmt(r.excess),r.splits||"Standard settlement",r.payments.map(p=>p.reference||p.utr).filter(Boolean).join("; ")||r.j.reference||"—"]})));
+  summaryMetrics=[metric("Finance closed",closed.reduce((n,r)=>n+r.j.amount,0),"success","circle-check","Closed"),metric("Cash / bank received",closed.reduce((n,r)=>n+r.received,0),"credit","wallet","Received")];
+  summary="Fully settled finance receivables and payables, including split payments and balanced adjustments.";
+ }else{
+  const grouped=new Map();
+  for(const r of financed){
+   for(const x of r.payments.filter(x=>x.kind==="finance-closing"&&x.difference&&(!from||x.date>=from)&&(!to||x.date<=to)&&(!centre||r.j.centre===centre))){
+    const key=JSON.stringify([r.customer,r.finance]),row=grouped.get(key)||{customer:r.customer,finance:r.finance,short:0,excess:0,count:0,date:"",reference:[]};
+    row.short+=Math.max(-x.difference,0);row.excess+=Math.max(x.difference,0);row.count++;row.date=x.date>row.date?x.date:row.date;
+    if(x.reference)row.reference.push(x.reference);grouped.set(key,row);
+   }
+  }
+  const differences=[...grouped.values()];
+  set(["Last date","Customer ID / name","Finance company","Closings","Short (₹)","Excess (₹)","Net difference (₹)","References"],differences.map(r=>({cells:[r.date,r.customer,r.finance,r.count,fmt(r.short),fmt(r.excess),fmt(r.excess-r.short),r.reference.join("; ")||"—"]})));
+  summaryMetrics=[metric("Short amounts",differences.reduce((n,r)=>n+r.short,0),"danger","arrow-trend-down","Short"),metric("Excess amounts",differences.reduce((n,r)=>n+r.excess,0),"success","arrow-trend-up","Excess")];
+  summary="Short and excess amounts are separate accounting adjustments tied to each customer and finance company.";
+ }
+ }else if(module==="receivable"||module==="payable"){set(["Date","Party","Due date","Original (₹)","Settled (₹)","Outstanding (₹)","Status","Reference"],book.journals.filter(j=>j.kind===module&&inRange(j)).map(j=>{const o=outstanding(j);return {cells:[j.date,j.party,j.due,fmt(j.amount),fmt(j.amount-o),fmt(o),!o?"Settled":j.due<today()?"Overdue":"Open",j.reference],action:o?"Close / receive":null,record:j,proof:j.proof};}));}
  else if(module==="asset"){set(["Date","Asset","Cost (₹)","Residual (₹)","Life (months)","Depreciation (₹)","Book value (₹)"],book.journals.filter(j=>j.kind==="asset"&&inRange(j)).map(j=>({cells:[j.date,j.party,fmt(j.amount),fmt(j.salvage),j.life,fmt(depreciation(j)),fmt(j.amount-depreciation(j))],action:j.amount-j.salvage-depreciation(j)>0?"Depreciate":null,record:j,proof:j.proof})));}
  else if(module==="reconciliation"){set(["Date","Bank ledger","Statement (₹)","Book balance (₹)","Difference (₹)","Reference","Status"],book.reconciliations.filter(inRange).map(r=>({cells:[r.date,r.ledger,fmt(r.statement),fmt(r.book),fmt(r.statement-r.book),r.reference,r.statement===r.book?"Matched":"Unreconciled"]})));}
  else if(module==="centre"){set(["Cost centre","Income (₹)","Expenses (₹)","Net (₹)"],book.centres.filter(c=>!centre||c===centre).map(c=>{const t=E.totals(journals,from,to,c),i=t.filter(x=>x.group==="Income").reduce((s,x)=>s+x.credit-x.debit,0),e=t.filter(x=>x.group==="Expenses").reduce((s,x)=>s+x.debit-x.credit,0);return {cells:[c,fmt(i),fmt(e),fmt(i-e)]};}));}
@@ -53,21 +94,56 @@ function render(){
  const q=$("query").value.trim().toLowerCase();rows=rows.filter(r=>r.cells.some(c=>String(c).toLowerCase().includes(q)));page=0;balanceExportSummary=module==="balance"?summaryMetrics.map(m=>[m.label,fmt(m.amount),m.status]):[];renderSummary(summary,summaryMetrics,rows.length);draw();
  $("legacyNote").textContent="Historical entries are projected from existing classifications; "+legacy.unclassified+" unclassified entries use a historical equity clearing account. Review opening balances and transfer clearing before relying on financial statements. New vouchers are shown in this workspace, not the old cash-tracker dashboard.";
 }
-function draw(){$("results").tHead.innerHTML="<tr><th>Sl.No</th>"+headers.map(h=>"<th>"+esc(h)+"</th>").join("")+"<th data-export-ignore>Actions</th></tr>";const preview=VaultPreview.mount($("results"),{search:false});const body=$("results").tBodies[0];body.innerHTML="";rows.forEach((r,i)=>{const tr=document.createElement("tr");tr.innerHTML="<td data-preview-number>"+(i+1)+"</td>"+r.cells.map(c=>"<td>"+esc(c)+"</td>").join("")+"<td class=\"actions\"></td>";const cell=tr.lastElementChild;if(r.auditEvent){const b=document.createElement("button");b.className="report-btn";b.textContent="View history";b.onclick=()=>VaultCloud.showAuditEvents([r.auditEvent],r.auditEvent.transactionId);cell.append(b);}if(r.action&&VaultCloud.isOwner){const b=document.createElement("button");b.className="report-btn";b.textContent=r.action;b.onclick=()=>r.action==="Reverse voucher"?reverseVoucher(r.record):open(r.action==="Settle"?"settlement":r.action==="Return funds"?"funds-return":"depreciation",r.record);cell.append(b);}if(r.navigate){const b=document.createElement("button");b.className="report-btn";b.textContent="Open register";b.onclick=()=>{$("module").value=r.navigate;render();};cell.append(b);}if(r.request){const b=document.createElement("button");b.className="report-btn";b.textContent="View voucher";b.onclick=()=>VaultDialog.notice({title:"Submitted voucher",message:r.request.journal.lines.map(l=>l.group+" · "+l.name+" — Dr "+fmt(l.debit)+" / Cr "+fmt(l.credit)).join("\n")});cell.append(b);if(r.request.status==="Pending"&&VaultCloud.isOwner)for(const action of ["approve","reject"]){const btn=document.createElement("button");btn.className="report-btn";btn.textContent=action==="approve"?"Approve":"Reject";btn.onclick=()=>review(action,r.request.id);cell.append(btn);}}
+function draw(){$("results").tHead.innerHTML="<tr><th>Sl.No</th>"+headers.map(h=>"<th>"+esc(h)+"</th>").join("")+"<th data-export-ignore>Actions</th></tr>";const preview=VaultPreview.mount($("results"),{search:false});const body=$("results").tBodies[0];body.innerHTML="";rows.forEach((r,i)=>{const tr=document.createElement("tr");tr.innerHTML="<td data-preview-number>"+(i+1)+"</td>"+r.cells.map(c=>"<td>"+esc(c)+"</td>").join("")+"<td class=\"actions\"></td>";headers.forEach((heading,index)=>{
+ const value=Number(String(r.cells[index]??"").replaceAll(",",""));
+ const td=tr.cells[index+1];
+ if(heading.startsWith("Short (")&&value>0)td.classList.add("accounting-negative");
+ if(heading.startsWith("Excess (")&&value>0)td.classList.add("accounting-positive");
+ if(heading==="Status"&&["Overdue","Pending"].includes(String(r.cells[index])))td.classList.add("accounting-negative");
+ if(heading==="Status"&&["Settled","Closed"].includes(String(r.cells[index])))td.classList.add("accounting-positive");
+});const cell=tr.lastElementChild;if(r.auditEvent){const b=document.createElement("button");b.className="report-btn";b.textContent="View history";b.onclick=()=>VaultCloud.showAuditEvents([r.auditEvent],r.auditEvent.transactionId);cell.append(b);}if(r.action&&VaultCloud.isOwner){const b=document.createElement("button");b.className="report-btn";b.textContent=r.action;b.onclick=()=>r.action==="Reverse voucher"?reverseVoucher(r.record):r.action==="Close / receive"?openClosing(r.record):open(r.action==="Return funds"?"funds-return":"depreciation",r.record);cell.append(b);}if(r.navigate){const b=document.createElement("button");b.className="report-btn";b.textContent="Open register";b.onclick=()=>{$("module").value=r.navigate;render();};cell.append(b);}if(r.request){const b=document.createElement("button");b.className="report-btn";b.textContent="View voucher";b.onclick=()=>VaultDialog.notice({title:"Submitted voucher",message:r.request.journal.lines.map(l=>l.group+" · "+l.name+" — Dr "+fmt(l.debit)+" / Cr "+fmt(l.credit)).join("\n")});cell.append(b);if(r.request.status==="Pending"&&VaultCloud.isOwner)for(const action of ["approve","reject"]){const btn=document.createElement("button");btn.className="report-btn";btn.textContent=action==="approve"?"Approve":"Reject";btn.onclick=()=>review(action,r.request.id);cell.append(btn);}}
  if(r.schedule&&VaultCloud.isOwner){const b=document.createElement("button");b.className="report-btn";b.textContent=r.schedule.active?"Pause":"Resume";b.onclick=()=>review(r.schedule.active?"pause":"resume",r.schedule.id);cell.append(b);}
  for(const proof of r.attachments||[]){const b=document.createElement("button");b.className="report-btn";b.textContent=proof.kind;b.onclick=()=>{const a=document.createElement("a");a.href=proof.data;a.download=proof.name;a.click();};cell.append(b);}
  if(r.proof){const b=document.createElement("button");b.className="report-btn";b.textContent="Download proof";b.onclick=()=>{const a=document.createElement("a");a.href=r.proof.data;a.download=r.proof.name;a.click();};cell.append(b);}body.append(tr);});preview.capture();}
 const field=(name,label,html)=>'<label>'+esc(label)+html.replace("NAME","id=\""+name+"\" name=\""+name+"\"")+'</label>';
 const input=(name,label,type="text",extra="")=>field(name,label,'<input NAME type="'+type+'" '+extra+'>');
 const select=(name,label,opts)=>field(name,label,'<select NAME required>'+opts+'</select>');
+const optionalSelect=(name,label,opts)=>field(name,label,'<select NAME>'+opts+'</select>');
+const counterAccounts=kind=>{
+ const group=kind==="receivable"?"Income":"Expenses";
+ const items=masters.find(g=>g.name===group)?.accounts||[];
+ return [...new Set([...items,...Object.keys(E.fixed).filter(n=>E.fixed[n]===group)])].map(n=>option(JSON.stringify(E.acct(group,n)),group+" · "+n)).join("");
+};
+const searchable=(name,label,opts)=>'<label>'+esc(label)+'<input type="search" class="accounting-account-search" data-target="'+esc(name)+'" placeholder="Search master, node or customer ID"></label>'+select(name,"Select account",opts);
 const amount=(name="amount",label="Amount (₹)")=>input(name,label,"number",'min="0.01" step="0.01" required');
-function addLine(){const div=document.createElement("div");div.className="accounting-line";div.innerHTML='<label>Account<select required>'+accounts()+'</select></label><label>Debit (₹)<input type="number" min="0" step="0.01" value="0"></label><label>Credit (₹)<input type="number" min="0" step="0.01" value="0"></label><button type="button" class="report-btn">Remove</button>';div.lastElementChild.onclick=()=>div.remove();$("lines").insertBefore(div,$("addLine"));}
+function wireAccountSearch(input){
+ if(!input)return;
+ const sel=input.dataset.target?$(input.dataset.target):input.parentElement.querySelector("select");
+ if(!sel)return;
+ const originals=[...sel.options].map(o=>({value:o.value,label:o.textContent}));
+ input.addEventListener("input",()=>{
+  const query=input.value.trim().toLowerCase(),previous=sel.value;
+  const options=originals.filter(o=>o.label.toLowerCase().includes(query)).map(o=>new Option(o.label,o.value));
+  sel.replaceChildren(...options);
+  if(options.some(o=>o.value===previous))sel.value=previous;
+  else sel.selectedIndex=-1;
+ });
+}
+function addLine(){const div=document.createElement("div");div.className="accounting-line";div.innerHTML='<label>Account<input type="search" class="accounting-account-search" placeholder="Search accounts"><select required>'+accounts()+'</select></label><label>Debit (₹)<input type="number" min="0" step="0.01" value="0"></label><label>Credit (₹)<input type="number" min="0" step="0.01" value="0"></label><button type="button" class="report-btn">Remove</button>';div.lastElementChild.onclick=()=>div.remove();$("lines").insertBefore(div,$("addLine"));wireAccountSearch(div.querySelector(".accounting-account-search"));}
 function open(k,record=null){if(k==="approvals")k="approval";if(k==="recurring")k="schedule";if(k==="funds")k="funds-receipt";kind=k;selected=record;const simple=["centre","year","reconciliation"].includes(k);$("dialogTitle").textContent="New "+k.replaceAll("-"," ");$("formError").textContent="";$("lines").innerHTML="";
  let h=k==="centre"?input("name","Cost centre","text","required maxlength=80"):k==="year"?input("year","Year starting April","number","required min=1900 max=2200"):input("date","Date","date","required value="+today());
  if(k==="reconciliation")h+=select("ledger","Bank ledger",banks())+input("statement","Statement closing balance (₹)","number","required step=0.01")+input("reference","Statement reference","text","required maxlength=120");
  if(!simple){h+=input("description","Description","text","required maxlength=300")+input("reference","Reference / UTR","text","maxlength=120")+select("entryCentre","Cost centre",option("","None")+book.centres.map(c=>option(c)).join(""))+input("proof","Payment proof (images auto-compressed; PDFs max 120 KB)","file",'accept="image/png,image/jpeg,image/webp,application/pdf"');
  if(!["journal","approval","schedule"].includes(k)){if(!record)h+=input("party",k==="asset"?"Asset name":"Party / investor","text","required maxlength=120");h+=amount();}
- if(["receivable","payable"].includes(k))h+=input("due","Due date","date","required")+select("counter","Income / expense account",accounts());
+ if(["receivable","payable"].includes(k)){
+ const customers=VaultMasters.linkedCustomers();
+ const finance=VaultMasters.imported().find(g=>g.name==="Finance")?.accounts||[];
+ h+=optionalSelect("customerAccount","Customer account (VAHAN)",option("","Manual party")+
+  customers.map(c=>option(c.id,c.id+" - "+c.name)).join(""));
+ h+=optionalSelect("financeAccount","Finance company / DD (optional)",option("","No linked finance company")+
+  finance.map(n=>option(n)).join(""));
+ h+=input("due","Due date","date","required")+searchable("counter","Income / expense account",counterAccounts(k));
+}
  if(["settlement","investor","asset","gst","funds-receipt","funds-return"].includes(k))h+=select("ledger","Bank / cash ledger",banks());
  if(k==="investor")h+=select("direction","Movement",option("in","Contribution")+option("out","Withdrawal"));
  if(k==="gst")h+=select("direction","Entry type",option("sale","Sale")+option("purchase","Purchase"))+input("tax","GST amount (₹)","number","required min=0 step=0.01")+select("counter","Income / expense account",accounts());
@@ -89,9 +165,131 @@ function open(k,record=null){if(k==="approvals")k="approval";if(k==="recurring")
  }
  $("fields").append(documents);
 }
+ if(["receivable","payable"].includes(k)&&$("customerAccount")){
+  $("customerAccount").addEventListener("change",()=>{
+   const client=VaultMasters.linkedCustomers().find(c=>c.id===$("customerAccount").value);
+   if(client){
+    $("party").value=client.name;
+    if(client.finance&&[...$("financeAccount").options].some(o=>o.value===client.finance))$("financeAccount").value=client.finance;
+   }
+  });
+ }
  if(["journal","approval","schedule"].includes(k)){$("lines").innerHTML='<button type="button" id="addLine" class="report-btn">Add posting line</button>';$("addLine").onclick=addLine;addLine();addLine();}
  if(k==="depreciation")$("amount").value=fmt(Math.min(selected.amount-selected.salvage-depreciation(selected),Math.round((selected.amount-selected.salvage)/selected.life))).replaceAll(",","");
+ $("entryDialog").querySelectorAll(".accounting-account-search[data-target]").forEach(wireAccountSearch);
  $("entryDialog").showModal();
+}
+// VAHAN customer finance and standard payable/receivable closings share one balanced workflow.
+const openDues=()=>book.journals.filter(j=>["receivable","payable"].includes(j.kind)&&outstanding(j)>0);
+const dueCustomer=j=>j.customerAccount||j.party;
+const customerLabel=j=>j.customerAccount?j.customerAccount+" - "+j.party:j.party;
+const dueFinance=j=>j.financeAccount||"__none__";
+const financeLabel=value=>value==="__none__"?"Not assigned / manual":value;
+function chosenDue(){return openDues().find(j=>j.id===$("closingDue").value)||null;}
+function closingCustomerChanged(value=""){
+ const entries=openDues().filter(j=>dueCustomer(j)===$("closingCustomer").value);
+ const companies=[...new Set(entries.map(dueFinance))].sort((a,b)=>a.localeCompare(b,"en-IN"));
+ $("closingFinance").innerHTML=companies.map(n=>option(n,financeLabel(n))).join("");
+ if(companies.includes(value))$("closingFinance").value=value;
+ closingFinanceChanged();
+}
+function closingFinanceChanged(dueId=""){
+ const customer=$("closingCustomer").value, finance=$("closingFinance").value;
+ const dues=openDues().filter(j=>dueCustomer(j)===customer&&dueFinance(j)===finance);
+ $("closingDue").innerHTML=dues.map(j=>option(j.id,(j.kind==="receivable"?"Receivable":"Payable")+" · "+(j.reference||j.id)+" · ₹"+fmt(outstanding(j))+" remaining")).join("");
+ if(dues.some(j=>j.id===dueId))$("closingDue").value=dueId;
+ closingPreview();
+}
+function allocations(){
+ return [...$("closingAllocations").querySelectorAll(".finance-allocation")].map(row=>({
+  ledger:row.querySelector("select")?.value||"",amount:E.money(row.querySelector('input[type="number"]')?.value||"")
+ }));
+}
+function closingPreview(){
+ const target=chosenDue(), summary=$("closingSummary");
+ if(!target){summary.textContent="Select a pending receivable or payable.";return;}
+ const due=outstanding(target),received=allocations().reduce((n,a)=>n+Math.max(0,Number.isSafeInteger(a.amount)?a.amount:0),0);
+ const finalize=$("closingFinalize").checked;
+ const gap=received-due, remaining=Math.max(due-received,0);
+ const description=finalize?(gap<0?"Short ₹"+fmt(-gap):gap>0?"Excess ₹"+fmt(gap):"Exact payment · no difference")
+   :(gap>0?"Amount exceeds outstanding; select Finalize or reduce the payment.":"Remaining after this payment ₹"+fmt(remaining));
+ summary.innerHTML='<span>Outstanding before closing: <strong>₹'+esc(fmt(due))+'</strong></span><span>Total payments: <strong>₹'+esc(fmt(received))+'</strong></span><span class="'+(finalize&&gap<0?"accounting-negative":finalize&&gap>0?"accounting-positive":"")+'">'+esc(description)+'</span>';
+}
+function addClosingAllocation(){
+ if($("closingAllocations").children.length>=20)return VaultDialog.notice({title:"Allocation limit",message:"A closing entry supports up to 20 bank/cash payment allocations."});
+ const row=document.createElement("div");row.className="finance-allocation";
+ const ledgerLabel=document.createElement("label");ledgerLabel.textContent="Bank / cash ledger";
+ const selectEl=document.createElement("select");selectEl.required=true;
+ for(const name of Object.keys(data))selectEl.add(new Option(name,name));
+ ledgerLabel.append(selectEl);
+ const amtLabel=document.createElement("label");amtLabel.textContent="Amount (₹)";
+ const amountInput=document.createElement("input");amountInput.type="number";amountInput.required=true;amountInput.min="0.01";amountInput.step="0.01";amountInput.placeholder="0.00";amtLabel.append(amountInput);
+ const remove=document.createElement("button");remove.type="button";remove.className="report-btn";remove.textContent="Remove";remove.onclick=()=>{row.remove();closingPreview();};
+ selectEl.addEventListener("change",closingPreview);amountInput.addEventListener("input",closingPreview);
+ row.append(ledgerLabel,amtLabel,remove);$("closingAllocations").append(row);closingPreview();
+}
+function openClosing(preselected=null){
+ if(!VaultCloud.isOwner)return;
+ $("closingError").textContent="";
+ $("closingForm").reset();$("closingDate").value=today();
+ $("closingAllocations").replaceChildren();
+ const dues=openDues(), customers=[...new Map(dues.map(j=>[dueCustomer(j),customerLabel(j)])).entries()].sort((a,b)=>a[1].localeCompare(b[1],"en-IN"));
+ if(!dues.length)return VaultDialog.notice({title:"No pending entries",message:"Create a receivable or payable before adding a closing entry."});
+ if(!Object.keys(data).length)return VaultDialog.notice({title:"No bank / cash ledger",message:"Create a bank or cash ledger in Masters before recording a payment."});
+ $("closingCustomer").innerHTML=customers.map(([v,label])=>option(v,label)).join("");
+ if(preselected&&dues.some(j=>j.id===preselected.id))$("closingCustomer").value=dueCustomer(preselected);
+ closingCustomerChanged(preselected?dueFinance(preselected):"");
+ if(preselected)closingFinanceChanged(preselected.id);
+ $("closingFinalize").checked=false;
+ addClosingAllocation();
+ $("closingDialog").showModal();
+}
+async function saveClosing(event){
+ event.preventDefault();
+ if(busy||!VaultCloud.isOwner)return;
+ const button=event.target.querySelector('[type="submit"]');button.disabled=true;busy=true;
+ try{
+  const source=chosenDue();if(!source)throw Error("Select an open payable or receivable.");
+  const date=$("closingDate").value;
+  if(!E.date(date)||date<source.date)throw Error("Payment date must be on or after the original receivable/payable.");
+  if(dueMovements(source).some(x=>x.date>date))throw Error("Payment date cannot precede a previously posted settlement.");
+  const items=allocations();const ledgers=new Set(Object.keys(data));
+  if(!items.length||items.some(x=>!ledgers.has(x.ledger)||!Number.isSafeInteger(x.amount)||x.amount<=0))throw Error("Add at least one valid positive bank/cash payment.");
+  const received=items.reduce((n,x)=>n+x.amount,0);
+  if(!Number.isSafeInteger(received)||received>1e12)throw Error("Total payment exceeds the accounting limit.");
+  const close=$("closingFinalize").checked,remaining=outstanding(source);
+  if(!close&&received>remaining)throw Error("Payment exceeds outstanding amount. Enable Finalize to account for an excess.");
+  const payload=E.closingEntry(source,items,remaining,close);
+  if(close&&payload.difference){
+   const direction=payload.difference<0?"short":"excess";
+   const amount=fmt(Math.abs(payload.difference));
+   if(!await VaultDialog.confirm({
+    title:"Confirm finance "+direction+" adjustment?",
+    message:"This closes the entire outstanding "+source.kind+" and posts a separate "+direction+" adjustment of ₹"+amount+".",
+    detail:"Customer: "+customerLabel(source)+" · Finance: "+(source.financeAccount||"Unassigned")+
+     "\\nOutstanding: ₹"+fmt(remaining)+" · Payment: ₹"+fmt(received)+
+     "\\nThis difference changes profit/loss accounts and cannot be silently deleted.",
+    confirmLabel:"Post and close",variant:"danger",icon:"fa-triangle-exclamation"
+   }))return;
+  }
+  const next=structuredClone(book),j={id:id(),kind:"finance-closing",date,
+   description:$("closingDescription").value.trim(),reference:$("closingReference").value.trim(),
+   party:source.party,centre:source.centre,author:VaultCloud.username+"-admin",createdAt:new Date().toISOString(),
+   upiId:"",utr:$("closingUTR").value.trim(),customReference:"",tags:[],attachments:[],...payload};
+  if(!j.description)throw Error("Description is required.");
+  if(j.utr&&book.journals.some(x=>x.utr===j.utr))throw Error("This bank UTR already exists. Avoid duplicate posting.");
+  next.journals.push(j);
+  if(!E.validateBook(next))throw Error("Unbalanced or invalid closing transaction. No payment was saved.");
+  const saved=settings();saved.accountingBook={value:next};
+  if(JSON.stringify(saved).length>850000)throw Error("Workspace proof storage limit reached.");
+  VaultCloud.storage.setItem("vaultSettings",JSON.stringify(saved));
+  const synced=await VaultCloud.flush();
+  book=next;$("closingDialog").close();render();
+  await VaultDialog.notice(synced?{title:"Closing entry saved",message:close?
+   "Balance closed. Cash/bank allocations and any short/excess adjustment were posted.":"Partial payment posted. The remaining balance is still pending.",variant:"success"}:
+   {title:"Cloud save pending",message:"Cloud confirmation failed. Do not submit the same payment again; resolve the pending save first."});
+ }catch(e){$("closingError").textContent=e.message;}
+ finally{busy=false;button.disabled=false;}
 }
 const val=n=>$(n)?.value||"", num=n=>E.money(val(n)), chosen=n=>JSON.parse(val(n));
 async function proof(field="proof"){const f=await VaultAttachments.selectedFile($(field));if(!f)return undefined;if(f.size>120000||!["image/png","image/jpeg","image/webp","application/pdf"].includes(f.type))throw Error("Select an image or PDF under 120 KB.");return {name:f.name.slice(0,150),data:await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f);})};}
@@ -102,8 +300,8 @@ async function save(event){event.preventDefault();if(busy||(!VaultCloud.isOwner&
  else if(kind==="reconciliation"){const t=E.totals(all(),"",val("date")).find(x=>x.group==="Assets"&&x.name==="Ledger: "+val("ledger"));next.reconciliations.push({id:id(),ledger:val("ledger"),date:val("date"),statement:num("statement"),book:t?t.debit-t.credit:0,reference:val("reference")});}
  else{
  let j={id:id(),kind,date:val("date"),description:val("description"),reference:val("reference"),party:selected?.party||selected?.name||val("party"),centre:val("entryCentre"),author:VaultCloud.username+"-admin",createdAt:new Date().toISOString(),lines:[]};const a=num("amount"),b=()=>ledger(val("ledger"));j.upiId=val("upiId").trim();j.utr=val("utr").trim();j.customReference=val("customReference").trim();j.tags=val("tags").split(",").map(t=>t.trim()).filter(Boolean);j.attachments=[];for(const [field,label] of [["proof","Payment proof"],["bill","Bill"],["invoice","Invoice"]]){const f=await proof(field);if(f)j.attachments.push({...f,kind:label});}
- if(["journal","approval","schedule"].includes(kind)){for(const row of $("lines").querySelectorAll(".accounting-line")){const [d,c]=row.querySelectorAll("input");j.lines.push({...JSON.parse(row.querySelector("select").value),debit:E.money(d.value),credit:E.money(c.value)});}}
- if(kind==="receivable"||kind==="payable"){const counter=chosen("counter");if(counter.group!==(kind==="receivable"?"Income":"Expenses"))throw Error("Select an appropriate income or expense account.");j.amount=a;j.due=val("due");j.lines=kind==="receivable"?E.pair(fixed("Accounts Receivable"),counter,a):E.pair(counter,fixed("Accounts Payable"),a);}
+ if(["journal","approval","schedule"].includes(kind)){for(const row of $("lines").querySelectorAll(".accounting-line")){const [d,c]=row.querySelectorAll('input[type="number"]');j.lines.push({...JSON.parse(row.querySelector("select").value),debit:E.money(d.value),credit:E.money(c.value)});}}
+ if(kind==="receivable"||kind==="payable"){j.customerAccount=val("customerAccount");j.financeAccount=val("financeAccount");const counter=chosen("counter");if(counter.group!==(kind==="receivable"?"Income":"Expenses"))throw Error("Select an appropriate income or expense account.");j.amount=a;j.due=val("due");j.lines=kind==="receivable"?E.pair(fixed("Accounts Receivable"),counter,a):E.pair(counter,fixed("Accounts Payable"),a);}
  if(kind==="settlement"){j.amount=a;j.link=selected.id;j.lines=selected.kind==="receivable"?E.pair(b(),fixed("Accounts Receivable"),a):E.pair(fixed("Accounts Payable"),b(),a);}
  if(kind==="funds-receipt"||kind==="funds-return"){j.lines=kind==="funds-receipt"?E.pair(b(),fixed("Funds Held on Behalf of Others"),a):E.pair(fixed("Funds Held on Behalf of Others"),b(),a);}
  if(kind==="investor"){j.lines=val("direction")==="in"?E.pair(b(),fixed("Investor Capital"),a):E.pair(fixed("Investor Capital"),b(),a);}
@@ -124,6 +322,17 @@ function refreshSelectors(){for(const [id,values] of [["fy",book.years.map(y=>[y
 function exportCSV(){const safe=v=>'"'+String(v??"").replace(/^[=+\-@\t\r]/,"'$&").replaceAll('"','""')+'"';const csv=[...(balanceExportSummary.length?[["Balance sheet summary","Amount (₹)","Status"],...balanceExportSummary,[]]:[]),["Sl.No",...headers],...(VaultPreview.exportRows($("results"))||[]).map((r,i)=>[i+1,...Array.from(r.cells).slice(1,-1).map(c=>c.textContent)])].map(r=>r.map(safe).join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="VaultSphere-"+$("module").value+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function reverseVoucher(j){if(!await VaultDialog.confirm({title:"Reverse voucher?",message:"Post an equal and opposite journal without deleting the original?",confirmLabel:"Reverse",variant:"danger"}))return;const next=structuredClone(book);next.journals.push({id:id(),kind:"reversal",link:j.id,date:today(),description:"Reversal: "+j.description.slice(0,280),party:j.party,centre:j.centre,reference:j.id,author:VaultCloud.username+"-admin",createdAt:new Date().toISOString(),lines:j.lines.map(l=>({...l,debit:l.credit,credit:l.debit}))});if(!E.validateBook(next))return VaultDialog.notice({title:"Invalid reversal",message:"This voucher cannot be reversed."});const s=settings();s.accountingBook={value:next};VaultCloud.storage.setItem("vaultSettings",JSON.stringify(s));if(await VaultCloud.flush()){book=next;render();}else await VaultDialog.notice({title:"Cloud save pending",message:"Resolve the cloud save error before continuing."});}
 async function review(action,id){if(!await VaultDialog.confirm({title:action==="run"?"Generate due requests?":action+" entry?",message:"This updates the server-managed workflow.",confirmLabel:"Continue"}))return;try{workflow=await VaultCloud.workflowAction({action,id});read();render();}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}}
-async function init(){read();try{workflow=await VaultCloud.workflow();if(VaultCloud.isOwner&&workflow.schedules.some(s=>s.active&&s.nextDate<=today())){workflow=await VaultCloud.workflowAction({action:"run"});read();}}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}$("runRecurring").onclick=()=>review("run");try{audit=(await VaultCloud.audit()).events||[];}catch(e){await VaultDialog.notice({title:"Audit unavailable",message:e.message});}refreshSelectors();render();$("generate").onclick=render;$("module").onchange=async()=>{if(["approvals","recurring"].includes($("module").value)){try{workflow=await VaultCloud.workflow();}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}}if($("module").value==="audit"){try{audit=(await VaultCloud.audit()).events||[];}catch(e){await VaultDialog.notice({title:"Audit unavailable",message:e.message});}}render();};$("query").oninput=render;$("add").onclick=()=>open($("module").value);$("cancel").onclick=()=>$("entryDialog").close();$("entryForm").onsubmit=save;$("export").onclick=async()=>{if(await VaultCloud.flush())exportCSV();};}
+async function init(){
+ await VaultMasters.refreshVahan();read();
+ const requested=new URLSearchParams(location.search).get("module");
+ if(requested&&[...$("module").options].some(o=>o.value===requested))$("module").value=requested;
+ $("closeFinance").onclick=()=>openClosing();
+ $("closingCustomer").addEventListener("change",()=>closingCustomerChanged());
+ $("closingFinance").addEventListener("change",()=>closingFinanceChanged());
+ $("closingDue").addEventListener("change",closingPreview);
+ $("closingFinalize").addEventListener("change",closingPreview);
+ $("addClosingAllocation").onclick=addClosingAllocation;
+ $("cancelClosing").onclick=()=>$("closingDialog").close();
+ $("closingForm").onsubmit=saveClosing;try{workflow=await VaultCloud.workflow();if(VaultCloud.isOwner&&workflow.schedules.some(s=>s.active&&s.nextDate<=today())){workflow=await VaultCloud.workflowAction({action:"run"});read();}}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}$("runRecurring").onclick=()=>review("run");try{audit=(await VaultCloud.audit()).events||[];}catch(e){await VaultDialog.notice({title:"Audit unavailable",message:e.message});}refreshSelectors();render();$("generate").onclick=render;$("module").onchange=async()=>{if(["approvals","recurring"].includes($("module").value)){try{workflow=await VaultCloud.workflow();}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}}if($("module").value==="audit"){try{audit=(await VaultCloud.audit()).events||[];}catch(e){await VaultDialog.notice({title:"Audit unavailable",message:e.message});}}render();};$("query").oninput=render;$("add").onclick=()=>open($("module").value);$("cancel").onclick=()=>$("entryDialog").close();$("entryForm").onsubmit=save;$("export").onclick=async()=>{if(await VaultCloud.flush())exportCSV();};}
 if(VaultCloud.ready)init();else document.addEventListener("vault-ready",init,{once:true});
 })();

@@ -26,3 +26,12 @@
 .report-table.workspace-preview-table th[data-export-ignore],.report-table.workspace-preview-table td.actions { text-align:right; }
 #reportTable.workspace-preview-table td:nth-last-child(2),#reportTable.workspace-preview-table th:nth-last-child(2),
 #ledgerTable.workspace-preview-table td:nth-last-child(2),#ledgerTable.workspace-preview-table th:nth-last-child(2) { text-align:right; }
+
+/* Finance reports use the same filtering/export routes as the accounting workspace. */
+.finance-reports-section{margin:16px 0}
+.finance-reports-section>h2{margin:0 0 8px}
+.finance-reports-section>p{color:var(--muted,#aaa69c);line-height:1.6}
+.finance-report-links{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:14px}
+.finance-report-links .report-btn{display:inline-flex;align-items:center;gap:8px;text-decoration:none;border:1px solid var(--line,#363636);border-radius:9px;color:var(--text,#f1f1f1)}
+.finance-report-links .report-btn:hover,.finance-report-links .report-btn:focus-visible{border-color:var(--accent,#d6aa4d)}
+@media(max-width:680px){.finance-report-links .report-btn{width:100%;box-sizing:border-box;justify-content:center}}

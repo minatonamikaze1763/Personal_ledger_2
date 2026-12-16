@@ -31,6 +31,8 @@ const settings = {};
 
 function buildAccountSelector(historical = "") {
   VaultMasters.populate(document.getElementById("account"), { historical });
+  const search = document.getElementById("accountSearch");
+  if (search) { search.value = ""; search.oninput = () => VaultMasters.filterOptions(document.getElementById("account"), search.value); }
 }
 
 function buildFilterAccounts() {
@@ -1297,6 +1299,7 @@ function showLowBalancePlan(balance) {
 document.addEventListener("vault-ready", async function() {
   Object.assign(settings, loadSettingsValues());
   applySettings();
+  await VaultMasters.refreshVahan();
   buildAccountSelector();
   
   let savedLedgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
