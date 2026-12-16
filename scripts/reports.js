@@ -11,7 +11,7 @@ document.addEventListener("vault-ready", async () => {
   // 🔹 Get saved ledger names
   let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
   
-  const cached = new Map(ledgers.map(name => [name, JSON.parse(VaultCloud.storage.getItem(name) || "[]")]));
+  const cached = VaultLedgerView.all(VaultCloud.storage);
   const searchForm = document.getElementById("transactionLookup");
   if (searchForm) {
     const input = document.getElementById("transactionQuery");
