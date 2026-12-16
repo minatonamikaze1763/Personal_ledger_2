@@ -243,7 +243,7 @@ function addClosingAllocation(){
  ledgerLabel.append(selectEl);
  const amtLabel=document.createElement("label");amtLabel.textContent="Amount (₹)";
  const amountInput=document.createElement("input");amountInput.type="number";amountInput.required=true;amountInput.min="0.01";amountInput.step="0.01";amountInput.placeholder="0.00";amtLabel.append(amountInput);
- const remove=document.createElement("button");remove.type="button";remove.className="report-btn";remove.textContent="Remove";remove.onclick=()=>{row.remove();closingPreview();};
+ const remove=document.createElement("button");remove.type="button";remove.className="report-btn finance-remove";remove.textContent="Remove";remove.setAttribute("aria-label","Remove payment allocation");remove.onclick=()=>{row.remove();closingPreview();};
  selectEl.addEventListener("change",closingPreview);amountInput.addEventListener("input",closingPreview);
  row.append(ledgerLabel,amtLabel,remove);$("closingAllocations").append(row);closingPreview();
 }
@@ -295,9 +295,9 @@ async function saveClosing(event){
    if(!await VaultDialog.confirm({
     title:"Confirm finance "+direction+" adjustment?",
     message:"This closes the entire outstanding "+source.kind+" and posts a separate "+direction+" adjustment of ₹"+amount+".",
-    detail:"Customer: "+customerLabel(source)+" · Finance: "+(source.financeAccount||"Unassigned")+
-     "\\nOutstanding: ₹"+fmt(remaining)+" · Payment: ₹"+fmt(received)+
-     "\\nThis difference changes profit/loss accounts and cannot be silently deleted.",
+    detail:"Customer: "+customerLabel(source)+"\nFinance company: "+(source.financeAccount||"Unassigned")+
+     "\n\nOutstanding: ₹"+fmt(remaining)+"\nPayment: ₹"+fmt(received)+"\n"+(direction==="excess"?"Excess":"Shortfall")+": ₹"+amount+
+     "\n\nThis difference changes profit/loss accounts and cannot be silently deleted.",
     confirmLabel:"Post and close",variant:"danger",icon:"fa-triangle-exclamation"
    }))return;
   }
