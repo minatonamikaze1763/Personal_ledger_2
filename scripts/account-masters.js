@@ -48,7 +48,7 @@
   const isSystemGenerated = name => seededNames.has(key(name));
   const isSystemMaster = name => defaultGroups.some(group => key(group.name) === key(name));
   function protectExisting(next) {
-    for (const group of read()) {
+    for (const group of read().filter(g => !isImportedMaster(g.name))) {
       const target = next.find(item => item.name === group.name);
       if ((isSystemMaster(group.name) || group.accounts.some(isSystemGenerated)) && !target) throw new Error("System masters cannot be renamed or deleted.");
       for (const account of group.accounts) if (isSystemGenerated(account) && !target?.accounts.includes(account)) throw new Error("System accounts cannot be edited, moved or deleted.");
@@ -95,14 +95,14 @@
     if (!VaultCloud.can("masters")) throw new Error("Masters are read-only for this sub ID.");
     if (!VaultCloud.ready) throw new Error("Sign in before saving account masters.");
     const normalized = validate(groups.filter(g => !isImportedMaster(g.name)));
-    protectExisting([...normalized, ...importedGroups()]);
+    protectExisting(normalized);
     const saved = getSettings();
     saved[KEY] = { value: normalized };
     VaultCloud.storage.setItem("vaultSettings", JSON.stringify(saved));
     if (!await VaultCloud.flush()) throw new Error("Account masters could not be synced to NDC Cloud.");
   }
   function addMaster(groups, raw) {
-    if (isImportedMaster(raw)) throw new Error("Linked VAHAN masters are read-only.");
+    if (isImportedMaster(raw) || ["customers","finance"].includes(key(raw))) throw new Error("VAHAN master names are reserved.");
     return [...validate([...groups.filter(g => !isImportedMaster(g.name)), { name: nameOf(raw), accounts: [] }]), ...importedGroups()];
   }
   function addAccount(groups, master, raw) {
