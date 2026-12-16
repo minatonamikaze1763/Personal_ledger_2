@@ -41,6 +41,45 @@ html.vault-loading::after { content:"VaultSphere · Loading workspace…"; posit
 .vault-report-loading { min-height:220px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; color:var(--text); }
 .vault-report-loading[hidden] { display:none; }
 .vault-report-spinner { width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--gold2);border-radius:50%;animation:vault-spin .8s linear infinite; }
+
+/* Home ledger table scoped loading overlay */
+.ledger-table-loading-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(12, 12, 12, 0.85);
+  backdrop-filter: blur(2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+}
+.ledger-table-loading-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+  text-align: center;
+  padding: 20px;
+}
+.ledger-table-spinner {
+  width: 28px;
+  height: 28px;
+  border: 3px solid var(--line);
+  border-top-color: var(--gold2);
+  border-radius: 50%;
+  animation: vault-spin .8s linear infinite;
+}
+.ledger-table-loading-message {
+  font: 600 14px "DM Sans", system-ui, sans-serif;
+  color: var(--gold2);
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ledger-table-spinner { animation: none !important; }
+}
 .report-table-section[aria-busy="true"] .table-scroll { display:none; }
 .report-table-section[aria-busy="true"] .accounting-actions { pointer-events:none;opacity:.5; }
 [hidden],.hidden { display:none!important; }

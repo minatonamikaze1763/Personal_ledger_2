@@ -3,6 +3,66 @@ let ledger = [];
 // Reporting-only projection. Edits and saves always use the original ledger array.
 let ledgerProjectionCache = null;
 let ledgerProjectionCacheKey = null;
+
+// Deletion loading state (module-scoped)
+let deletionInProgress = false;
+let ledgerTableLoadingElement = null;
+
+/**
+ * Creates or shows the scoped loading overlay for the Home ledger table.
+ * Reuses the VaultSphere black-and-gold spinner design tokens.
+ * @param {boolean} show - True to show loading, false to hide
+ * @param {string} message - Optional loading message
+ */
+function setLedgerTableLoading(show, message = "Deleting transaction…") {
+  const tableWrapper = document.querySelector(".table-wrapper");
+  if (!tableWrapper) return;
+
+  if (show) {
+    // Prevent multiple loading indicators
+    if (ledgerTableLoadingElement) return;
+
+    // Create loading overlay attached to stable table wrapper
+    const overlay = document.createElement("div");
+    overlay.className = "ledger-table-loading-overlay";
+    overlay.setAttribute("role", "status");
+    overlay.setAttribute("aria-live", "polite");
+    overlay.setAttribute("aria-busy", "true");
+    overlay.innerHTML = `
+      <div class="ledger-table-loading-content">
+        <div class="ledger-table-spinner" aria-hidden="true"></div>
+        <span class="ledger-table-loading-message">${message}</span>
+      </div>
+    `;
+    tableWrapper.style.position = "relative";
+    tableWrapper.appendChild(overlay);
+    ledgerTableLoadingElement = overlay;
+
+    // Disable interactive elements in table during loading
+    const table = tableWrapper.querySelector("#ledgerTransactionTable");
+    if (table) {
+      table.setAttribute("aria-busy", "true");
+      // Disable action buttons in table rows
+      table.querySelectorAll("button, a[onclick]").forEach(el => {
+        el.disabled = true;
+        el.setAttribute("aria-disabled", "true");
+      });
+    }
+  } else {
+    if (ledgerTableLoadingElement) {
+      ledgerTableLoadingElement.remove();
+      ledgerTableLoadingElement = null;
+    }
+    const table = tableWrapper.querySelector("#ledgerTransactionTable");
+    if (table) {
+      table.removeAttribute("aria-busy");
+      table.querySelectorAll("button, a[onclick]").forEach(el => {
+        el.disabled = false;
+        el.removeAttribute("aria-disabled");
+      });
+    }
+  }
+}
 function ledgerProjection(){
   const settings = VaultCloud.storage.getItem("vaultSettings");
   const cacheKey = currentLedgerKey + "|" + settings + "|" + ledger.length + "|" + (ledger[ledger.length-1]?.id || "");
@@ -628,22 +688,30 @@ async function reconcileHomeFromCloudState() {
 
 async function deleteEntry(id, desc) {
   if (!VaultCloud.can("deleteTransactions")) return;
+
+  // Mutation guard: prevent concurrent deletions
+  if (deletionInProgress) return;
+  deletionInProgress = true;
+
   // Search in both ledger and projected accounting entries
   const projected = ledgerProjection();
   const entry = projected.find(tx => tx.id === id) || ledger.find(tx => tx.id === id);
   if (!entry) {
+    deletionInProgress = false;
     await VaultDialog.notice({ title: "Transaction not found", message: "The selected transaction could not be located in the current ledger." });
     return;
   }
   const transactionId = VaultCloud.transactionId(entry);
   if (!transactionId || !/^TRAN\d{7}$/.test(transactionId)) {
+    deletionInProgress = false;
     await VaultDialog.notice({ title: "Invalid transaction ID", message: "This transaction does not have a valid public ID. Please sync with NDC Cloud before deleting." });
     return;
   }
 
   // For accounting-source transactions, show journal-specific confirmation
+  let approved = false;
   if (entry.accountingSource) {
-    const approved = await VaultDialog.confirm({
+    approved = await VaultDialog.confirm({
       title: "Delete journal entry?",
       message: "This will permanently delete the entire journal voucher and all associated accounting postings. This action cannot be undone.",
       detail: transactionId + " · " + (entry.desc || ""),
@@ -651,24 +719,64 @@ async function deleteEntry(id, desc) {
       variant: "danger",
       icon: "fa-trash"
     });
-    if (!approved) return;
-  } else if (!await VaultDialog.confirm({
-    title: "Delete transaction?",
-    message: "This will permanently remove the transaction from the ledger. This action cannot be undone.",
-    detail: transactionId + " · " + (entry.desc || desc || ""),
-    confirmLabel: "Delete permanently",
-    variant: "danger",
-    icon: "fa-trash"
-  })) return;
+  } else {
+    approved = await VaultDialog.confirm({
+      title: "Delete transaction?",
+      message: "This will permanently remove the transaction from the ledger. This action cannot be undone.",
+      detail: transactionId + " · " + (entry.desc || desc || ""),
+      confirmLabel: "Delete permanently",
+      variant: "danger",
+      icon: "fa-trash"
+    });
+  }
+
+  // User cancelled - release guard, no loading shown
+  if (!approved) {
+    deletionInProgress = false;
+    return;
+  }
+
+  // Deletion confirmed - activate scoped loading
+  let deletionError = null;
+  let reconciliationError = null;
+  let serverDeletionSucceeded = false;
+
+  setLedgerTableLoading(true, "Deleting transaction…");
 
   try {
     await VaultCloud.deleteTransaction(transactionId);
+    serverDeletionSucceeded = true;
+
     // Track deleted transaction ID for undo/redo reconciliation
     if (!lastState) lastState = { transactions: [] };
     lastState.deletedTransactionId = transactionId;
+
     await reconcileHomeFromCloudState();
-  } catch (e) {
-    await VaultDialog.notice({ title: "Deletion failed", message: e.message });
+
+  } catch (error) {
+    // Distinguish API failure from reconciliation failure
+    if (!serverDeletionSucceeded) {
+      deletionError = error;
+    } else {
+      reconciliationError = error;
+    }
+  } finally {
+    // Always clear loading state before showing errors
+    setLedgerTableLoading(false);
+    // Release mutation guard on all exit paths
+    deletionInProgress = false;
+  }
+
+  // Handle errors after loading is cleared
+  if (deletionError) {
+    await VaultDialog.notice({ title: "Deletion failed", message: deletionError.message });
+  } else if (reconciliationError) {
+    // Server deletion succeeded but reconciliation failed - report accurately
+    await VaultDialog.notice({
+      title: "Deletion complete",
+      message: "The transaction was deleted on the server, but the local view could not be refreshed automatically. Please reload the page to see the updated ledger.",
+      detail: reconciliationError.message
+    });
   }
 }
 
