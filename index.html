@@ -149,7 +149,7 @@
   </div>
   <form id="entryForm">
     <h2>Add transaction</h2>
-    <div class="account-container"><label for="account">Account</label><input id="accountSearch" type="search" autocomplete="off" placeholder="Search master, account, customer ID…" aria-label="Search accounts">
+    <div class="account-container"><label for="txnBranch">Branch</label><select id="txnBranch" style="margin-bottom:12px"><option>HO</option></select><label for="account">Account</label><input style="margin-bottom:10px" id="accountSearch" type="search" autocomplete="off" placeholder="Search master, account, customer ID…" aria-label="Search accounts">
       <select id="account" required>
         <option value="Select Account">Select Account</option>
       </select>
@@ -261,7 +261,7 @@
           <th class="transaction-id">Transaction ID</th>
           <th>Date <span class="sort-indicator" data-col="date">⇅</span></th>
           <th>Account <span class="sort-indicator" data-col="account">⇅</span></th>
-          <th>Description <span class="sort-indicator" data-col="description">⇅</span></th>
+          <th>Branch</th><th>Description <span class="sort-indicator" data-col="description">⇅</span></th>
           <th>Type <span class="sort-indicator" data-col="type">⇅</span></th>
           <th>Debit <span class="sort-indicator" data-col="debit">⇅</span></th>
           <th>Credit <span class="sort-indicator" data-col="credit">⇅</span></th>
