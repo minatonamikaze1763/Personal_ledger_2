@@ -37,6 +37,7 @@ const ledgerData=()=>Object.fromEntries(Object.keys(data).map(n=>[n,JSON.parse(V
 const ensureLegacy=()=>{if(!legacy)legacy=E.legacyPostings(ledgerData(),masters);return legacy;};
 const centreLabel=value=>VaultMasters.linkedBranchCentres().find(b=>b.value===value)?.label||value;
 const centreOptions=()=>book.centres.map(c=>option(c,centreLabel(c))).join("");
+const defaultCentre=()=>book.centres.includes("HO")?"HO":book.centres[0]||"";
 const all=()=>[...ensureLegacy().journals,...book.journals];
 const option=(value,label=value)=>'<option value="'+esc(value)+'">'+esc(label)+'</option>';
 const accounts=(query="")=>{const map=new Map();for(const g of masters)if(E.groups.includes(g.name)||(["Customers","Finance"].includes(g.name)&&VaultMasters.isImportedMaster(g.name)))for(const n of g.accounts){
@@ -175,7 +176,7 @@ function addLine(){const div=document.createElement("div");div.className="accoun
 function open(k,record=null){if(!VaultCloud.can("accounting")&&!(["approval","approvals"].includes(k)&&VaultCloud.can("entries")))return;if(k==="approvals")k="approval";if(k==="recurring")k="schedule";if(k==="funds")k="funds-receipt";kind=k;selected=record;const simple=["centre","year","reconciliation"].includes(k);$("dialogTitle").textContent="New "+k.replaceAll("-"," ");$("formError").textContent="";$("lines").innerHTML="";
  let h=k==="centre"?input("name","Cost centre","text","required maxlength=80"):k==="year"?input("year","Year starting April","number","required min=1900 max=2200"):input("date","Date","date","required value="+today());
  if(k==="reconciliation")h+=select("ledger","Bank ledger",banks())+input("statement","Statement closing balance (₹)","number","required step=0.01")+input("reference","Statement reference","text","required maxlength=120");
- if(!simple){h+=input("description","Description","text","required maxlength=300")+input("reference","Reference / UTR","text","maxlength=120")+select("entryCentre","Cost centre",option("","None")+centreOptions())+input("proof","Payment proof (images auto-compressed; PDFs max 120 KB)","file",'accept="image/png,image/jpeg,image/webp,application/pdf"');
+ if(!simple){h+=input("description","Description","text","required maxlength=300")+input("reference","Reference / UTR","text","maxlength=120")+select("entryCentre","Cost centre",centreOptions())+input("proof","Payment proof (images auto-compressed; PDFs max 120 KB)","file",'accept="image/png,image/jpeg,image/webp,application/pdf"');
  if(!["journal","approval","schedule"].includes(k)){if(!record)h+=input("party",k==="asset"?"Asset name":"Party / investor","text","required maxlength=120");h+=amount();}
  if(["receivable","payable"].includes(k)){
  const customers=VaultMasters.linkedCustomers();
@@ -208,13 +209,15 @@ function open(k,record=null){if(!VaultCloud.can("accounting")&&!(["approval","ap
  $("fields").append(documents);
 }
  if(k==="receivable"&&$("counter")){const vehicleSales=JSON.stringify(E.acct("Income","Vehicle Sales"));if([...$("counter").options].some(o=>o.value===vehicleSales))$("counter").value=vehicleSales;}
+ if($("entryCentre"))$("entryCentre").value=record?.centre||defaultCentre();
  if(["receivable","payable"].includes(k)&&$("customerAccount")){
   $("customerAccount").addEventListener("change",()=>{
    const client=VaultMasters.linkedCustomers().find(c=>c.id===$("customerAccount").value);
    if(client){
     $("party").value=client.name;
     if(client.finance&&[...$("financeAccount").options].some(o=>o.value===client.finance))$("financeAccount").value=client.finance;
-   }
+    const branch=VaultMasters.customerCentre(client);if([...$("entryCentre").options].some(o=>o.value===branch))$("entryCentre").value=branch;
+   }else $("entryCentre").value=defaultCentre();
   });
  }
  if(["journal","approval","schedule"].includes(k)){$("lines").innerHTML='<button type="button" id="addLine" class="report-btn">Add posting line</button>';$("addLine").onclick=addLine;addLine();addLine();}
