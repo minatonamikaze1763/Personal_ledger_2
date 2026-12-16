@@ -314,6 +314,7 @@ function initProfileSettings() {
 }
 
 document.addEventListener("vault-ready", () => {
+  void initVahanLink();
   addLedgers(); loadSettings(); buildSettingsForm(); initProfileSettings();
   if (!VaultCloud.can("settings")) {
     document.getElementById("profileFields").disabled = true;
