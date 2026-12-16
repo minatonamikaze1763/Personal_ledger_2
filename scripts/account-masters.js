@@ -24,7 +24,7 @@
       vahan = await VaultCloud.vahanWorkspace();
       if (!Array.isArray(vahan.customers)) vahan.customers = [];
       if (!Array.isArray(vahan.finance)) vahan.finance = [];
-      vahan.branches = Array.isArray(vahan.branches) ? vahan.branches.filter(b => b && typeof b.id === "string" && /^[a-f\\d]{24}$/i.test(b.id) && typeof b.name === "string" && b.name.trim()).map(b => ({ id: b.id, name: b.name.trim().slice(0, 80) })) : [];
+      vahan.branches = Array.isArray(vahan.branches) ? vahan.branches.filter(b => b && typeof b.id === "string" && /^[a-f0-9]{24}$/i.test(b.id) && typeof b.name === "string" && b.name.trim()).map(b => ({ id: b.id, name: b.name.trim().slice(0, 80) })) : [];
       document.dispatchEvent(new CustomEvent("vault-vahan-refreshed"));
     } catch (e) { console.warn("VAHAN master synchronization unavailable:", e.message); }
     return importedGroups();
