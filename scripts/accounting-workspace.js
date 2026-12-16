@@ -263,10 +263,20 @@ function openClosing(preselected=null){
  addClosingAllocation();
  $("closingDialog").showModal();
 }
+function entryLoading(form,button,message){
+ const original=button.innerHTML,dialog=form.closest("dialog");
+ const status=document.createElement("div");status.setAttribute("role","status");status.style.cssText="display:flex;align-items:center;gap:10px;padding:12px;margin-top:12px;border:1px solid var(--line);border-radius:8px;color:var(--gold2)";
+ const spinner=document.createElement("span");spinner.className="vault-report-spinner";spinner.setAttribute("aria-hidden","true");spinner.style.cssText="width:20px;height:20px;flex:none";
+ status.append(spinner,document.createTextNode(message));button.before(status);
+ button.disabled=true;button.textContent="Saving…";form.setAttribute("aria-busy","true");
+ const cancel=event=>event.preventDefault();dialog?.addEventListener("cancel",cancel);
+ const controls=[...form.querySelectorAll('button[type="button"]')].map(el=>[el,el.disabled]);controls.forEach(([el])=>el.disabled=true);
+ return ()=>{status.remove();button.innerHTML=original;button.disabled=false;form.removeAttribute("aria-busy");dialog?.removeEventListener("cancel",cancel);controls.forEach(([el,disabled])=>el.disabled=disabled);};
+}
 async function saveClosing(event){
  event.preventDefault();
  if(busy||!VaultCloud.isOwner)return;
- const button=event.target.querySelector('[type="submit"]');button.disabled=true;busy=true;
+ const button=event.target.querySelector('[type="submit"]');const stopLoading=entryLoading(event.target,button,"Saving closing entry to NDC Cloud…");busy=true;
  try{
   const source=chosenDue();if(!source)throw Error("Select an open payable or receivable.");
   const date=$("closingDate").value;
@@ -308,11 +318,11 @@ async function saveClosing(event){
    "Balance closed. Cash/bank allocations and any short/excess adjustment were posted.":"Partial payment posted. The remaining balance is still pending.",variant:"success"}:
    {title:"Cloud save pending",message:"Cloud confirmation failed. Do not submit the same payment again; resolve the pending save first."});
  }catch(e){$("closingError").textContent=e.message;}
- finally{busy=false;button.disabled=false;}
+ finally{busy=false;stopLoading();}
 }
 const val=n=>$(n)?.value||"", num=n=>E.money(val(n)), chosen=n=>JSON.parse(val(n));
 async function proof(field="proof"){const f=await VaultAttachments.selectedFile($(field));if(!f)return undefined;if(f.size>120000||!["image/png","image/jpeg","image/webp","application/pdf"].includes(f.type))throw Error("Select an image or PDF under 120 KB.");return {name:f.name.slice(0,150),data:await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f);})};}
-async function save(event){event.preventDefault();if(busy||(!VaultCloud.isOwner&&!(kind==="approval"&&VaultCloud.can("entries"))))return;busy=true;const submit=event.target.querySelector('[type=submit]');submit.disabled=true;try{
+async function save(event){event.preventDefault();if(busy||(!VaultCloud.isOwner&&!(kind==="approval"&&VaultCloud.can("entries"))))return;busy=true;const submit=event.target.querySelector('[type=submit]');const stopLoading=entryLoading(event.target,submit,"Saving entry to NDC Cloud…");try{
  const next=structuredClone(book);
  if(kind==="centre")next.centres.push(val("name").trim());
  else if(kind==="year")next.years.push(Number(val("year")));
@@ -336,7 +346,7 @@ async function save(event){event.preventDefault();if(busy||(!VaultCloud.isOwner&
  const s=settings();s.accountingBook={value:next};if(JSON.stringify(s).length>850000)throw Error("Workspace proof storage limit reached.");
  VaultCloud.storage.setItem("vaultSettings",JSON.stringify(s));if(!await VaultCloud.flush()){book=next;$("entryDialog").close();refreshSelectors();render();await VaultDialog.notice({title:"Cloud save pending",message:"Resolve the cloud save error before entering more records."});return;}
  book=next;$("entryDialog").close();refreshSelectors();render();await VaultDialog.notice({title:"Entry saved",message:"Accounting record successfully saved.",variant:"success"});
- }catch(e){$("formError").textContent=e.message;}finally{busy=false;submit.disabled=false;}}
+ }catch(e){$("formError").textContent=e.message;}finally{busy=false;stopLoading();}}
 function refreshSelectors(){for(const [id,values] of [["fy",book.years.map(y=>[y,y+"-"+(y+1)])],["centre",book.centres.map(c=>[c,centreLabel(c)])]]){const el=$(id),old=el.value;el.innerHTML=option("",id==="fy"?"All years":"All centres")+values.map(([v,l])=>option(v,l)).join("");el.value=old;}}
 function exportCSV(){const safe=v=>'"'+String(v??"").replace(/^[=+\-@\t\r]/,"'$&").replaceAll('"','""')+'"';const csv=[...(balanceExportSummary.length?[["Balance sheet summary","Amount (₹)","Status"],...balanceExportSummary,[]]:[]),["Sl.No",...headers],...(VaultPreview.exportRows($("results"))||[]).map((r,i)=>[i+1,...Array.from(r.cells).slice(1,-1).map(c=>c.textContent)])].map(r=>r.map(safe).join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="VaultSphere-"+$("module").value+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function reverseVoucher(j){if(!await VaultDialog.confirm({title:"Reverse voucher?",message:"Post an equal and opposite journal without deleting the original?",confirmLabel:"Reverse",variant:"danger"}))return;const next=structuredClone(book);next.journals.push({id:id(),kind:"reversal",link:j.id,date:today(),description:"Reversal: "+j.description.slice(0,280),party:j.party,centre:j.centre,reference:j.id,author:VaultCloud.username+"-admin",createdAt:new Date().toISOString(),lines:j.lines.map(l=>({...l,debit:l.credit,credit:l.debit}))});if(!E.validateBook(next))return VaultDialog.notice({title:"Invalid reversal",message:"This voucher cannot be reversed."});const s=settings();s.accountingBook={value:next};VaultCloud.storage.setItem("vaultSettings",JSON.stringify(s));if(await VaultCloud.flush()){book=next;render();}else await VaultDialog.notice({title:"Cloud save pending",message:"Resolve the cloud save error before continuing."});}
