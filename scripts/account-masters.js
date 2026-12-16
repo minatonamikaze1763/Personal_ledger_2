@@ -11,6 +11,7 @@
   function isImportedMaster(name) { return ["customers", "finance"].includes(key(name)); }
   function isImportedAccount(name) { return importedGroups().some(g => g.accounts.some(a => key(a) === key(name))); }
   function imported() { return importedGroups(); }
+  function linkedCustomers() { return vahan.connected ? vahan.customers.slice() : []; }
   async function refreshVahan() {
     try {
       vahan = await VaultCloud.vahanWorkspace();
@@ -195,5 +196,5 @@
     });
     return counts;
   }
-  window.VaultMasters = { refreshVahan, imported, isImportedMaster, isImportedAccount, filterOptions, read, save, defaults, validate, addMaster, addAccount, removeMaster, removeAccount, renameAccount, saveRenamedAccount, isActive, isSystem, isSystemGenerated, isSystemMaster, populate, usage, key };
+  window.VaultMasters = { refreshVahan, imported, linkedCustomers, isImportedMaster, isImportedAccount, filterOptions, read, save, defaults, validate, addMaster, addAccount, removeMaster, removeAccount, renameAccount, saveRenamedAccount, isActive, isSystem, isSystemGenerated, isSystemMaster, populate, usage, key };
 })();
