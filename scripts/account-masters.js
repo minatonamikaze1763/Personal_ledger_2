@@ -103,7 +103,7 @@
     if (!await VaultCloud.flush()) throw new Error("Account masters could not be synced to NDC Cloud.");
   }
   function addMaster(groups, raw) {
-    if (isImportedMaster(raw) || ["customers","finance"].includes(key(raw))) throw new Error("VAHAN master names are reserved.");
+    if (isImportedMaster(raw)) throw new Error("VAHAN master names are reserved.");
     return [...validate([...groups.filter(g => !isImportedMaster(g.name)), { name: nameOf(raw), accounts: [] }]), ...importedGroups()];
   }
   function addAccount(groups, master, raw) {
