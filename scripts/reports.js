@@ -1,4 +1,5 @@
-document.addEventListener("vault-ready", () => {
+document.addEventListener("vault-ready", async () => {
+  await VaultMasters.refreshVahan();
   const includeSelect = document.getElementById("includeLedgers");
   const excludeSelect = document.getElementById("excludeLedgers");
   const modeRadios = document.querySelectorAll("input[name='ledgerMode']");
@@ -34,7 +35,7 @@ document.addEventListener("vault-ready", () => {
       table.tBodies[0].replaceChildren();
       for (const {ledger,tx,id} of matches) {
         const row = document.createElement("tr");
-        const values = [id || "Pending",ledger,tx.date,tx.account,tx.type,Number(tx.amount || 0).toFixed(2),tx.desc];
+        const values = [id || "Pending",ledger,tx.date,tx.account,VaultMasters.branchLabel(tx.branch),tx.type,Number(tx.amount || 0).toFixed(2),tx.desc];
         row.insertCell().setAttribute("data-preview-number","");
         for (const v of values) row.insertCell().textContent = String(v ?? "");
         VaultPreview.actionCell(row,VaultPreview.transactionActions(ledger,tx));
