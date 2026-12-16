@@ -43,18 +43,21 @@
   const state = Object.create(null);
   const assignedNumbers = new Map(), assignedAuthors = new Map();
   const validAuthor = value => typeof value === "string" && /^[a-z0-9_.-]{3,32}-(?:admin|sub-user)$/.test(value);
-  function entryByUser(entry) { return entry && typeof entry.id === "string" ? assignedAuthors.get(transactionIdentity(entry)) || "" : ""; }
+  function entryByUser(entry) { if(entry?.accountingSource) return entry.entryByUser||""; return entry && typeof entry.id === "string" ? assignedAuthors.get(transactionIdentity(entry)) || "" : ""; }
   const validTransactionId = value => typeof value === "string" && /^TRAN\d{7}$/.test(value);
   function transactionIdentity(entry) {
     return JSON.stringify([entry.id, entry.transactionType === "linked-transaction" ? String(entry.type).toLowerCase() : "entry"]);
   }
   function transactionId(entry) {
+    if(entry?.accountingSource) return entry.accountingRef||"";
     return entry && typeof entry.id === "string" ? assignedNumbers.get(transactionIdentity(entry)) || "" : "";
   }
   function attachTransactionId(row, entry) {
     const cell = document.createElement("td");
     cell.className = "transaction-id";
-    if (typeof entry.id === "string") {
+    if (entry?.accountingSource) {
+      cell.textContent = entry.accountingRef || "Accounting voucher";
+    } else if (typeof entry.id === "string") {
       cell.dataset.transactionKey = transactionIdentity(entry);
       cell.textContent = transactionId(entry) || "Pending";
     } else {
