@@ -1299,6 +1299,7 @@ function showLowBalancePlan(balance) {
 document.addEventListener("vault-ready", async function() {
   Object.assign(settings, loadSettingsValues());
   applySettings();
+  await VaultMasters.refreshVahan();
   buildAccountSelector();
   
   let savedLedgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
