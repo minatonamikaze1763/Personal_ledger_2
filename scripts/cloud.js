@@ -46,17 +46,19 @@
   function entryByUser(entry) { if(entry?.accountingSource) return entry.entryByUser||""; return entry && typeof entry.id === "string" ? assignedAuthors.get(transactionIdentity(entry)) || "" : ""; }
   const validTransactionId = value => typeof value === "string" && /^TRAN\d{7}$/.test(value);
   function transactionIdentity(entry) {
+    if(entry?.accountingSource)return JSON.stringify(["accounting",entry.accountingJournalId,entry.accountingLine]);
     return JSON.stringify([entry.id, entry.transactionType === "linked-transaction" ? String(entry.type).toLowerCase() : "entry"]);
   }
   function transactionId(entry) {
-    if(entry?.accountingSource) return entry.accountingRef||"";
+    if(entry?.accountingSource)return assignedNumbers.get(transactionIdentity(entry))||"";
     return entry && typeof entry.id === "string" ? assignedNumbers.get(transactionIdentity(entry)) || "" : "";
   }
   function attachTransactionId(row, entry) {
     const cell = document.createElement("td");
     cell.className = "transaction-id";
     if (entry?.accountingSource) {
-      cell.textContent = entry.accountingRef || "Accounting voucher";
+      cell.dataset.transactionKey=transactionIdentity(entry);
+      cell.textContent=transactionId(entry)||"Pending";
     } else if (typeof entry.id === "string") {
       cell.dataset.transactionKey = transactionIdentity(entry);
       cell.textContent = transactionId(entry) || "Pending";
