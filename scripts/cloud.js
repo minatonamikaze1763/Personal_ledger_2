@@ -357,6 +357,7 @@
     // Use combined bootstrap endpoint for existing sessions to reduce round trips
     const bootstrap = await api("/bootstrap");
     if (typeof bootstrap.access?.isOwner !== "boolean" || !bootstrap.access?.permissions) throw new Error("VaultSphere server update required.");
+    if (!bootstrap.state || !Array.isArray(bootstrap.state.ledgers) || !bootstrap.state.data) throw new Error("Invalid workspace response; financial data was not loaded.");
     access = bootstrap.access;
     const old = legacySnapshot();
     const oldHasData = old.ledgers.some(name => (old.data[name] || []).length);
@@ -370,8 +371,8 @@
       if (approve) {
         try { const saved = await api("/state", "PUT", { ...old, revision: 0 }); view({ ...old, revision: saved.revision, transactionIds: saved.transactionIds, entryByUsers: saved.entryByUsers }); }
         catch (err) { throw new Error("Legacy import failed: " + err.message); }
-      } else { view(bootstrap); }
-    } else { view(bootstrap); }
+      } else { view({ ...bootstrap.state, revision: bootstrap.revision, transactionIds: bootstrap.transactionIds, entryByUsers: bootstrap.entryByUsers }); }
+    } else { view({ ...bootstrap.state, revision: bootstrap.revision, transactionIds: bootstrap.transactionIds, entryByUsers: bootstrap.entryByUsers }); }
     banner(access.isOwner ? "Connected to NDC Cloud" : "Connected as sub ID: " + access.username);
   }
   async function initialize() {
