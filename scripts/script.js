@@ -264,7 +264,7 @@ ${ entry.type === 'income' ? '+' + entry.amount.toFixed(2) : '-' }
   renderBudgetPlan();
 }
 */
-function renderTable(data = ledger, showRecurringOnly = false) {
+function renderTable(displayData = ledger, showRecurringOnly = false, fullProjectedData = null) {
   const table = document.getElementById("tableBody");
   const balanceDiv = document.getElementById("balance");
 
@@ -283,26 +283,30 @@ function renderTable(data = ledger, showRecurringOnly = false) {
 
   // ===== SORT DATA =====
   // Use passed data directly (already projected) instead of calling ledgerProjection()
-  const displayData = [...data].sort(
+  displayData = [...displayData].sort(
     (a, b) => new Date(a.date) - new Date(b.date)
   );
-  
+
+  // Use full projected data for opening balance calculation (defaults to displayData if not provided)
+  const fullData = fullProjectedData ? [...fullProjectedData].sort((a, b) => new Date(a.date) - new Date(b.date)) : displayData;
+
   // ===== OPENING BALANCE INJECTION =====
-  if (isUsingFilter && displayData.length > 0) {
-    // Use the full projected data (passed as parameter) for opening balance calculation
-    const fullProjectedData = [...data].sort((a, b) => new Date(a.date) - new Date(b.date));
-    const firstLedgerDate = new Date(fullProjectedData[0].date);
-    const firstDisplayDate = new Date(displayData[0].date);
+  // Calculate opening balance from transactions strictly before the selected period's start date
+  // Use the date range filter inputs to determine the period start date
+  const startDateInput = document.getElementById("startDate");
+  const endDateInput = document.getElementById("endDate");
+  const periodStartDate = startDateInput?.value ? new Date(startDateInput.value) : null;
 
-    if (firstDisplayDate > firstLedgerDate) {
-      const beforeRange = fullProjectedData.filter(
-        txn => new Date(txn.date) < firstDisplayDate
-      );
+  if (periodStartDate && fullData.length > 0) {
+    const beforeRange = fullData.filter(
+      txn => new Date(txn.date) < periodStartDate
+    );
 
+    if (beforeRange.length > 0) {
       openingBalance = getClosingBalance(beforeRange);
 
       displayData.unshift({
-        date: firstDisplayDate.toISOString().split("T")[0],
+        date: periodStartDate.toISOString().split("T")[0],
         type: "opening",
         desc: "Opening Balance",
         amount: openingBalance,
@@ -707,7 +711,50 @@ async function deleteEntry(id, desc) {
     await VaultDialog.notice({ title: "Transaction not found", message: "The selected transaction could not be located in the current ledger." });
     return;
   }
+
+  // Handle receivable/payable deletion via journalId
+  const isReceivableOrPayable = entry.accountingSource && (entry.accountingKind === "receivable" || entry.accountingKind === "payable");
   const transactionId = VaultCloud.transactionId(entry);
+
+  if (isReceivableOrPayable) {
+    // For receivable/payable, use journalId directly
+    const journalId = entry.accountingJournalId;
+    if (!journalId) {
+      deletionInProgress = false;
+      await VaultDialog.notice({ title: "Invalid journal", message: "This receivable/payable does not have a valid journal ID. Please sync with NDC Cloud before deleting." });
+      return;
+    }
+
+    const approved = await VaultDialog.confirm({
+      title: "Delete receivable/payable?",
+      message: "This will permanently delete the entire receivable or payable journal voucher and all associated accounting postings. This action cannot be undone.",
+      detail: entry.accountingRef + " · " + (entry.desc || ""),
+      confirmLabel: "Delete permanently",
+      variant: "danger",
+      icon: "fa-trash"
+    });
+
+    if (!approved) {
+      deletionInProgress = false;
+      return;
+    }
+
+    const table = document.querySelector("#ledgerTable");
+    VaultCloud.setTableLoading(table, true, "Deleting receivable/payable…");
+
+    try {
+      await VaultCloud.deleteJournal(journalId);
+      await reconcileHomeFromCloudState();
+    } catch (error) {
+      await VaultDialog.notice({ title: "Deletion failed", message: error.message });
+    } finally {
+      VaultCloud.setTableLoading(table, false);
+      deletionInProgress = false;
+    }
+    return;
+  }
+
+  // Regular transaction deletion
   if (!transactionId || !/^TRAN\d{7}$/.test(transactionId)) {
     deletionInProgress = false;
     await VaultDialog.notice({ title: "Invalid transaction ID", message: "This transaction does not have a valid public ID. Please sync with NDC Cloud before deleting." });
@@ -747,7 +794,7 @@ async function deleteEntry(id, desc) {
   let reconciliationError = null;
   let serverDeletionSucceeded = false;
 
-  const table = document.querySelector("#ledgerTable");
+  const table = document.querySelector("#ledgerTransactionTable");
   VaultCloud.setTableLoading(table, true, "Deleting transaction…");
 
   try {
@@ -797,7 +844,7 @@ function setToday() {
   
 }
 
-function handleDateRangeChange() {
+function handleDateRangeChange(applyFiltersImmediately = true) {
   const range = document.getElementById("dateRange").value;
   const startInput = document.getElementById("startDate");
   const endInput = document.getElementById("endDate");
@@ -900,13 +947,13 @@ function handleDateRangeChange() {
   
   // Hide custom date fields when not needed
   customFields.style.display = "none";
-  
+
   // Set values to inputs
   startInput.value = fmt(from);
   endInput.value = fmt(to);
-  
-  // Apply filter immediately
-  applyFilters();
+
+  // Apply filter immediately (skip during initial render to avoid double render)
+  if (applyFiltersImmediately !== false) applyFilters();
 }
 
 function applyFilters() {
@@ -941,7 +988,8 @@ function applyFilters() {
   });
   
   globalFilterData = filtered;
-  renderTable(filtered);
+  const fullProjected = ledgerProjection();
+  renderTable(filtered, false, fullProjected);
   renderCharts(filtered);
   renderReports(filtered);
   renderAdvancedReports(filtered);
@@ -1603,10 +1651,10 @@ document.addEventListener("vault-ready", async function() {
 
   // Consolidate initial rendering - batch DOM operations
   requestAnimationFrame(() => {
-    renderTable(projected);
+    renderTable(projected, false, projected);
     renderCharts(projected);
     buildFilterAccounts();
-    handleDateRangeChange();
+    handleDateRangeChange(false);
 
     // Handle report target navigation after initial render
     if (reportTarget?.id) {

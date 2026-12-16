@@ -166,7 +166,7 @@
           }
         }] : []),
         ...(VaultCloud.can("deleteTransactions") ? [{
-          label: "Delete transaction",
+          label: tx.accountingKind === "receivable" || tx.accountingKind === "payable" ? "Delete receivable/payable" : "Delete transaction",
           icon: "fa-trash",
           danger: true,
           run: async () => {
@@ -204,6 +204,29 @@
                 transactionId: transactionId
               }));
               location.assign("../index.html");
+            } else if (tx.accountingJournalId && (tx.accountingKind === "receivable" || tx.accountingKind === "payable")) {
+              // Receivable/payable deletion without transactionId - use journalId directly
+              const confirmed = await VaultDialog.confirm({
+                title: "Delete receivable/payable?",
+                message: "This will permanently delete the receivable or payable journal voucher and all associated accounting postings. This action cannot be undone.",
+                detail: tx.accountingRef + " · " + (tx.desc || ""),
+                confirmLabel: "Delete permanently",
+                variant: "danger",
+                icon: "fa-trash"
+              });
+              if (confirmed) {
+                const table = document.querySelector("#resultsTable");
+                VaultCloud.setTableLoading(table, true, "Deleting receivable/payable…");
+                try {
+                  await VaultCloud.deleteJournal(tx.accountingJournalId);
+                  // Refresh the report
+                  if (typeof generateReport === "function") await generateReport();
+                } catch (error) {
+                  await VaultDialog.notice({ title: "Deletion failed", message: error.message });
+                } finally {
+                  VaultCloud.setTableLoading(table, false);
+                }
+              }
             } else {
               VaultDialog.notice({ title: "Invalid transaction ID", message: "This transaction does not have a valid public ID. Please sync with NDC Cloud before deleting." });
             }
