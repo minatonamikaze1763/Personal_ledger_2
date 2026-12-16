@@ -462,56 +462,40 @@ document.getElementById("entryForm").addEventListener("submit", async function(e
   VaultCloud.setFormLoading(form, true);
 
   try {
+    const amountPaise = Math.round(amount * 100);
+    const payload = {
+      ledger: currentLedgerKey,
+      account,
+      type,
+      amount: amountPaise,
+      date,
+      desc: description,
+      transactionName: type === "income" ? "income" : "expense",
+      transactionType: "entry",
+      ...meta
+    };
+
     if (editingId !== null) {
-      const idx = ledger.findIndex(tx => tx.id === editingId);
-      if (idx !== -1) {
-        if (ledger[idx].transactionType === "linked-transaction") {
-          // Let linkedModify handle both ledgers
-          const correctEntry = {
-            ...ledger[idx],
-            ...meta,
-            date,
-            account,
-            desc: description,
-            amount,
-            updatedAt: new Date().toISOString()
-          };
-          // Update both ledgers properly
-          linkedModify(editingId, correctEntry, 'edit');
-        } else {
-          // Normal update
-          ledger[idx] = {
-            ...ledger[idx],
-            branch:meta.branch,
-            date,
-            account,
-            desc: description,
-            amount,
-            type,
-            updatedAt: new Date().toISOString()
-          };
-        }
+      // Edit existing transaction via focused API
+      const transactionId = existing.transactionId;
+      if (!transactionId || !/^TRAN\d{7}$/.test(transactionId)) {
+        throw new Error("This transaction does not have a valid public ID. Please sync with NDC Cloud before editing.");
       }
+      await VaultCloud.editTransaction(transactionId, payload);
       editingId = null;
-      invalidateLedgerProjectionCache();
     } else {
-      const id = await generateTransactionId(date, description, amount);
-      const entry = { id, date, desc: description, account, amount, type, ...meta, createdAt: new Date().toISOString() };
-      ledger.push(entry);
-      invalidateLedgerProjectionCache();
+      // Create new transaction via focused API
+      await VaultCloud.createTransaction(payload);
     }
-    document.getElementById("type").disabled = false
-    saveToLocalStorage();
+
+    document.getElementById("type").disabled = false;
     form.reset();
     updateEntryFormAccess();
     buildAccountSelector();
     setDeafults();
-    renderTable();
-    renderCharts(ledgerProjection());
     clearFilters();
-
-    transactions.push(1);
-    hasUnsavedChanges = true;
+  } catch (error) {
+    await VaultDialog.notice({ title: editingId !== null ? "Edit failed" : "Transaction failed", message: error.message });
   } finally {
     VaultCloud.setFormLoading(form, false);
   }
