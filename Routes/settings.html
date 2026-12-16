@@ -151,6 +151,7 @@
         <label>Password<input name="password" type="password" required minlength="12" maxlength="72" autocomplete="new-password" placeholder="At least 12 characters"></label>
       </div>
       <fieldset><legend>Permissions</legend>
+        <label><input type="checkbox" name="accounting"> Accounting write access</label><p class="profile-helper">Post and reverse accounting vouchers, close finance balances, manage accounting registers and workflows.</p>
         <label><input type="checkbox" name="entries"> Entry and transfers allowed</label><p class="profile-helper">Add transactions and make new internal transfers.</p>
         <label><input type="checkbox" name="masters"> Manage masters, accounts and ledgers</label><p class="profile-helper">Create, edit and delete supported masters, account nodes and ledgers. Without this permission, Masters is read-only.</p>
         <label><input type="checkbox" name="settings"> Settings management</label><p class="profile-helper">Manage shared profile and ledger preferences. Without this permission, Settings is read-only. Sub-ID administration remains owner-only.</p>
@@ -189,7 +190,7 @@
 
   
 </main>
-<script src="../scripts/settings.js?v=20261207-txn-permissions"></script>
+<script src="../scripts/settings.js?v=20261216-accounting-permission"></script>
 <script>
 document.addEventListener("vault-ready",()=>{
   const access=document.getElementById("subUserAccess");
