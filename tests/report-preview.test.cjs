@@ -20,6 +20,13 @@ test("whole-filter ledger totals are independent of page and sort order",()=>{
  assert.equal(totals(headers,rows)[2].label,"Final closing balance");
 });
 
+test("displayed minus debits and plus credits produce positive subtotals",()=>{
+ const result=totals(["Date","Debit","Credit","Closing Balance"],[
+  record(["2026-12-12","-100.00","-","-100.00"],0),
+  record(["2026-12-13","-","+200.00","100.00"],1)
+ ]);
+ assert.deepEqual(money(result),["₹200.00","₹100.00","₹100.00"]);
+});
 test("debit and credit movements are calculated from Type and Amount",()=>{
  const result=totals(["Date","Type","Amount (₹)"],[record(["2026-12-12","income","1000.00"],0),record(["2026-12-13","expense","450.00"],1)]);
  assert.deepEqual(money(result),["₹1,000.00","₹450.00","₹550.00"]);
