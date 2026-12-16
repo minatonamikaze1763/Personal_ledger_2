@@ -301,7 +301,7 @@ function renderTable(data = ledger, showRecurringOnly = false) {
       ...(entry.attachments||[]).map(proof=>({label:"Download "+proof.kind,icon:"fa-download",run:()=>{const a=document.createElement("a");a.href=proof.data;a.download=proof.name;a.click();}})),
       {label:"View edit history",icon:"fa-clock-rotate-left",run:()=>VaultCloud.showHistory(VaultCloud.transactionId(entry))},
       ...(VaultCloud.can("editTransactions") ? [{ label: "Edit", icon: "fa-pen", run: () => editEntry(entry.id) }] : []),
-      ...(VaultCloud.can("deleteTransactions") ? [{ label: "Reverse", icon: "fa-rotate-left", danger: true, run: () => deleteEntry(entry.id, entry.desc) }] : [])
+      ...(VaultCloud.can("deleteTransactions") ? [{ label: "Delete", icon: "fa-trash", danger: true, run: () => deleteEntry(entry.id, entry.desc) }] : [])
     ]);
     if (entry.type === "opening") row.dataset.previewPinned = "true";
     VaultCloud.attachTransactionId(row, entry);
@@ -325,14 +325,14 @@ function renderTable(data = ledger, showRecurringOnly = false) {
 
 function getRecurringIndices(data) {
   const ledgerKeyMap = {};
-  
-  // Build a map of keys from the full ledger (desc + amount)
-  ledger.forEach(entry => {
+
+  // Build a map of keys from the full ledger projection (desc + amount)
+  ledgerProjection().forEach(entry => {
     const key = `${entry.desc.toLowerCase()}-${entry.amount}`;
     if (!ledgerKeyMap[key]) ledgerKeyMap[key] = 0;
     ledgerKeyMap[key]++;
   });
-  
+
   // Now mark indices in the current display data if the key appears more than once
   const recurring = new Set();
   data.forEach((entry, index) => {
@@ -341,7 +341,7 @@ function getRecurringIndices(data) {
       recurring.add(index);
     }
   });
-  
+
   return recurring;
 }
 
@@ -533,12 +533,23 @@ function editEntry(id) {
 
 async function deleteEntry(id, desc) {
   if (!VaultCloud.can("deleteTransactions")) return;
-  const entry=ledger.find(tx=>tx.id===id);
-  if(!entry)return;
-  const transactionId=VaultCloud.transactionId(entry);
-  if(!await VaultDialog.confirm({title:"Reverse transaction?",message:"The original transaction will be preserved. An equal opposite entry will be posted to offset it, including both sides of linked transfers.",detail:transactionId+" · "+(entry.desc||desc||""),confirmLabel:"Post reversal",variant:"danger",icon:"fa-rotate-left"}))return;
-  try{await VaultCloud.reverseTransaction(transactionId); location.reload();}
-  catch(e){await VaultDialog.notice({title:"Reversal failed",message:e.message});}
+  const entry = ledger.find(tx => tx.id === id);
+  if (!entry) return;
+  const transactionId = VaultCloud.transactionId(entry);
+  if (!await VaultDialog.confirm({
+    title: "Delete transaction?",
+    message: "This will permanently remove the transaction from the ledger. This action cannot be undone.",
+    detail: transactionId + " · " + (entry.desc || desc || ""),
+    confirmLabel: "Delete permanently",
+    variant: "danger",
+    icon: "fa-trash"
+  })) return;
+  try {
+    await VaultCloud.deleteTransaction(transactionId);
+    location.reload();
+  } catch (e) {
+    await VaultDialog.notice({ title: "Deletion failed", message: e.message });
+  }
 }
 
 // Import and download routines retired. Existing ledger and report calculations are unchanged.
@@ -636,9 +647,10 @@ function handleDateRangeChange() {
       to = new Date(today.getFullYear() - 1, 11, 31);
       break;
     case "tillDate":
-      if (ledger.length > 0) {
+      const projectedLedger = ledgerProjection();
+      if (projectedLedger.length > 0) {
         // Sort by date to find min and max
-        const sorted = [...ledger].sort((a, b) => new Date(a.date) - new Date(b.date));
+        const sorted = [...projectedLedger].sort((a, b) => new Date(a.date) - new Date(b.date));
         from = new Date(sorted[0].date); // first entry date
         to = new Date(sorted[sorted.length - 1].date); // last entry date
       } else {

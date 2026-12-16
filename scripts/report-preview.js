@@ -159,7 +159,7 @@
       printAction(ledger, tx),
       {label:"View edit history",icon:"fa-clock-rotate-left",run:()=>VaultCloud.showHistory(VaultCloud.transactionId(tx))},
       ...(VaultCloud.can("editTransactions") ? [{ label: "Edit transaction", icon: "fa-pen", run: () => openLedger(ledger, tx.id) }] : []),
-      ...(VaultCloud.can("deleteTransactions") ? [{ label: "Reverse transaction", icon: "fa-rotate-left", danger: true, run: () => openLedger(ledger, tx.id, "delete") }] : [])
+      ...(VaultCloud.can("deleteTransactions") ? [{ label: "Delete transaction", icon: "fa-trash", danger: true, run: () => openLedger(ledger, tx.id, "delete") }] : [])
     ];
   }
   function ledgerActions(name) {
