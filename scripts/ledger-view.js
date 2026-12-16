@@ -54,11 +54,12 @@ function postings(settings){
   return byLedger;
 }
 function legacyMatch(a,b){
-  // Explicit cross-source reference or exact bank UTR; never fuzzy-match by description.
+  // Explicit cross-source reference or exact bank UTR, amount and direction;
+  // posting dates may differ across cashbook and bank statement. Never match descriptions.
   if(a.accountingJournalId===b.accountingJournalId&&a.accountingLine===b.accountingLine&&a.accountingJournalId)return true;
   const utr=String(a.utr||"").trim().toLowerCase();
   return !!utr&&utr===String(b.utr||"").trim().toLowerCase()&&
-    a.date===b.date&&a.type===b.type&&Math.round(Number(a.amount)*100)===Math.round(b.amount*100);
+    a.type===b.type&&Math.round(Number(a.amount)*100)===Math.round(b.amount*100);
 }
 function merge(name,legacy,settings){
   const stored=Array.isArray(legacy)?legacy:[];
