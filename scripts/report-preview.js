@@ -218,8 +218,8 @@
       const records=matched.map(row=>({order:sourceOrder.get(row)||0,values:Array.from(row.cells).map(cell=>cell.textContent.trim())}));
       const totals=financialTotals(labels,records);
       let foot=table.tFoot, tr=foot?.querySelector('tr[data-vault-totals="true"]');
-      // Respect authored financial statement footers; never duplicate their final balance.
-      if(foot&&Array.from(foot.rows).some(row=>row.dataset.vaultTotals!=="true"))return;
+      // Preserve authored financial statement footers only when they are genuine totals.
+      if(foot&&Array.from(foot.rows).some(row=>row.dataset.vaultTotals!=="true"&&row.cells.length&&/^(?:totals?|final balance|closing balance|grand total)/i.test(row.cells[0].textContent.trim())))return;
       if(!totals.length){tr?.remove();return;}
       if(!foot)foot=table.createTFoot();
       if(!tr){tr=foot.insertRow();tr.dataset.vaultTotals="true";tr.className="preview-totals-row";}
