@@ -95,7 +95,7 @@
     if (!VaultCloud.can("masters")) throw new Error("Masters are read-only for this sub ID.");
     if (!VaultCloud.ready) throw new Error("Sign in before saving account masters.");
     const normalized = validate(groups.filter(g => !isImportedMaster(g.name)));
-    protectExisting(normalized);
+    protectExisting([...normalized, ...importedGroups()]);
     const saved = getSettings();
     saved[KEY] = { value: normalized };
     VaultCloud.storage.setItem("vaultSettings", JSON.stringify(saved));
@@ -103,13 +103,13 @@
   }
   function addMaster(groups, raw) {
     if (isImportedMaster(raw)) throw new Error("Linked VAHAN masters are read-only.");
-    return validate([...groups.filter(g => !isImportedMaster(g.name)), { name: nameOf(raw), accounts: [] }]);
+    return [...validate([...groups.filter(g => !isImportedMaster(g.name)), { name: nameOf(raw), accounts: [] }]), ...importedGroups()];
   }
   function addAccount(groups, master, raw) {
     if (isImportedMaster(master)) throw new Error("Linked VAHAN accounts are read-only.");
     const account = nameOf(raw);
     if (!groups.some(group => group.name === master)) throw new Error("Select a valid master.");
-    return validate(groups.map(group => group.name === master ? { ...group, accounts: [...group.accounts, account] } : group));
+    return [...validate(groups.filter(g => !isImportedMaster(g.name)).map(group => group.name === master ? { ...group, accounts: [...group.accounts, account] } : group)), ...importedGroups()];
   }
   function renameAccount(groups, master, account, raw) {
     if (isSystemGenerated(account) || isImportedAccount(account) || isImportedMaster(master)) throw new Error("Linked VAHAN accounts cannot be edited.");
@@ -117,7 +117,7 @@
     const next = nameOf(raw);
     if (isSystemGenerated(next)) throw new Error("That name is reserved for a built-in account.");
     if (key(next) !== key(account) && VaultCloud.ready && usage().has(key(next))) throw new Error("That name is already used by historical transactions. Choose a different account name.");
-    return validate(groups.map(group => group.name === master ? {...group, accounts: group.accounts.map(name => name === account ? next : name)} : group));
+    return [...validate(groups.filter(g => !isImportedMaster(g.name)).map(group => group.name === master ? {...group, accounts: group.accounts.map(name => name === account ? next : name)} : group)), ...importedGroups()];
   }
   async function saveRenamedAccount(groups, master, account, raw) {
     if (!VaultCloud.can("masters")) throw new Error("Masters are read-only for this sub ID.");
@@ -135,7 +135,7 @@
       }
       if (changed) changes.push([ledger, entries]);
     }
-    saved[KEY] = {value: normalized};
+    saved[KEY] = {value: normalized.filter(g => !isImportedMaster(g.name))};
     for (const [ledger, entries] of changes) VaultCloud.storage.setItem(ledger, JSON.stringify(entries));
     if (key(VaultCloud.storage.getItem("lastSelectedAccount")) === key(account)) VaultCloud.storage.setItem("lastSelectedAccount", next);
     VaultCloud.storage.setItem("vaultSettings", JSON.stringify(saved));
@@ -144,13 +144,13 @@
   function removeAccount(groups, master, account) {
     if (isSystemGenerated(account) || isImportedAccount(account) || isImportedMaster(master)) throw new Error("Linked VAHAN accounts cannot be deleted.");
     if (!groups.some(group => group.name === master && group.accounts.includes(account))) throw new Error("This account is no longer available.");
-    return validate(groups.map(group => group.name === master ? { ...group, accounts: group.accounts.filter(name => name !== account) } : group));
+    return [...validate(groups.filter(g => !isImportedMaster(g.name)).map(group => group.name === master ? { ...group, accounts: group.accounts.filter(name => name !== account) } : group)), ...importedGroups()];
   }
   function removeMaster(groups, master) {
     const group = groups.find(item => item.name === master);
     if (!group) throw new Error("This master is no longer available.");
     if (isImportedMaster(master) || isSystemMaster(group.name) || group.accounts.some(isSystemGenerated)) throw new Error("System masters and masters containing system accounts cannot be deleted.");
-    return validate(groups.filter(item => item.name !== master));
+    return [...validate(groups.filter(item => !isImportedMaster(item.name) && item.name !== master)), ...importedGroups()];
   }
   function isActive(account) { return read().some(group => group.accounts.includes(account)); }
   function populate(select, { placeholder = "Select Account", historical = "" } = {}) {
