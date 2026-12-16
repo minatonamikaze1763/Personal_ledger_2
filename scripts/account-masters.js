@@ -21,19 +21,24 @@
     } catch (e) { console.warn("VAHAN master synchronization unavailable:", e.message); }
     return importedGroups();
   }
+  const accountOptions=new WeakMap();
   function filterOptions(select, query = "") {
     if (!select) return;
-    const value = select.value, q = key(query);
-    for (const group of select.querySelectorAll("optgroup")) {
-      let visible = 0;
-      const masterMatch = key(group.label).includes(q);
-      for (const opt of group.querySelectorAll("option")) {
-        opt.hidden = !!q && !(masterMatch || key(opt.textContent).includes(q) || key(opt.value).includes(q));
-        if (!opt.hidden) visible++;
-      }
-      group.hidden = !visible;
+    const previous=select.value,term=key(query);
+    const originals=accountOptions.get(select)||[...select.children].map(n=>n.cloneNode(true));
+    const filtered=[];
+    for(const original of originals){
+      if(original.tagName==="OPTGROUP"){
+        const matches=key(original.label).includes(term),group=original.cloneNode(false);
+        for(const option of original.children){
+          if(matches||key(option.textContent).includes(term)||key(option.value).includes(term))group.append(option.cloneNode(true));
+        }
+        if(group.children.length)filtered.push(group);
+      }else filtered.push(original.cloneNode(true));
     }
-    if (select.value !== value) select.value = value;
+    select.replaceChildren(...filtered);
+    if([...select.options].some(o=>o.value===previous))select.value=previous;
+    else select.selectedIndex=0;
   }
   const defaultGroups = [
     { name: "Assets", accounts: ["Bank", "Cash", "Mutual Funds", "Accounts Receivable", "Fixed Assets", "Investments", "Prepaid Expenses", "Inventory", "Savings", "Office"] },
@@ -180,6 +185,7 @@
       select.append(optgroup);
     }
     select.value = historical || "";
+    accountOptions.set(select,[...select.children].map(n=>n.cloneNode(true)));
   }
   function usage() {
     const counts = new Map();
