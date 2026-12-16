@@ -14,6 +14,21 @@ function renderSummary(note,metrics,count){
  if(!metrics.length&&!note)root.innerHTML='<span class="accounting-result-count"><i class="fa-solid fa-list" aria-hidden="true"></i> '+count+' '+(count===1?"result":"results")+'</span>';
 }
 const today=()=>new Date(Date.now()+19800000).toISOString().slice(0,10);
+function dateRange(preset,day=today()){
+ const d=new Date(day+"T00:00:00Z"),y=d.getUTCFullYear(),m=d.getUTCMonth(),n=d.getUTCDate();
+ const iso=(y,m,n)=>new Date(Date.UTC(y,m,n)).toISOString().slice(0,10);
+ const offset=k=>iso(y,m,n+k), monday=n-(d.getUTCDay()+6)%7, q=Math.floor(m/3)*3, fy=y-(m<3?1:0);
+ switch(preset){
+ case "today":return [day,day];case "yesterday":return [offset(-1),offset(-1)];
+ case "week":return [iso(y,m,monday),iso(y,m,monday+6)];case "last-week":return [iso(y,m,monday-7),iso(y,m,monday-1)];
+ case "month":return [iso(y,m,1),iso(y,m+1,0)];case "last-month":return [iso(y,m-1,1),iso(y,m,0)];
+ case "7":return [offset(-6),day];case "30":return [offset(-29),day];
+ case "quarter":return [iso(y,q,1),iso(y,q+3,0)];case "last-quarter":return [iso(y,q-3,1),iso(y,q,0)];
+ case "fy":return [iso(fy,3,1),iso(fy+1,3,0)];case "last-fy":return [iso(fy-1,3,1),iso(fy,3,0)];
+ case "year":return [iso(y,0,1),iso(y,12,0)];case "last-year":return [iso(y-1,0,1),iso(y,0,0)];
+ default:return ["",""];
+ }}
+function reportLoading(active){$("reportSection").setAttribute("aria-busy",String(active));$("reportLoading").hidden=!active;}
 const settings=()=>JSON.parse(VaultCloud.storage.getItem("vaultSettings")||"{}");
 const read=()=>{const saved=settings().accountingBook?.value||E.empty();const branches=VaultMasters.linkedBranchCentres();book={...saved,centres:[...new Set([...saved.centres,...branches.map(b=>b.value)])]};masters=VaultMasters.read();data=Object.fromEntries(JSON.parse(VaultCloud.storage.getItem("ledgers")||"[]").map(n=>[n,JSON.parse(VaultCloud.storage.getItem(n)||"[]")]));legacy=E.legacyPostings(data,masters);};
 const centreLabel=value=>VaultMasters.linkedBranchCentres().find(b=>b.value===value)?.label||value;
@@ -83,7 +98,8 @@ function render(){
   }
   const differences=[...grouped.values()];
   set(["Last date","Customer ID / name","Finance company","Closings","Short (₹)","Excess (₹)","Net difference (₹)","References"],differences.map(r=>({cells:[r.date,r.customer,r.finance,r.count,fmt(r.short),fmt(r.excess),fmt(r.excess-r.short),r.reference.join("; ")||"—"]})));
-  summaryMetrics=[metric("Short amounts",differences.reduce((n,r)=>n+r.short,0),"danger","arrow-trend-down","Short"),metric("Excess amounts",differences.reduce((n,r)=>n+r.excess,0),"success","arrow-trend-up","Excess")];
+  const shortTotal=differences.reduce((n,r)=>n+r.short,0),excessTotal=differences.reduce((n,r)=>n+r.excess,0),net=excessTotal-shortTotal;
+  summaryMetrics=[metric("Short amounts",shortTotal,"danger","arrow-trend-down","Short"),metric("Excess amounts",excessTotal,"success","arrow-trend-up","Excess"),metric("Final balance",net,net>0?"success":net<0?"danger":"neutral",net>0?"arrow-trend-up":net<0?"arrow-trend-down":"equals",net>0?"Positive":net<0?"Negative":"Balanced",true)];
   summary="Short and excess amounts are separate accounting adjustments tied to each customer and finance company.";
  }
  }else if(module==="receivable"||module==="payable"){set(["Date","Party","Due date","Original (₹)","Settled (₹)","Outstanding (₹)","Status","Reference"],book.journals.filter(j=>j.kind===module&&inRange(j)).map(j=>{const o=outstanding(j);return {cells:[j.date,j.party,j.due,fmt(j.amount),fmt(j.amount-o),fmt(o),!o?"Settled":j.due<today()?"Overdue":"Open",j.reference],action:o?"Close / receive":null,record:j,proof:j.proof};}));}
@@ -336,6 +352,10 @@ async function init(){
  $("closingFinalize").addEventListener("change",closingPreview);
  $("addClosingAllocation").onclick=addClosingAllocation;
  $("cancelClosing").onclick=()=>$("closingDialog").close();
- $("closingForm").onsubmit=saveClosing;try{workflow=await VaultCloud.workflow();if(VaultCloud.isOwner&&workflow.schedules.some(s=>s.active&&s.nextDate<=today())){workflow=await VaultCloud.workflowAction({action:"run"});read();}}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}$("runRecurring").onclick=()=>review("run");try{audit=(await VaultCloud.audit()).events||[];}catch(e){await VaultDialog.notice({title:"Audit unavailable",message:e.message});}refreshSelectors();render();$("generate").onclick=render;$("module").onchange=async()=>{if(["approvals","recurring"].includes($("module").value)){try{workflow=await VaultCloud.workflow();}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}}if($("module").value==="audit"){try{audit=(await VaultCloud.audit()).events||[];}catch(e){await VaultDialog.notice({title:"Audit unavailable",message:e.message});}}render();};$("query").oninput=render;$("add").onclick=()=>open($("module").value);$("cancel").onclick=()=>$("entryDialog").close();$("entryForm").onsubmit=save;$("export").onclick=async()=>{if(await VaultCloud.flush())exportCSV();};}
-if(VaultCloud.ready)init();else document.addEventListener("vault-ready",init,{once:true});
+ $("closingForm").onsubmit=saveClosing;try{workflow=await VaultCloud.workflow();if(VaultCloud.isOwner&&workflow.schedules.some(s=>s.active&&s.nextDate<=today())){workflow=await VaultCloud.workflowAction({action:"run"});read();}}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}$("runRecurring").onclick=()=>review("run");try{audit=(await VaultCloud.audit()).events||[];}catch(e){await VaultDialog.notice({title:"Audit unavailable",message:e.message});}refreshSelectors();render();reportLoading(false);
+ $("datePreset").onchange=()=>{if($("datePreset").value==="custom")return;const [from,to]=dateRange($("datePreset").value);$("from").value=from;$("to").value=to;$("fy").value="";render();};
+ for(const field of ["from","to","fy"])$(field).onchange=()=>{$("datePreset").value="custom";if(field==="fy"){$("from").value="";$("to").value="";}render();};
+ $("generate").onclick=render;$("module").onchange=async()=>{reportLoading(true);try{if(["approvals","recurring"].includes($("module").value)){try{workflow=await VaultCloud.workflow();}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}}if($("module").value==="audit"){try{audit=(await VaultCloud.audit()).events||[];}catch(e){await VaultDialog.notice({title:"Audit unavailable",message:e.message});}}render();}finally{reportLoading(false);}};$("query").oninput=render;$("add").onclick=()=>open($("module").value);$("cancel").onclick=()=>$("entryDialog").close();$("entryForm").onsubmit=save;$("export").onclick=async()=>{if(await VaultCloud.flush())exportCSV();};}
+const start=()=>init().catch(error=>{reportLoading(false);$("summary").textContent="Unable to load reports: "+error.message;});
+if(VaultCloud.ready)start();else document.addEventListener("vault-ready",start,{once:true});
 })();
