@@ -147,7 +147,7 @@ function renderTable(data = ledger, showRecurringOnly = false) {
     row.innerHTML = `
       <td>${index + 1}</td>
       <td>${VaultCloud.escape(entry.date)}</td>
-      <td>${VaultCloud.escape(entry.account)}</td>
+      <td>${VaultCloud.escape(entry.account)}</td><td>${VaultCloud.escape(VaultMasters.branchLabel(entry.branch))}</td>
 <td>
   ${VaultCloud.escape(entry.desc)}
   ${isRecurring ? '<span class="recurring-badge">®</span>' : ''}
@@ -258,7 +258,7 @@ function renderTable(data = ledger, showRecurringOnly = false) {
     row.innerHTML = `
       <td data-preview-number>${index + 1}</td>
       <td>${VaultCloud.escape(entry.date)}</td>
-      <td>${VaultCloud.escape(entry.account)}</td>
+      <td>${VaultCloud.escape(entry.account)}</td><td>${VaultCloud.escape(VaultMasters.branchLabel(entry.branch))}</td>
       <td>
         ${VaultCloud.escape(entry.desc)}
         ${isRecurring ? '<span class="recurring-badge">®</span>' : ''}
@@ -365,7 +365,7 @@ document.getElementById("entryForm").addEventListener("submit", async function(e
   if (!account || (!VaultMasters.isActive(account) && existing?.account !== account)) {
     return VaultDialog.notice({ title: "Select an active account", message: "Choose an account from Masters before posting a new transaction." });
   }
-  const meta={upiId:document.getElementById("txn-upi").value.trim(),utr:document.getElementById("txn-utr").value.trim(),customReference:document.getElementById("txn-ref").value.trim(),tags:document.getElementById("txn-tags").value.split(",").map(x=>x.trim()).filter(Boolean)};
+  const meta={branch:document.getElementById("txnBranch").value||"HO",upiId:document.getElementById("txn-upi").value.trim(),utr:document.getElementById("txn-utr").value.trim(),customReference:document.getElementById("txn-ref").value.trim(),tags:document.getElementById("txn-tags").value.split(",").map(x=>x.trim()).filter(Boolean)};
   if(meta.tags.length>12||meta.tags.some(x=>x.length>40))return VaultDialog.notice({title:"Invalid tags",message:"Use up to 12 tags, each up to 40 characters."});
   const attachments=[...(existing?.attachments||[])];
   try{for(const [field,kind] of [["txn-proof","Payment proof"],["txn-bill","Bill"],["txn-invoice","Invoice"]]){const f=await VaultAttachments.selectedFile(document.getElementById(field));if(!f)continue;if(f.size>120000||!["image/png","image/jpeg","image/webp","application/pdf"].includes(f.type))throw Error("Each attachment must be an image or PDF under 120 KB.");const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f);});const pos=attachments.findIndex(x=>x.kind===kind);const value={name:f.name.slice(0,150),kind,data};if(pos<0)attachments.push(value);else attachments[pos]=value;}}catch(e){return VaultDialog.notice({title:"Attachment unavailable",message:e.message});}
@@ -397,6 +397,7 @@ document.getElementById("entryForm").addEventListener("submit", async function(e
         // Normal update
         ledger[idx] = {
           ...ledger[idx],
+          branch:meta.branch,
           date,
           account,
           desc: description,
@@ -504,6 +505,7 @@ function editEntry(id) {
   clearFilters();
   
   // Fill form with entry values
+  const branchSelect=document.getElementById("txnBranch");if(![...branchSelect.options].some(o=>o.value===(entry.branch||"HO")))branchSelect.add(new Option(VaultMasters.branchLabel(entry.branch),entry.branch));branchSelect.value=entry.branch||"HO";
   document.getElementById("date").value = entry.date;
   document.getElementById("desc").value = entry.desc;
   buildAccountSelector(entry.account);
@@ -1300,6 +1302,7 @@ document.addEventListener("vault-ready", async function() {
   Object.assign(settings, loadSettingsValues());
   applySettings();
   await VaultMasters.refreshVahan();
+  document.getElementById("txnBranch").replaceChildren(...VaultMasters.linkedBranchCentres().map(b=>new Option(b.label,b.value)));
   buildAccountSelector();
   
   let savedLedgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
