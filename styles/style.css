@@ -516,3 +516,16 @@ th.transaction-id { white-space:nowrap; }
 .workspace-preview-table th[aria-sort=ascending] .sort-indicator,.workspace-preview-table th[aria-sort=descending] .sort-indicator { color:var(--text); }
 @media(max-width:540px){.preview-toolbar select{width:100%;}}
 @media print{.preview-toolbar,.preview-pagination,.sort-indicator{display:none!important;}}
+
+/* Shared report pagination and totals (always visible below the selected page). */
+.preview-page-size{display:inline-flex;align-items:center;gap:7px;margin:0;white-space:nowrap;color:var(--muted);font-size:.8rem}
+.preview-page-size select{width:auto;min-width:72px;min-height:36px;margin:0;padding:5px 24px 5px 9px;background:var(--panel2);color:var(--text);border:1px solid var(--line-strong);border-radius:7px;font:inherit}
+.workspace-preview-table tfoot .preview-totals-row td{padding:13px 15px;white-space:normal;text-align:left;background:var(--panel3)}
+.preview-totals-row>td>strong{display:block;font-size:.82rem;margin-bottom:9px;color:var(--text)}
+.preview-totals-values{display:flex;flex-wrap:wrap;column-gap:22px;row-gap:10px}
+.preview-total-item{display:flex;flex-direction:column;gap:3px;min-width:110px}
+.preview-total-item small{font-size:.71rem;font-weight:500;color:var(--muted)}
+.preview-total-item strong{font-size:.88rem;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums}
+.accounting-report-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
+.accounting-report-controls button{min-height:38px}
+@media(max-width:540px){.preview-page-size{flex:1}.preview-pagination>div{flex-wrap:wrap;justify-content:center}.preview-totals-values{column-gap:14px}.accounting-report-controls button{flex:1 1 135px}}
