@@ -1,0 +1,47 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const vm=require("node:vm");
+const source=fs.readFileSync(path.join(__dirname,"../scripts/report-preview.js"),"utf8");
+const window={addEventListener(){}};
+const document={addEventListener(){}};
+vm.runInNewContext(source,{window,document});
+const totals=window.VaultPreview.financialTotals;
+const record=(values,order)=>({values,order});
+const money=items=>Array.from(items,x=>x.value);
+
+test("whole-filter ledger totals are independent of page and sort order",()=>{
+ const headers=["Date","Debit","Credit","Closing Balance"];
+ const rows=[record(["2026-12-12","100.00","—","-100.00"],0),record(["2026-12-13","—","300.00","200.00"],1),record(["2026-12-14","—","200.00","400.00"],2)];
+ assert.deepEqual(money(totals(headers,rows)),["₹500.00","₹100.00","₹400.00"]);
+ assert.deepEqual(money(totals(headers,rows.slice().reverse())),["₹500.00","₹100.00","₹400.00"]);
+ assert.equal(totals(headers,rows)[2].label,"Final closing balance");
+});
+
+test("debit and credit movements are calculated from Type and Amount",()=>{
+ const result=totals(["Date","Type","Amount (₹)"],[record(["2026-12-12","income","1000.00"],0),record(["2026-12-13","expense","450.00"],1)]);
+ assert.deepEqual(money(result),["₹1,000.00","₹450.00","₹550.00"]);
+ assert.equal(result[2].label,"Net movement");
+});
+test("balanced journal totals do not double-count multiple pages",()=>{
+ const rows=[record(["2026-12-12","1,02,000.00","0.00"],0),record(["2026-12-12","0.00","1,02,000.00"],1)];
+ assert.deepEqual(money(totals(["Date","Debit (₹)","Credit (₹)"],rows)),["₹1,02,000.00","₹1,02,000.00","₹0.00"]);
+});
+test("finance differences sum monetary columns without treating them as new bank credit",()=>{
+ const rows=[record(["2026-12-12","1,00,000.00","1,02,000.00","0.00","2,000.00","2,000.00"],0)];
+ const result=totals(["Date","DD amount (₹)","Received total (₹)","Short (₹)","Excess (₹)","Net difference (₹)"],rows);
+ assert.deepEqual(money(result),["₹1,00,000.00","₹1,02,000.00","₹0.00","₹2,000.00","₹2,000.00"]);
+ assert.ok(result.every(x=>!x.label.includes("credits")));
+});
+test("nonfinancial and empty tables have no misleading numeric totals",()=>{
+ assert.deepEqual(totals(["ID","Description"],[record(["1","Text"],0)]),[]);
+ assert.deepEqual(totals(["ID","Description"],[]),[]);
+});
+test("global pagination exposes 10, 25, 50, 100 and all sizes",()=>{
+ for(const option of ["10","25","50","100",'"all"'])assert.ok(source.includes(option));
+ assert.ok(source.includes('pageSize === "all"'));
+ assert.ok(source.includes("const visible = matched.slice(start, start + limit)"));
+ assert.ok(source.includes("updateTotals();"));
+});
