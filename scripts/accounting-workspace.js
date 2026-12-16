@@ -116,7 +116,20 @@ const counterAccounts=kind=>{
 };
 const searchable=(name,label,opts)=>'<label>'+esc(label)+'<input type="search" class="accounting-account-search" data-target="'+esc(name)+'" placeholder="Search master, node or customer ID"></label>'+select(name,"Select account",opts);
 const amount=(name="amount",label="Amount (₹)")=>input(name,label,"number",'min="0.01" step="0.01" required');
-function addLine(){const div=document.createElement("div");div.className="accounting-line";div.innerHTML='<label>Account<input type="search" class="accounting-account-search" placeholder="Search accounts"><select required>'+accounts()+'</select></label><label>Debit (₹)<input type="number" min="0" step="0.01" value="0"></label><label>Credit (₹)<input type="number" min="0" step="0.01" value="0"></label><button type="button" class="report-btn">Remove</button>';div.lastElementChild.onclick=()=>div.remove();$("lines").insertBefore(div,$("addLine"));}
+function wireAccountSearch(input){
+ if(!input)return;
+ const sel=input.dataset.target?$(input.dataset.target):input.parentElement.querySelector("select");
+ if(!sel)return;
+ const originals=[...sel.options].map(o=>({value:o.value,label:o.textContent}));
+ input.addEventListener("input",()=>{
+  const query=input.value.trim().toLowerCase(),previous=sel.value;
+  const options=originals.filter(o=>o.label.toLowerCase().includes(query)).map(o=>new Option(o.label,o.value));
+  sel.replaceChildren(...options);
+  if(options.some(o=>o.value===previous))sel.value=previous;
+  else sel.selectedIndex=-1;
+ });
+}
+function addLine(){const div=document.createElement("div");div.className="accounting-line";div.innerHTML='<label>Account<input type="search" class="accounting-account-search" placeholder="Search accounts"><select required>'+accounts()+'</select></label><label>Debit (₹)<input type="number" min="0" step="0.01" value="0"></label><label>Credit (₹)<input type="number" min="0" step="0.01" value="0"></label><button type="button" class="report-btn">Remove</button>';div.lastElementChild.onclick=()=>div.remove();$("lines").insertBefore(div,$("addLine"));wireAccountSearch(div.querySelector(".accounting-account-search"));}
 function open(k,record=null){if(k==="approvals")k="approval";if(k==="recurring")k="schedule";if(k==="funds")k="funds-receipt";kind=k;selected=record;const simple=["centre","year","reconciliation"].includes(k);$("dialogTitle").textContent="New "+k.replaceAll("-"," ");$("formError").textContent="";$("lines").innerHTML="";
  let h=k==="centre"?input("name","Cost centre","text","required maxlength=80"):k==="year"?input("year","Year starting April","number","required min=1900 max=2200"):input("date","Date","date","required value="+today());
  if(k==="reconciliation")h+=select("ledger","Bank ledger",banks())+input("statement","Statement closing balance (₹)","number","required step=0.01")+input("reference","Statement reference","text","required maxlength=120");
@@ -163,12 +176,7 @@ function open(k,record=null){if(k==="approvals")k="approval";if(k==="recurring")
  }
  if(["journal","approval","schedule"].includes(k)){$("lines").innerHTML='<button type="button" id="addLine" class="report-btn">Add posting line</button>';$("addLine").onclick=addLine;addLine();addLine();}
  if(k==="depreciation")$("amount").value=fmt(Math.min(selected.amount-selected.salvage-depreciation(selected),Math.round((selected.amount-selected.salvage)/selected.life))).replaceAll(",","");
- $("entryDialog").querySelectorAll(".accounting-account-search").forEach(input => {
-   const sel = input.dataset.target ? $(input.dataset.target) : input.parentElement.querySelector("select");
-   if (!sel) return;
-   const original = sel.innerHTML;
-   input.addEventListener("input", () => { const value=sel.value; sel.innerHTML=original; const q=input.value.trim().toLowerCase(); for(const opt of sel.options) opt.hidden=q&&!opt.textContent.toLowerCase().includes(q); sel.value=value; });
- });
+ $("entryDialog").querySelectorAll(".accounting-account-search[data-target]").forEach(wireAccountSearch);
  $("entryDialog").showModal();
 }
 // VAHAN customer finance and standard payable/receivable closings share one balanced workflow.
