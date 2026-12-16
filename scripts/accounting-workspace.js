@@ -300,15 +300,20 @@ function openClosing(preselected=null){
  addClosingAllocation();
  $("closingDialog").showModal();
 }
-function entryLoading(form,button,message){
- const original=button.innerHTML,dialog=form.closest("dialog");
- const status=document.createElement("div");status.setAttribute("role","status");status.style.cssText="display:flex;align-items:center;gap:10px;padding:12px;margin-top:12px;border:1px solid var(--line);border-radius:8px;color:var(--gold2)";
- const spinner=document.createElement("span");spinner.className="vault-report-spinner";spinner.setAttribute("aria-hidden","true");spinner.style.cssText="width:20px;height:20px;flex:none";
- status.append(spinner,document.createTextNode(message));button.before(status);
- button.disabled=true;button.textContent="Saving…";form.setAttribute("aria-busy","true");
- const cancel=event=>event.preventDefault();dialog?.addEventListener("cancel",cancel);
- const controls=[...form.querySelectorAll('button[type="button"]')].map(el=>[el,el.disabled]);controls.forEach(([el])=>el.disabled=true);
- return ()=>{status.remove();button.innerHTML=original;button.disabled=false;form.removeAttribute("aria-busy");dialog?.removeEventListener("cancel",cancel);controls.forEach(([el,disabled])=>el.disabled=disabled);};
+function entryLoading(form, button, message) {
+  VaultCloud.setFormLoading(form, true);
+  // Override the submit button text for custom message
+  const submitBtn = form.querySelector('button[type="submit"]');
+  if (submitBtn && message) {
+    submitBtn.textContent = message;
+  }
+  return () => {
+    VaultCloud.setFormLoading(form, false);
+    // Restore original button text
+    if (submitBtn && submitBtn.dataset.originalText) {
+      submitBtn.textContent = submitBtn.dataset.originalText;
+    }
+  };
 }
 async function saveClosing(event){
  event.preventDefault();

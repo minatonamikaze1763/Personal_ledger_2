@@ -149,6 +149,13 @@ button,.btn,.primary-button,.submit,.report-btn,.export-btn { display:inline-fle
 button:hover,.btn:hover,.primary-button:hover,.report-btn:hover { color:var(--text); background:var(--panel3); border-color:#666157; }
 button:disabled { opacity:.48; cursor:not-allowed; }
 button.primary,.submit,.report-btn.primary,#vault-login-button,#saveProfile { color:#17140a; background:var(--gold2); border-color:var(--gold2); font-weight:700; }
+
+/* Scoped loading spinner inside buttons */
+.btn-spinner { display:inline-flex; align-items:center; justify-content:center; }
+.btn-spinner i { animation:vault-spin .8s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .btn-spinner i { animation:none !important; }
+}
 button.primary:hover,.submit:hover,.report-btn.primary:hover,#vault-login-button:hover,#saveProfile:hover { color:#17140a; background:#f6d773; border-color:#f6d773; }
 .delete-btn,.danger-button { color:#ffc1b9; border-color:#633a36; background:#291c1b; }
 .delete-btn:hover,.danger-button:hover { color:#ffddd8; background:#3a2422; border-color:#a15b53; }

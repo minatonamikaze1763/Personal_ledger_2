@@ -287,9 +287,7 @@ function initProfileSettings() {
         return say("Please fill in all required fields.", true);
       }
     }
-    fields.disabled = true;
-    button.disabled = true;
-    say("Saving profile…");
+    VaultCloud.setFormLoading(form, true);
     try {
       const values = getSaved();
       values.profile = { value: profile };
@@ -307,8 +305,7 @@ function initProfileSettings() {
     } catch (error) {
       say("Unable to save profile. Please try again.", true);
     } finally {
-      fields.disabled = false;
-      button.disabled = false;
+      VaultCloud.setFormLoading(form, false);
     }
   });
 }
@@ -331,17 +328,17 @@ async function initVahanLink() {
   };
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    const button = form.querySelector('[type="submit"]');
-    button.disabled = true;
+    const formEl = event.target;
+    VaultCloud.setFormLoading(formEl, true);
     status.textContent = "Verifying VAHAN dealership admin credentials…";
     try {
-      const data = new FormData(form);
+      const data = new FormData(formEl);
       await VaultCloud.connectVahanWorkspace({username: data.get("username"), password: data.get("password")});
-      form.reset();
+      formEl.reset();
       status.textContent = "Connected successfully.";
       await show();
     } catch (e) { status.textContent = e.message; }
-    finally { button.disabled = false; }
+    finally { VaultCloud.setFormLoading(formEl, false); }
   });
   disconnect.addEventListener("click", async () => {
     if (!await VaultDialog.confirm({title:"Unlink VAHAN workspace?",message:"Once unlinked, connected customer and finance accounts will no longer appear as active imported masters.",confirmLabel:"Unlink"})) return;
@@ -408,23 +405,25 @@ async function initSubUsers() {
         const save = control("button", "Save access"); save.type = "submit";
         edit.append(entryLabel, accountingLabel, masterLabel, settingsLabel, editLabel, deleteLabel, disabledLabel, passLabel, save);
         edit.addEventListener("submit", async event => {
-          event.preventDefault(); save.disabled = true;
+          event.preventDefault();
+          VaultCloud.setFormLoading(edit, true);
           try {
             await VaultCloud.updateSubUser(user.username, { permissions: { accounting: accounting.checked, entries: entries.checked, masters: masters.checked, settings: manageSettings.checked, editTransactions: editTransactions.checked, deleteTransactions: deleteTransactions.checked }, disabled: disabled.checked, ...(password.value ? { password: password.value } : {}) });
             password.value = ""; say("Access updated. Existing sessions have been signed out."); await refresh();
-          } catch (error) { say(error.message, true); } finally { save.disabled = false; }
+          } catch (error) { say(error.message, true); } finally { VaultCloud.setFormLoading(edit, false); }
         });
         row.append(header, edit); list.append(row);
       }
     } catch (error) { list.replaceChildren(); say(error.message, true); }
   }
   form.addEventListener("submit", async event => {
-    event.preventDefault(); const button = form.querySelector('button[type="submit"]'); button.disabled = true;
+    event.preventDefault();
+    VaultCloud.setFormLoading(form, true);
     try {
       await VaultCloud.createSubUser({ username: form.elements.username.value.trim(), password: form.elements.password.value,
         permissions: { accounting: form.elements.namedItem("accounting").checked, entries: form.elements.namedItem("entries").checked, masters: form.elements.namedItem("masters").checked, settings: form.elements.namedItem("settings").checked, editTransactions: form.elements.namedItem("editTransactions").checked, deleteTransactions: form.elements.namedItem("deleteTransactions").checked } });
       form.reset(); say("Sub ID created. It can sign in using the same VaultSphere login page."); await refresh();
-    } catch (error) { say(error.message, true); } finally { button.disabled = false; }
+    } catch (error) { say(error.message, true); } finally { VaultCloud.setFormLoading(form, false); }
   });
   await refresh();
 }

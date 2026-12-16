@@ -64,13 +64,13 @@
     <form id="masterForm">
       <h2>Add master</h2><p>Create a new account category.</p>
       <label for="masterName">Master name</label><input id="masterName" maxlength="100" required placeholder="e.g. Projects" disabled>
-      <button class="primary" type="submit" disabled><i class="fa-solid fa-plus" aria-hidden="true"></i> Add master</button>
+      <button class="primary" type="submit" disabled><span class="btn-text"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add master</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button>
     </form>
     <form id="accountForm">
       <h2>Add account</h2><p>Add an account node to any master.</p>
       <label for="accountMaster">Parent master</label><select id="accountMaster" required disabled><option value="">Select master</option></select>
       <label for="accountName">Account name</label><input id="accountName" maxlength="100" required placeholder="e.g. Project expenses" disabled>
-      <button class="primary" type="submit" disabled><i class="fa-solid fa-plus" aria-hidden="true"></i> Add account</button>
+      <button class="primary" type="submit" disabled><span class="btn-text"><i class="fa-solid fa-plus" aria-hidden="true"></i> Add account</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button>
     </form>
   </div>
   <section class="card ledger-master-panel" id="ledgerManagement" aria-labelledby="ledgerManagementTitle">

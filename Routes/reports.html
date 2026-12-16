@@ -217,7 +217,7 @@
           <label for="transactionQuery">Transaction number or description</label>
           <input type="search" id="transactionQuery" placeholder="e.g. TRAN0000002 or Opening Balance" required>
         </div>
-        <button type="submit" class="report-btn primary"><i class="fa-solid fa-search" aria-hidden="true"></i> Search transactions</button>
+        <button type="submit" class="report-btn primary"><span class="btn-text"><i class="fa-solid fa-search" aria-hidden="true"></i> Search transactions</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button>
       </form>
       <p id="transactionSearchStatus" role="status" aria-live="polite"></p>
       <div id="transactionSearchResults" hidden>
@@ -239,7 +239,7 @@
         <select id="ledgerPeriodSelection" required></select></div>
         <div class="ledger-period-field"><label for="ledgerPeriodStart">From date</label><input type="date" id="ledgerPeriodStart" required></div>
         <div class="ledger-period-field"><label for="ledgerPeriodEnd">To date</label><input type="date" id="ledgerPeriodEnd" required></div>
-        <div class="ledger-period-submit"><button class="report-btn primary" type="submit">Generate Report</button></div>
+        <div class="ledger-period-submit"><button class="report-btn primary" type="submit"><span class="btn-text">Generate Report</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button></div>
       </form>
       <p id="ledgerPeriodStatus" role="status"></p>
       <div id="ledgerPeriodResults"></div>

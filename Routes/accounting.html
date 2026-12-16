@@ -67,7 +67,7 @@
 <div id="summary" class="accounting-summary" role="status" aria-live="polite"></div>
 <div id="reportLoading" class="vault-report-loading" role="status"><span class="vault-report-spinner" aria-hidden="true"></span><span>Loading selected report…</span></div><div class="table-scroll"><table class="report-table" id="results"><thead></thead><tbody></tbody></table></div></section>
 <p id="legacyNote" class="page-eyebrow"></p></main>
-<dialog id="entryDialog" class="vault-confirm-dialog accounting-dialog"><form id="entryForm"><h2 id="dialogTitle">New entry</h2><div id="fields" class="accounting-grid"></div><div id="lines"></div><p id="formError" role="alert"></p><div class="accounting-actions"><button type="button" class="report-btn" id="cancel">Cancel</button><button type="submit" class="report-btn primary">Save entry</button></div></form></dialog>
+<dialog id="entryDialog" class="vault-confirm-dialog accounting-dialog"><form id="entryForm"><h2 id="dialogTitle">New entry</h2><div id="fields" class="accounting-grid"></div><div id="lines"></div><p id="formError" role="alert"></p><div class="accounting-actions"><button type="button" class="report-btn" id="cancel">Cancel</button><button type="submit" class="report-btn primary"><span class="btn-text">Save entry</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button></div></form></dialog>
 <dialog id="closingDialog" class="vault-confirm-dialog accounting-dialog" aria-labelledby="closingTitle">
 <form id="closingForm">
 <h2 id="closingTitle">Add closing entry — payable or receivable</h2>
@@ -89,6 +89,6 @@
 <label class="finance-close-toggle"><input type="checkbox" id="closingFinalize"> Finalize the outstanding balance and record any short/excess difference</label>
 <div class="finance-closing-summary" role="status" aria-live="polite" id="closingSummary"></div>
 <p id="closingError" role="alert" class="accounting-negative"></p>
-<div class="accounting-actions"><button type="button" id="cancelClosing" class="report-btn">Cancel</button><button type="submit" class="report-btn primary">Save closing entry</button></div>
+<div class="accounting-actions"><button type="button" id="cancelClosing" class="report-btn">Cancel</button><button type="submit" class="report-btn primary"><span class="btn-text">Save closing entry</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button></div>
 </form></dialog>
 <script src="../scripts/account-masters.js?v=20261216-linked-branches"></script><script src="../scripts/accounting-engine.js?v=20261207-audit"></script><script src="../scripts/attachments-compression.js?v=20261208-2"></script><script src="../scripts/accounting-workspace.js?v=20261216-linked-branches" defer></script><script src="../scripts/navigation.js?v=20261207-accounting" defer></script><script>document.addEventListener("vault-ready",function(){const status=document.getElementById("vault-status"),header=document.querySelector("#workspace .page-header");if(status&&header)header.after(status);});</script></body></html>

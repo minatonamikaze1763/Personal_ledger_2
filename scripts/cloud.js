@@ -140,9 +140,17 @@
     return { ledgers: names, data, currentLedgerKey: names.includes(oldValue("currentLedgerKey")) ? oldValue("currentLedgerKey") : names[0] || "", settings: parse(oldValue("vaultSettings"), {}), lastSelectedAccount: oldValue("lastSelectedAccount") || "" };
   };
   async function api(path, method = "GET", body, options = {}) {
+    const start = performance.now();
     const response = await fetch(API + path, { method, headers: { "Content-Type": "application/json", ...(token() ? { Authorization: "Bearer " + token() } : {}) }, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store", signal: options.signal });
+    const fetchTime = performance.now() - start;
+    const parseStart = performance.now();
     const result = await response.json().catch(() => ({}));
+    const parseTime = performance.now() - parseStart;
     if (!response.ok) throw new Error(result.error || "Request failed (" + response.status + ")");
+    // Attach performance metadata if available from server
+    if (result._perf) result._perf.clientFetch = fetchTime, result._perf.clientParse = parseTime;
+    const serverTiming = response.headers.get("Server-Timing");
+    if (serverTiming) result._perf = { ...result._perf, server: serverTiming };
     return result;
   }
   function banner(message, error = false) {
@@ -172,6 +180,48 @@
     suspended = false;
     revision = snapshot.revision || 0;
     ready = true;
+  }
+
+  /**
+   * Incremental view update for focused mutations.
+   * Only updates affected ledger data, transactionIds, and entryByUsers.
+   * Preserves unchanged state for better performance.
+   */
+  function updateView(snapshot, options = {}) {
+    const { affectedLedgers = [], transactionIds = [], entryByUsers = [] } = options;
+    suspended = true;
+
+    // Update ledgers array if changed
+    if (snapshot.ledgers && JSON.stringify(snapshot.ledgers) !== state.ledgers) {
+      state.ledgers = JSON.stringify(snapshot.ledgers);
+    }
+
+    // Update only affected ledger data
+    for (const name of affectedLedgers.length ? affectedLedgers : (snapshot.ledgers || [])) {
+      const entries = (snapshot.data || {})[name] || [];
+      // Update assignedNumbers and assignedAuthors for new/changed entries
+      for (const entry of entries) {
+        if (validTransactionId(entry.transactionId)) assignedNumbers.set(transactionIdentity(entry), entry.transactionId);
+        if (validAuthor(entry.entryByUser)) assignedAuthors.set(transactionIdentity(entry), entry.entryByUser);
+      }
+      state[name] = JSON.stringify(entries);
+    }
+
+    // Update transactionIds and entryByUsers incrementally
+    if (transactionIds.length) applyAssignments(transactionIds, []);
+    if (entryByUsers.length) applyAssignments([], entryByUsers);
+
+    // Update other state fields if provided
+    if (snapshot.currentLedgerKey) state.currentLedgerKey = snapshot.currentLedgerKey;
+    if (snapshot.settings) state.vaultSettings = JSON.stringify(snapshot.settings);
+    if (snapshot.lastSelectedAccount) state.lastSelectedAccount = snapshot.lastSelectedAccount;
+
+    suspended = false;
+    revision = snapshot.revision || revision;
+    ready = true;
+
+    // Refresh visible transaction ID cells
+    refreshTransactionCells(document);
   }
   function snapshot() {
     const names = parse(state.ledgers, []);
@@ -265,14 +315,42 @@
       event.preventDefault();
       const username = overlay.querySelector("#vault-username").value.trim();
       const password = overlay.querySelector("#vault-password").value;
-      loginButton.disabled = true;
-      btnText.hidden = true;
-      btnSpinner.hidden = false;
+      const form = overlay.querySelector("#vault-auth-form");
+      VaultCloud.setFormLoading(form, true);
       try {
         if (registering) { await api("/register", "POST", { username, password }); registering = false; btnText.textContent = "Sign in"; overlay.querySelector("#vault-register-button").textContent = "Create an account"; overlay.querySelector("#vault-auth-error").textContent = "Account created. Sign in now."; }
-        else { const result = await api("/login", "POST", { username, password }); const expiresAt = Date.parse(result.expiresAt); if (!result.token || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new Error("Invalid session expiry"); activateSession({ token: result.token, expiresAt }, true); await load(); overlay.remove(); for (const child of document.body.children) child.inert = false; document.documentElement.classList.remove("vault-loading"); document.dispatchEvent(new Event("vault-ready")); }
+        else {
+          // Use combined bootstrap endpoint for faster sign-in
+          const result = await api("/bootstrap", "POST", { username, password });
+          const expiresAt = Date.parse(result.expiresAt);
+          if (!result.token || !Number.isFinite(expiresAt) || expiresAt <= Date.now()) throw new Error("Invalid session expiry");
+          activateSession({ token: result.token, expiresAt }, true);
+          // Apply bootstrap result directly
+          access = result.access;
+          view({ ...result.state, revision: result.revision, transactionIds: result.transactionIds, entryByUsers: result.entryByUsers });
+          // Handle legacy import for owners with empty cloud workspace
+          const old = legacySnapshot();
+          const oldHasData = old.ledgers.some(name => (old.data[name] || []).length);
+          if (access.isOwner && result.revision === 0 && oldHasData) {
+            const approve = await VaultDialog.confirm({
+              title: "Import existing browser ledgers?",
+              message: "Existing ledger records were found on this device. Import them into your signed-in NDC Cloud account?",
+              detail: "The original browser data will not be deleted. Only import records that belong to you.",
+              confirmLabel: "Import ledgers", cancelLabel: "Skip", icon: "fa-cloud-arrow-up"
+            });
+            if (approve) {
+              try { const saved = await api("/state", "PUT", { ...old, revision: 0 }); view({ ...old, revision: saved.revision, transactionIds: saved.transactionIds, entryByUsers: saved.entryByUsers }); }
+              catch (err) { throw new Error("Legacy import failed: " + err.message); }
+            }
+          }
+          banner(access.isOwner ? "Connected to NDC Cloud" : "Connected as sub ID: " + access.username);
+          overlay.remove();
+          for (const child of document.body.children) child.inert = false;
+          document.documentElement.classList.remove("vault-loading");
+          document.dispatchEvent(new Event("vault-ready"));
+        }
       } catch (err) { clearSession(); overlay.querySelector("#vault-auth-error").textContent = err.message; }
-      finally { loginButton.disabled = false; btnText.hidden = false; btnSpinner.hidden = true; }
+      finally { VaultCloud.setFormLoading(form, false); }
     };
   }
   async function load() {
@@ -337,6 +415,49 @@
     if(!events.length)body.append(el("p","","No recorded edits since audit history was enabled."));
     d.onclose=()=>d.remove();document.body.append(d);d.showModal();
   }
-  window.VaultCloud = { async refreshState(){ if(!ready)throw Error("Workspace not loaded."); if(!await flush())throw Error("Resolve unsaved changes before refreshing."); const current=await api("/state"); view(current); banner("Connected to NDC Cloud · reports refreshed"); return revision; }, vahanWorkspace: () => api("/vahan-workspace"), connectVahanWorkspace: payload => api("/vahan-workspace", "POST", payload), disconnectVahanWorkspace: () => api("/vahan-workspace", "DELETE"), showAuditEvents, auditChanges, auditTime, auditValue, auditLabels, workflow:()=>api("/workflow"), async workflowAction(payload){if(!await flush())throw Error("Resolve pending cloud saves first.");const result=await api("/workflow","POST",{...payload,revision});view(result.snapshot);return result.workflow;}, audit: () => api("/audit"), async showHistory(transactionId) { try { const result=await api("/audit"); const events=(result.events||[]).filter(e=>e.transactionId===transactionId||e.after?.row?.reversalOf===transactionId); showAuditEvents(events,transactionId); }catch(e){await VaultDialog.notice({title:"History unavailable",message:e.message});} }, async deleteTransaction(transactionId) { if (!await flush()) throw new Error("Resolve pending cloud saves first."); const result = await api("/delete", "POST", {transactionId,revision}); view(result); return result; }, async editTransaction(transactionId, updates) { if (!await flush()) throw new Error("Resolve pending cloud saves first."); const result = await api("/edit", "POST", {transactionId,updates,revision}); view(result); return result; }, async fetchReport(module, filters = {}, options = {}) { if (!ready) throw new Error("Workspace not loaded."); const params = new URLSearchParams({ module, ...filters }); const result = await api("/report?" + params.toString(), "GET", undefined, { signal: options.signal }); return result; }, get isOwner() { return access.isOwner; }, get username() { return access.username || ""; }, can, listSubUsers: () => api("/sub-users"), createSubUser: payload => api("/sub-users", "POST", payload), updateSubUser: (username, payload) => api("/sub-users/" + encodeURIComponent(username), "PATCH", payload), storage, validName, transactionId, entryByUser, attachTransactionId, refreshTransactionCells, exportTransactions, escape(value) { return String(value ?? "").replace(/[&<>"\x27]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\x27":"&#39;"})[ch]); }, get ready() { return ready; }, flush, logout };
+  window.VaultCloud = { async refreshState(){ if(!ready)throw Error("Workspace not loaded."); if(!await flush())throw Error("Resolve unsaved changes before refreshing."); const current=await api("/state"); view(current); banner("Connected to NDC Cloud · reports refreshed"); return revision; }, vahanWorkspace: () => api("/vahan-workspace"), connectVahanWorkspace: payload => api("/vahan-workspace", "POST", payload), disconnectVahanWorkspace: () => api("/vahan-workspace", "DELETE"), showAuditEvents, auditChanges, auditTime, auditValue, auditLabels, workflow:()=>api("/workflow"), async workflowAction(payload){if(!await flush())throw Error("Resolve pending cloud saves first.");const result=await api("/workflow","POST",{...payload,revision});view(result.snapshot);return result.workflow;}, audit: () => api("/audit"), async showHistory(transactionId) { try { const result=await api("/audit"); const events=(result.events||[]).filter(e=>e.transactionId===transactionId||e.after?.row?.reversalOf===transactionId); showAuditEvents(events,transactionId); }catch(e){await VaultDialog.notice({title:"History unavailable",message:e.message});} }, async deleteTransaction(transactionId) { if (!await flush()) throw new Error("Resolve pending cloud saves first."); const result = await api("/delete", "POST", {transactionId,revision}); view(result); return result; }, async editTransaction(transactionId, updates) { if (!await flush()) throw new Error("Resolve pending cloud saves first."); const result = await api("/edit", "POST", {transactionId,updates,revision}); view(result); return result; }, async fetchReport(module, filters = {}, options = {}) { if (!ready) throw new Error("Workspace not loaded."); const params = new URLSearchParams({ module, ...filters }); const result = await api("/report?" + params.toString(), "GET", undefined, { signal: options.signal }); return result; }, async createTransfer(payload) { if (!ready) throw new Error("Workspace not loaded."); if (!await flush()) throw new Error("Resolve pending cloud saves first."); const mutationId = crypto.randomUUID(); const result = await api("/transfers", "POST", { ...payload, revision, mutationId }); const affectedLedgers = result.transferResult ? [result.transferResult.fromLedger, result.transferResult.toLedger] : []; updateView(result, { affectedLedgers, transactionIds: result.transactionIds, entryByUsers: result.entryByUsers }); return result; }, async createTransaction(payload) { if (!ready) throw new Error("Workspace not loaded."); if (!await flush()) throw new Error("Resolve pending cloud saves first."); const mutationId = crypto.randomUUID(); const result = await api("/transactions", "POST", { ...payload, revision, mutationId }); const affectedLedgers = result.transactionResult ? [result.transactionResult.ledger] : []; updateView(result, { affectedLedgers, transactionIds: result.transactionIds, entryByUsers: result.entryByUsers }); return result; },
+
+  // Scoped loading utilities for consistent black-and-gold spinner
+  setFormLoading(form, isLoading) {
+    if (!form) return;
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn) {
+      submitBtn.disabled = isLoading;
+      const btnText = submitBtn.querySelector('.btn-text');
+      const btnSpinner = submitBtn.querySelector('.btn-spinner');
+      if (btnText) btnText.hidden = isLoading;
+      if (btnSpinner) btnSpinner.hidden = !isLoading;
+      if (!btnText && !btnSpinner) submitBtn.textContent = isLoading ? "Processing..." : submitBtn.dataset.originalText || "Submit";
+    }
+    for (const control of form.elements) {
+      if (control.tagName !== "BUTTON") control.disabled = isLoading;
+    }
+    form.dataset.loading = isLoading ? "true" : "false";
+  },
+
+  setButtonLoading(button, isLoading, loadingText = "Processing...") {
+    if (!button) return;
+    if (!button.dataset.originalText) button.dataset.originalText = button.textContent;
+    button.disabled = isLoading;
+    button.textContent = isLoading ? loadingText : button.dataset.originalText;
+  },
+
+  setTableLoading(table, isLoading, message = "Loading…") {
+    if (!table) return;
+    let overlay = table.querySelector('.ledger-table-loading-overlay');
+    if (isLoading) {
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.className = 'ledger-table-loading-overlay';
+        overlay.innerHTML = `<div class="ledger-table-loading-content"><div class="ledger-table-spinner" aria-hidden="true"></div><span class="ledger-table-loading-message">${message}</span></div>`;
+        table.style.position = 'relative';
+        table.appendChild(overlay);
+      }
+    } else if (overlay) {
+      overlay.remove();
+    }
+  },
+
+  get isOwner() { return access.isOwner; }, get username() { return access.username || ""; }, can, listSubUsers: () => api("/sub-users"), createSubUser: payload => api("/sub-users", "POST", payload), updateSubUser: (username, payload) => api("/sub-users/" + encodeURIComponent(username), "PATCH", payload), storage, validName, transactionId, entryByUser, attachTransactionId, refreshTransactionCells, exportTransactions, escape(value) { return String(value ?? "").replace(/[&<>"\x27]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\x27":"&#39;"})[ch]); }, get ready() { return ready; }, flush, logout };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initialize, { once: true }); else void initialize();
 })();

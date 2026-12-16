@@ -135,7 +135,7 @@
 
         <p id="profileTypeNotice" class="profile-helper" hidden>Saving an Individual profile will remove previously saved organization details.</p>
         <div class="profile-actions">
-          <button id="saveProfile" type="submit">Save profile</button>
+          <button id="saveProfile" type="submit"><span class="btn-text">Save profile</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button>
           <p id="profileStatus" role="status" aria-live="polite"></p>
         </div>
         <p class="profile-helper">Fields marked * are required. Legal identifiers are optional. Profile details are not publicly displayed.</p>
@@ -158,7 +158,7 @@
         <label><input type="checkbox" name="editTransactions"> Edit transactions</label><p class="profile-helper">Modify existing transactions and linked transfers.</p>
         <label><input type="checkbox" name="deleteTransactions"> Delete transactions</label><p class="profile-helper">Delete existing transactions, including both sides of a linked transfer. Required to remove a ledger containing real transactions.</p>
       </fieldset>
-      <button type="submit" class="primary">Create sub ID</button>
+      <button type="submit" class="primary"><span class="btn-text">Create sub ID</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button>
     </form>
     <p id="subUserStatus" role="status" aria-live="polite"></p>
     <div id="subUserList"></div>
@@ -178,7 +178,7 @@
       <div class="profile-grid"><label>VAHAN admin user ID<input name="username" required autocomplete="username" maxlength="32" placeholder="Dealership admin user ID"></label>
       <label>VAHAN admin password<input name="password" required type="password" autocomplete="off" placeholder="Admin password"></label></div>
       <p class="profile-helper">Once linked, you cannot unlink until the next financial year. For earlier unlinking, contact NDC Support and we will unlink it manually.</p>
-      <button type="submit" class="primary">Connect VAHAN Workspace</button>
+      <button type="submit" class="primary"><span class="btn-text">Connect VAHAN Workspace</span><span class="btn-spinner" hidden><i class="fa-solid fa-spinner fa-spin"></i></span></button>
     </form>
     <p id="vahanLinkStatus" role="status" aria-live="polite">Checking connection…</p>
     <button id="vahanLinkDisconnect" type="button" hidden>Unlink workspace</button>

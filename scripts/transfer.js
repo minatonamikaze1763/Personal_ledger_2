@@ -105,68 +105,97 @@ function getSetting(key, fallback) {
   }
   
   // ✅ Handle transfer
+  let transferInProgress = false;
+
   transferForm.addEventListener("submit", async e => {
     e.preventDefault();
+
+    if (transferInProgress) return;
     if (!VaultCloud.can("entries")) return VaultDialog.notice({title:"Permission denied",message:"Transfers are read-only for this sub ID."});
-    
+
     const from = fromLedger.value;
     const to = toLedger.value;
     const amount = parseFloat(document.getElementById("amount").value);
     const date = document.getElementById("date").value;
     const desc = document.getElementById("desc").value;
     const acc = txnAccount.value;
-    
+
     if (!from || !to || from === to || !acc || !VaultMasters.isActive(acc) || isNaN(amount) || amount <= 0) {
       return VaultDialog.notice({title:"Check transfer details",message:"Choose different source and destination ledgers, an active account, and a positive amount."});
     }
     if (amount > getLedgerBalance(from)) return VaultDialog.notice({title:"Insufficient funds",message:"The transfer amount exceeds the available source ledger balance."})
-    const txId = await generateTransactionId(date, desc, amount);
-    const createdAt = new Date().toISOString();
-    // Create transaction objects
-    const txOut = {
-      id: txId,
-      createdAt,
-      date,
-      account: acc,
-      type: "expense",
-      transactionName: "transfer-out",
-      transactionType: "linked-transaction",
-      transferredFrom: from,
-      transferredTo: to,
-      amount,
-      desc: desc
-    };
-    
-    const txIn = {
-      id: txId,
-      createdAt,
-      date,
-      account: acc,
-      type: "income",
-      transactionName: "transfer-in",
-      transactionType: "linked-transaction",
-      transferredFrom: from,
-      transferredTo: to,
-      amount,
-      desc: desc
-    };
-    // Save to VaultCloud.storage
-    let fromData = JSON.parse(VaultCloud.storage.getItem(from) || "[]");
-    fromData.push(txOut);
-    VaultCloud.storage.setItem(from, JSON.stringify(fromData));
-    
-    let toData = JSON.parse(VaultCloud.storage.getItem(to) || "[]");
-    toData.push(txIn);
-    VaultCloud.storage.setItem(to, JSON.stringify(toData));
-    
-    const saved = await VaultCloud.flush();
-    if (saved) await VaultDialog.notice({title:"Transfer completed",message:`Transferred ${amount} (${acc}) from ${from} to ${to}.`, detail:`Debit ID: ${VaultCloud.transactionId(txOut) || "Pending"}\nCredit ID: ${VaultCloud.transactionId(txIn) || "Pending"}`,variant:"success"});
-    
-    transferForm.reset();
-    populateAccounts();
-    populateDropdowns();
-    refreshLedgerTable();
-    setToday();
+
+    transferInProgress = true;
+    VaultCloud.setFormLoading(transferForm, true);
+
+    // Performance tracking
+    const perf = { start: performance.now(), marks: {} };
+    function mark(name) { perf.marks[name] = performance.now(); }
+
+    try {
+      mark("validation");
+      // Amount in paise for backend
+      const amountPaise = Math.round(amount * 100);
+      const result = await VaultCloud.createTransfer({
+        fromLedger: from,
+        toLedger: to,
+        account: acc,
+        amount: amountPaise,
+        date,
+        desc: desc.trim()
+      });
+
+      mark("api-response");
+      // Log performance metrics
+      if (result._perf) {
+        console.log("[Transfer Performance]", {
+          client: {
+            validation: perf.marks.validation - perf.start,
+            apiCall: perf.marks["api-response"] - perf.marks.validation,
+            total: perf.marks["api-response"] - perf.start
+          },
+          server: result._perf,
+          serverTiming: result._perf.server
+        });
+        // Optionally show performance to user
+        if (result._perf.total) {
+          console.log(`Transfer completed in ${result._perf.total.toFixed(2)}ms server, ${(perf.marks["api-response"] - perf.start).toFixed(2)}ms total`);
+        }
+      }
+
+      const transferResult = result.transferResult;
+      if (transferResult) {
+        const { transactionOut, transactionIn } = transferResult;
+        await VaultDialog.notice({
+          title: "Transfer completed",
+          message: `Transferred ${amount} (${acc}) from ${from} to ${to}.`,
+          detail: `Debit ID: ${transactionOut.id || "Pending"}\nCredit ID: ${transactionIn.id || "Pending"}`,
+          variant: "success"
+        });
+      } else {
+        await VaultDialog.notice({title:"Transfer completed",message:`Transferred ${amount} (${acc}) from ${from} to ${to}.`,variant:"success"});
+      }
+
+      mark("ui-update");
+      // Reset form and refresh on success (view() already called in createTransfer)
+      transferForm.reset();
+      populateAccounts();
+      populateDropdowns();
+      refreshLedgerTable();
+      setToday();
+
+      mark("complete");
+      console.log("[Transfer UI Performance]", {
+        uiUpdate: perf.marks["ui-update"] - perf.marks["api-response"],
+        total: perf.marks.complete - perf.start
+      });
+    } catch (error) {
+      console.error("Transfer failed:", error);
+      await VaultDialog.notice({title:"Transfer failed",message: error.message || "Failed to complete transfer. Please try again.",variant:"error"});
+    } finally {
+      VaultCloud.setFormLoading(transferForm, false);
+      transferInProgress = false;
+    }
   });
   
   document.addEventListener("vault-ready", async () => {
