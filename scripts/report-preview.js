@@ -14,7 +14,7 @@
     const idx = pattern => labels.findIndex(label => pattern.test(label));
     const debit = idx(/^(?:total\s+)?(?:debit|debits|money out)(?:\s*\(.*\))?$/i);
     const credit = idx(/^(?:total\s+)?(?:credit|credits|money in)(?:\s*\(.*\))?$/i);
-    const closing = idx(/^(?:final\s+|closing\s+|running\s+)?balance(?:\s*\(.*\))?$|^closing balance$/i);
+    const closing = idx(/^(?:final|closing|running)\s+balance(?:\s*\(.*\))?$/i);
     const type = idx(/^type$/i), amount = idx(/^amount(?:\s*\(.*\))?$/i);
     const get = (row, index) => monetaryNumber(row.values[index]);
     let totalDebit = 0, totalCredit = 0;
