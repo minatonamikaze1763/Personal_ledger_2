@@ -60,6 +60,16 @@ test("nonfinancial and empty tables have no misleading numeric totals",()=>{
  assert.deepEqual(totals(["ID","Description"],[record(["1","Text"],0)]),[]);
  assert.deepEqual(totals(["ID","Description"],[]),[]);
 });
+test("totals align to financial table columns and preserve a single exportable footer row",()=>{
+ const result=totals(["Date","Debit","Credit","Closing Balance","Actions"],[
+  record(["2026-12-12","50.00","0.00","-50.00",""],0),
+  record(["2026-12-13","0.00","120.00","70.00",""],1)
+ ]);
+ assert.deepEqual(Array.from(result,x=>x.columnIndex),[2,1,3]);
+ assert.deepEqual(money(result),["₹120.00","₹50.00","₹70.00"]);
+ assert.match(source,/headerCells\.forEach\(\(header,index\)=>/);
+ assert.match(source,/footerRows\(table\)/);
+});
 test("global pagination exposes 10, 25, 50, 100 and all sizes",()=>{
  for(const option of ["10","25","50","100",'"all"'])assert.ok(source.includes(option));
  assert.ok(source.includes('pageSize === "all"'));
