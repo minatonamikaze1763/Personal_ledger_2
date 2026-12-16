@@ -225,7 +225,7 @@
       if(!tr){tr=foot.insertRow();tr.dataset.vaultTotals="true";tr.className="preview-totals-row";}
       tr.replaceChildren();
       const byColumn=new Map(totals.filter(v=>v.columnIndex!==null&&v.columnIndex!==undefined).map(v=>[v.columnIndex,v]));
-      const extras=totals.filter(v=>v.columnIndex===null||v.columnIndex===undefined);
+      const extras=totals.filter(v=>v.columnIndex===null||v.columnIndex===undefined||(v.columnIndex===0&&v.label==="Net movement"));
       headerCells.forEach((header,index)=>{
         const cell=tr.insertCell();cell.className="preview-total-cell";
         if(index===headerCells.length-1&&header.hasAttribute("data-export-ignore")){cell.setAttribute("data-export-ignore","");return;}
