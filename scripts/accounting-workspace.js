@@ -375,6 +375,28 @@ function refreshSelectors(){for(const [id,values] of [["fy",book.years.map(y=>[y
 function exportCSV(){const safe=v=>'"'+String(v??"").replace(/^[=+\-@\t\r]/,"'$&").replaceAll('"','""')+'"';const csv=[...(balanceExportSummary.length?[["Balance sheet summary","Amount (₹)","Status"],...balanceExportSummary,[]]:[]),["Sl.No",...headers],...(VaultPreview.exportRows($("results"))||[]).map((r,i)=>[i+1,...Array.from(r.cells).slice(1,-1).map(c=>c.textContent)])].map(r=>r.map(safe).join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="VaultSphere-"+$("module").value+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function reverseVoucher(j){if(!VaultCloud.can("accounting"))return;if(!await VaultDialog.confirm({title:"Reverse voucher?",message:"Post an equal and opposite journal without deleting the original?",confirmLabel:"Reverse",variant:"danger"}))return;const next=structuredClone(book);next.journals.push({id:id(),kind:"reversal",link:j.id,date:today(),description:"Reversal: "+j.description.slice(0,280),party:j.party,centre:j.centre,reference:j.id,author:VaultCloud.username+(VaultCloud.isOwner?"-admin":"-sub-user"),createdAt:new Date().toISOString(),lines:j.lines.map(l=>({...l,debit:l.credit,credit:l.debit}))});if(!E.validateBook(next))return VaultDialog.notice({title:"Invalid reversal",message:"This voucher cannot be reversed."});const s=settings();s.accountingBook={value:next};VaultCloud.storage.setItem("vaultSettings",JSON.stringify(s));if(await VaultCloud.flush()){book=next;invalidateReports();render();}else await VaultDialog.notice({title:"Cloud save pending",message:"Resolve the cloud save error before continuing."});}
 async function review(action,id){if(!VaultCloud.can("accounting"))return;if(!await VaultDialog.confirm({title:action==="run"?"Generate due requests?":action+" entry?",message:"This updates the server-managed workflow.",confirmLabel:"Continue"}))return;try{workflow=await VaultCloud.workflowAction({action,id});read();workflowLoaded=true;render();}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}}
+async function loadSelectedModule(force=false){
+ const module=$("module").value;
+ if(["approvals","recurring"].includes(module)&&(!workflowLoaded||force)){
+  try{workflow=await VaultCloud.workflow();workflowLoaded=true;}
+  catch(e){workflowLoaded=false;await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}
+ }
+ if(module==="audit"&&(!auditLoaded||force)){
+  try{audit=(await VaultCloud.audit()).events||[];auditLoaded=true;}
+  catch(e){auditLoaded=false;await VaultDialog.notice({title:"Audit unavailable",message:e.message});}
+ }
+}
+async function refreshSelectedModule(){
+ if(busy)return;
+ const button=$("refresh");button.disabled=true;reportLoading(true);
+ try{
+  await VaultCloud.refreshState();
+  await VaultMasters.refreshVahan();
+  read();workflowLoaded=false;auditLoaded=false;
+  await loadSelectedModule(true);refreshSelectors();render();
+ }catch(e){await VaultDialog.notice({title:"Refresh unavailable",message:e.message});}
+ finally{reportLoading(false);button.disabled=false;}
+}
 async function init(){
  await VaultMasters.refreshVahan();read();
  const requested=new URLSearchParams(location.search).get("module");
@@ -387,10 +409,12 @@ async function init(){
  $("closingFinalize").addEventListener("change",closingPreview);
  $("addClosingAllocation").onclick=addClosingAllocation;
  $("cancelClosing").onclick=()=>$("closingDialog").close();
- $("closingForm").onsubmit=saveClosing;try{workflow=await VaultCloud.workflow();if(VaultCloud.can("accounting")&&workflow.schedules.some(s=>s.active&&s.nextDate<=today())){workflow=await VaultCloud.workflowAction({action:"run"});read();}}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}$("runRecurring").onclick=()=>review("run");try{audit=(await VaultCloud.audit()).events||[];}catch(e){await VaultDialog.notice({title:"Audit unavailable",message:e.message});}refreshSelectors();render();reportLoading(false);
+ $("closingForm").onsubmit=saveClosing;$("runRecurring").onclick=()=>review("run");
+ refreshSelectors();await loadSelectedModule();render();reportLoading(false);
  $("datePreset").onchange=()=>{if($("datePreset").value==="custom")return;const [from,to]=dateRange($("datePreset").value);$("from").value=from;$("to").value=to;$("fy").value="";render();};
  for(const field of ["from","to","fy"])$(field).onchange=()=>{$("datePreset").value="custom";if(field==="fy"){$("from").value="";$("to").value="";}render();};
- $("generate").onclick=render;$("module").onchange=async()=>{reportLoading(true);try{if(["approvals","recurring"].includes($("module").value)){try{workflow=await VaultCloud.workflow();}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}}if($("module").value==="audit"){try{audit=(await VaultCloud.audit()).events||[];}catch(e){await VaultDialog.notice({title:"Audit unavailable",message:e.message});}}render();}finally{reportLoading(false);}};$("query").oninput=render;$("add").onclick=()=>open($("module").value);$("cancel").onclick=()=>$("entryDialog").close();$("entryForm").onsubmit=save;$("export").onclick=async()=>{if(await VaultCloud.flush())exportCSV();};}
+ $("generate").onclick=render;$("refresh").onclick=refreshSelectedModule;
+ $("module").onchange=async()=>{reportLoading(true);try{await loadSelectedModule();render();}finally{reportLoading(false);}};$("query").oninput=render;$("add").onclick=()=>open($("module").value);$("cancel").onclick=()=>$("entryDialog").close();$("entryForm").onsubmit=save;$("export").onclick=async()=>{if(await VaultCloud.flush())exportCSV();};}
 const start=()=>init().catch(error=>{reportLoading(false);$("summary").textContent="Unable to load reports: "+error.message;});
 if(VaultCloud.ready)start();else document.addEventListener("vault-ready",start,{once:true});
 })();
