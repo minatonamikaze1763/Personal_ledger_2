@@ -141,16 +141,16 @@
   };
   async function api(path, method = "GET", body, options = {}) {
     const start = performance.now();
-    const signal = (method === "GET" || path === "/bootstrap")
-      ? (options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000))
-      : options.signal;
+    // Do not impose a client deadline; only caller-driven cancellation (e.g. an obsolete report) applies.
+    const signal = options.signal;
     const response = await fetch(API + path, { method, headers: { "Content-Type": "application/json", ...(token() ? { Authorization: "Bearer " + token() } : {}) }, body: body === undefined ? undefined : JSON.stringify(body), cache: "no-store", signal });
     const fetchTime = performance.now() - start;
     const parseStart = performance.now();
     let result;
     try { result = await response.json(); }
     catch (error) {
-      if (response.ok) throw new Error("Invalid server response. Please retry.");
+      if (error.name === "AbortError") throw error;
+      if (response.ok) throw new Error("Invalid server response. Please reload the page.");
       result = {};
     }
     const parseTime = performance.now() - parseStart;
@@ -357,9 +357,28 @@
       finally { VaultCloud.setFormLoading(form, false); }
     };
   }
+  function isTransientBootstrapError(error) {
+    return error.name === "TypeError" || error.name === "TimeoutError" ||
+      [408, 429, 500, 502, 503, 504].includes(error.status);
+  }
+  async function fetchBootstrap() {
+    let delay = 1000;
+    while (token()) {
+      try { return await api("/bootstrap"); }
+      catch (error) {
+        if (!isTransientBootstrapError(error)) throw error;
+        banner("Connection interrupted. Reconnecting to NDC Cloud…", true);
+        await new Promise(resolve => setTimeout(resolve, delay));
+        delay = Math.min(delay * 2, 15000); // Backoff interval, not a request timeout.
+      }
+    }
+    const error = new Error("Your session has expired. Please sign in again.");
+    error.status = 401;
+    throw error;
+  }
   async function load() {
-    // Use combined bootstrap endpoint for existing sessions to reduce round trips
-    const bootstrap = await api("/bootstrap");
+    // Retry only the read-only bootstrap; never replay the legacy import or a mutation.
+    const bootstrap = await fetchBootstrap();
     if (typeof bootstrap.access?.isOwner !== "boolean" || !bootstrap.access?.permissions) throw new Error("VaultSphere server update required.");
     if (!bootstrap.state || !Array.isArray(bootstrap.state.ledgers) || !bootstrap.state.data) throw new Error("Invalid workspace response; financial data was not loaded.");
     access = bootstrap.access;
@@ -379,7 +398,6 @@
     banner(access.isOwner ? "Connected to NDC Cloud" : "Connected as sub ID: " + access.username);
   }
   let initializing = false;
-  const bootstrapInert = new Map();
   async function initialize() {
     if (initializing || ready) return;
     initializing = true;
@@ -392,12 +410,11 @@
       document.documentElement.classList.remove("vault-loading");
       return;
     }
-    const blocked = Array.from(document.body.children).filter(el => !["SCRIPT", "STYLE", "LINK"].includes(el.tagName) && el.id !== "vault-status" && el.id !== "vault-load-retry");
-    const previousInert = blocked.map(el => { if (!bootstrapInert.has(el)) bootstrapInert.set(el, el.inert); return bootstrapInert.get(el); });
+    const blocked = Array.from(document.body.children).filter(el => !["SCRIPT", "STYLE", "LINK"].includes(el.tagName) && el.id !== "vault-status");
+    const previousInert = blocked.map(el => el.inert);
     blocked.forEach(el => { el.inert = true; });
     document.documentElement.classList.remove("vault-loading");
     banner("Loading workspace…");
-    document.getElementById("vault-load-retry")?.remove();
     try {
       await load();
       blocked.forEach((el, index) => { el.inert = previousInert[index]; });
@@ -409,18 +426,8 @@
         authUI();
         banner(error.message, true);
       } else {
-        // Never expose unverified balances, or repeat a failing request indefinitely.
-        blocked.forEach((el, index) => { el.inert = previousInert[index]; });
-        banner("Workspace not loaded: " + (error.name === "TimeoutError" ? "Server response timed out." : error.message) + " Retry to reconnect.", true);
-        const retry = document.createElement("button");
-        retry.id = "vault-load-retry";
-        retry.className = "primary-button";
-        retry.textContent = "Retry workspace";
-        retry.style.cssText = "position:fixed;bottom:78px;right:16px;z-index:111";
-        retry.onclick = () => { retry.remove(); void initialize(); };
-        document.body.append(retry);
-        // Keep the uninitialized application noninteractive until authoritative data arrives.
-        blocked.forEach(el => { el.inert = true; });
+        // Permanent errors remain visible; never expose unverified balances.
+        banner("Workspace unavailable: " + error.message, true);
       }
     } finally { initializing = false; }
   }
@@ -461,7 +468,7 @@
     d.onclose=()=>d.remove();document.body.append(d);d.showModal();
   }
   const formLoadingState = new WeakMap();
-  window.VaultCloud = { async refreshState(){ if(!ready)throw Error("Workspace not loaded."); if(!await flush())throw Error("Resolve unsaved changes before refreshing."); const current=await api("/state"); view(current); banner("Connected to NDC Cloud · reports refreshed"); return revision; }, vahanWorkspace: () => api("/vahan-workspace"), connectVahanWorkspace: payload => api("/vahan-workspace", "POST", payload), disconnectVahanWorkspace: () => api("/vahan-workspace", "DELETE"), showAuditEvents, auditChanges, auditTime, auditValue, auditLabels, workflow:()=>api("/workflow"), async workflowAction(payload){if(!await flush())throw Error("Resolve pending cloud saves first.");const result=await api("/workflow","POST",{...payload,revision});view(result.snapshot);return result.workflow;}, audit: () => api("/audit"), async showHistory(transactionId) { const loadingDialog = document.createElement("dialog"); loadingDialog.className = "vault-audit-dialog"; loadingDialog.innerHTML = `<header class="audit-header"><div><h2>Transaction history</h2><small>${transactionId}</small></div><button class="audit-close" type="button">Close</button></header><div class="audit-body"><div class="ledger-table-loading-content"><div class="ledger-table-spinner" aria-hidden="true"></div><span class="ledger-table-loading-message">Loading history…</span></div></div>`; loadingDialog.querySelector(".audit-close").onclick = () => loadingDialog.close(); document.body.append(loadingDialog); loadingDialog.showModal(); try { const result=await api("/audit"); if (!loadingDialog.open) { loadingDialog.remove(); return; } const events=(result.events||[]).filter(e=>e.transactionId===transactionId||e.after?.row?.reversalOf===transactionId); loadingDialog.close(); loadingDialog.remove(); showAuditEvents(events,transactionId); }catch(e){ const wasOpen=loadingDialog.open; loadingDialog.close(); loadingDialog.remove(); if(wasOpen) await VaultDialog.notice({title:"History unavailable",message:e.message});} }, async deleteTransaction(transactionId) { if (!await flush()) throw new Error("Resolve pending cloud saves first."); const result = await api("/delete", "POST", {transactionId,revision}); view(result); return result; }, async deleteJournal(journalId) { if (!await flush()) throw new Error("Resolve pending cloud saves first."); const result = await api("/delete", "POST", {journalId,targetType:"due",revision}); view(result); return result; }, async editTransaction(transactionId, updates) { if (!await flush()) throw new Error("Resolve pending cloud saves first."); const result = await api("/edit", "POST", {transactionId,updates,revision}); view(result); return result; }, async fetchReport(module, filters = {}, options = {}) { if (!ready) throw new Error("Workspace not loaded."); const params = new URLSearchParams({ module, ...filters }); const result = await api("/report?" + params.toString(), "GET", undefined, { signal: options.signal }); return result; }, createTransfer: payload => createFocused("/transfers", payload), createTransaction: payload => createFocused("/transactions", payload),
+  window.VaultCloud = { async refreshState(){ if(!ready)throw Error("Workspace not loaded."); if(!await flush())throw Error("Resolve unsaved changes before refreshing."); const current=await api("/state"); view(current); banner("Connected to NDC Cloud · reports refreshed"); return revision; }, vahanWorkspace: () => api("/vahan-workspace"), connectVahanWorkspace: payload => api("/vahan-workspace", "POST", payload), disconnectVahanWorkspace: () => api("/vahan-workspace", "DELETE"), showAuditEvents, auditChanges, auditTime, auditValue, auditLabels, workflow:(options={})=>api("/workflow","GET",undefined,options), async workflowAction(payload){if(!await flush())throw Error("Resolve pending cloud saves first.");const result=await api("/workflow","POST",{...payload,revision});view(result.snapshot);return result.workflow;}, audit: (options={}) => api("/audit","GET",undefined,options), async showHistory(transactionId) { const loadingDialog = document.createElement("dialog"); loadingDialog.className = "vault-audit-dialog"; loadingDialog.innerHTML = `<header class="audit-header"><div><h2>Transaction history</h2><small>${transactionId}</small></div><button class="audit-close" type="button">Close</button></header><div class="audit-body"><div class="ledger-table-loading-content"><div class="ledger-table-spinner" aria-hidden="true"></div><span class="ledger-table-loading-message">Loading history…</span></div></div>`; loadingDialog.querySelector(".audit-close").onclick = () => loadingDialog.close(); document.body.append(loadingDialog); loadingDialog.showModal(); try { const result=await api("/audit"); if (!loadingDialog.open) { loadingDialog.remove(); return; } const events=(result.events||[]).filter(e=>e.transactionId===transactionId||e.after?.row?.reversalOf===transactionId); loadingDialog.close(); loadingDialog.remove(); showAuditEvents(events,transactionId); }catch(e){ const wasOpen=loadingDialog.open; loadingDialog.close(); loadingDialog.remove(); if(wasOpen) await VaultDialog.notice({title:"History unavailable",message:e.message});} }, async deleteTransaction(transactionId) { if (!await flush()) throw new Error("Resolve pending cloud saves first."); const result = await api("/delete", "POST", {transactionId,revision}); view(result); return result; }, async deleteJournal(journalId) { if (!await flush()) throw new Error("Resolve pending cloud saves first."); const result = await api("/delete", "POST", {journalId,targetType:"due",revision}); view(result); return result; }, async editTransaction(transactionId, updates) { if (!await flush()) throw new Error("Resolve pending cloud saves first."); const result = await api("/edit", "POST", {transactionId,updates,revision}); view(result); return result; }, async fetchReport(module, filters = {}, options = {}) { if (!ready) throw new Error("Workspace not loaded."); const params = new URLSearchParams({ module, ...filters }); const result = await api("/report?" + params.toString(), "GET", undefined, { signal: options.signal }); return result; }, createTransfer: payload => createFocused("/transfers", payload), createTransaction: payload => createFocused("/transactions", payload),
 
   // Scoped loading utilities for consistent black-and-gold spinner
   setFormLoading(form, isLoading) {
