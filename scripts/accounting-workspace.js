@@ -244,6 +244,18 @@ async function saveClosing(event){
   const close=$("closingFinalize").checked,remaining=outstanding(source);
   if(!close&&received>remaining)throw Error("Payment exceeds outstanding amount. Enable Finalize to account for an excess.");
   const payload=E.closingEntry(source,items,remaining,close);
+  if(close&&payload.difference){
+   const direction=payload.difference<0?"short":"excess";
+   const amount=fmt(Math.abs(payload.difference));
+   if(!await VaultDialog.confirm({
+    title:"Confirm finance "+direction+" adjustment?",
+    message:"This closes the entire outstanding "+source.kind+" and posts a separate "+direction+" adjustment of ₹"+amount+".",
+    detail:"Customer: "+customerLabel(source)+" · Finance: "+(source.financeAccount||"Unassigned")+
+     "\\nOutstanding: ₹"+fmt(remaining)+" · Payment: ₹"+fmt(received)+
+     "\\nThis difference changes profit/loss accounts and cannot be silently deleted.",
+    confirmLabel:"Post and close",variant:"danger",icon:"fa-triangle-exclamation"
+   }))return;
+  }
   const next=structuredClone(book),j={id:id(),kind:"finance-closing",date,
    description:$("closingDescription").value.trim(),reference:$("closingReference").value.trim(),
    party:source.party,centre:source.centre,author:VaultCloud.username+"-admin",createdAt:new Date().toISOString(),
