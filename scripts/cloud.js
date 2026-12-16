@@ -70,7 +70,7 @@
   function normalizeEntries(entries) {
     if (!Array.isArray(entries)) return entries;
     return entries.map(entry => {
-      if (!entry || typeof entry !== "object" || typeof entry.id !== "string") return entry;
+      if (!entry || typeof entry !== "object" || (typeof entry.id !== "string" && !entry.accountingSource)) return entry;
       const id = transactionId(entry);
       const author = entryByUser(entry);
       const { entryByUser: ignored, ...row } = entry;
