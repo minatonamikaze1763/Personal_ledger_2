@@ -529,3 +529,13 @@ th.transaction-id { white-space:nowrap; }
 .accounting-report-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px}
 .accounting-report-controls button{min-height:38px}
 @media(max-width:540px){.preview-page-size{flex:1}.preview-pagination>div{flex-wrap:wrap;justify-content:center}.preview-totals-values{column-gap:14px}.accounting-report-controls button{flex:1 1 135px}}
+
+/* Single horizontal financial totals row aligned with table columns. */
+.workspace-preview-table tfoot tr.preview-totals-row td{background:var(--panel3);border-top:2px solid var(--gold2,#d4af37);padding:11px 13px;vertical-align:middle;white-space:normal;font-variant-numeric:tabular-nums}
+.preview-total-heading{display:block;color:var(--gold2,#d4af37);font-size:.78rem;white-space:nowrap}
+.preview-total-cell{text-align:right;min-width:95px}
+.preview-total-cell:first-child{text-align:left;min-width:130px}
+.preview-total-number{color:var(--text);font-size:.9rem;font-weight:750;white-space:nowrap}
+.preview-total-tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.preview-total-tag{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:3px 6px;color:var(--text);font-size:.7rem;white-space:nowrap}
+@media(max-width:600px){.preview-total-tags{max-width:230px}}
