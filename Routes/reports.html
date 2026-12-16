@@ -490,7 +490,7 @@ document.addEventListener("vault-ready", () => {
  const csvCell=value=>'"'+(/^[\s]*[=+@-]/.test(value)&&!/^[-+]?\d+(\.\d+)?$/.test(value)?"'"+value:value).replace(/"/g,'""')+'"';
  const data=()=>Array.from(results.querySelectorAll("table[id^=ledger-period-]")).map((table,index)=>{
    const cells=row=>Array.from(row.cells).filter(c=>!c.classList.contains("actions")&&!c.hasAttribute("data-export-ignore")).map(cellValue);
-   return {name:safeName(table.closest("section").querySelector("h2").textContent),index:index+1,rows:[cells(table.tHead.rows[0]),...(VaultPreview.exportRows(table)||[]).map(cells)]};
+   return {name:safeName(table.closest("section").querySelector("h2").textContent),index:index+1,rows:[cells(table.tHead.rows[0]),...(VaultPreview.exportRows(table)||[]).map(cells),...(VaultPreview.footerRows(table)||[]).map(cells)]};
  });
  function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
  async function run(kind){
