@@ -16,6 +16,7 @@
     if(!value||value==="HO")return "HO";
     const options=linkedBranchCentres();
     return options.find(b=>b.value===value||b.value==="VAHAN:"+String(value).replace(/^VAHAN:/,""))?.label||
+      linkedBranches().find(b=>b.id===String(value).replace(/^VAHAN:/,""))?.name||
       (typeof value==="string"&&value.startsWith("VAHAN:")?"Unknown VAHAN branch":value);
   }
   function customerCentre(customer){
