@@ -31,6 +31,8 @@ const settings = {};
 
 function buildAccountSelector(historical = "") {
   VaultMasters.populate(document.getElementById("account"), { historical });
+  const search = document.getElementById("accountSearch");
+  if (search) { search.value = ""; search.oninput = () => VaultMasters.filterOptions(document.getElementById("account"), search.value); }
 }
 
 function buildFilterAccounts() {
