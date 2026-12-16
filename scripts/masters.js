@@ -200,7 +200,8 @@
     catch { setStatus("Cloud sync is still pending. Please retry.", "error"); }
     finally { busy = false; render(); }
   });
-  document.addEventListener("vault-ready", () => {
+  document.addEventListener("vault-ready", async () => {
+    await VaultMasters.refreshVahan();
     try {
       groups = VaultMasters.read(); counts = VaultMasters.usage(); initialized = true;
       setStatus(VaultCloud.can("masters") ? "Workspace configuration ready." : "Read-only access: you can view masters, accounts and ledgers.", "saved"); render();
