@@ -304,7 +304,7 @@ async function saveClosing(event){
   }
   const next=structuredClone(book),j={id:id(),kind:"finance-closing",date,
    description:$("closingDescription").value.trim(),reference:$("closingReference").value.trim(),
-   party:source.party,centre:source.centre,author:VaultCloud.username+(VaultCloud.isOwner?"-admin":"-sub-user"),createdAt:new Date().toISOString(),
+   party:source.party,centre:source.centre||"HO",author:VaultCloud.username+(VaultCloud.isOwner?"-admin":"-sub-user"),createdAt:new Date().toISOString(),
    upiId:"",utr:$("closingUTR").value.trim(),customReference:"",tags:[],attachments:[],...payload};
   if(!j.description)throw Error("Description is required.");
   if(j.utr&&book.journals.some(x=>x.utr===j.utr))throw Error("This bank UTR already exists. Avoid duplicate posting.");
@@ -329,7 +329,7 @@ async function save(event){event.preventDefault();if(busy||(!VaultCloud.can("acc
  else if(kind==="year")next.years.push(Number(val("year")));
  else if(kind==="reconciliation"){const t=E.totals(all(),"",val("date")).find(x=>x.group==="Assets"&&x.name==="Ledger: "+val("ledger"));next.reconciliations.push({id:id(),ledger:val("ledger"),date:val("date"),statement:num("statement"),book:t?t.debit-t.credit:0,reference:val("reference")});}
  else{
- let j={id:id(),kind,date:val("date"),description:val("description"),reference:val("reference"),party:selected?.party||selected?.name||val("party"),centre:val("entryCentre"),author:VaultCloud.username+(VaultCloud.isOwner?"-admin":"-sub-user"),createdAt:new Date().toISOString(),lines:[]};const a=num("amount"),b=()=>ledger(val("ledger"));j.upiId=val("upiId").trim();j.utr=val("utr").trim();j.customReference=val("customReference").trim();j.tags=val("tags").split(",").map(t=>t.trim()).filter(Boolean);j.attachments=[];for(const [field,label] of [["proof","Payment proof"],["bill","Bill"],["invoice","Invoice"]]){const f=await proof(field);if(f)j.attachments.push({...f,kind:label});}
+ let j={id:id(),kind,date:val("date"),description:val("description"),reference:val("reference"),party:selected?.party||selected?.name||val("party"),centre:val("entryCentre")||"HO",author:VaultCloud.username+(VaultCloud.isOwner?"-admin":"-sub-user"),createdAt:new Date().toISOString(),lines:[]};const a=num("amount"),b=()=>ledger(val("ledger"));j.upiId=val("upiId").trim();j.utr=val("utr").trim();j.customReference=val("customReference").trim();j.tags=val("tags").split(",").map(t=>t.trim()).filter(Boolean);j.attachments=[];for(const [field,label] of [["proof","Payment proof"],["bill","Bill"],["invoice","Invoice"]]){const f=await proof(field);if(f)j.attachments.push({...f,kind:label});}
  if(["journal","approval","schedule"].includes(kind)){for(const row of $("lines").querySelectorAll(".accounting-line")){const [d,c]=row.querySelectorAll('input[type="number"]');j.lines.push({...JSON.parse(row.querySelector("select").value),debit:E.money(d.value),credit:E.money(c.value)});}}
  if(kind==="receivable"||kind==="payable"){j.customerAccount=val("customerAccount");j.financeAccount=val("financeAccount");const counter=chosen("counter");if(counter.group!==(kind==="receivable"?"Income":"Expenses"))throw Error("Select an appropriate income or expense account.");j.amount=a;j.due=val("due");j.lines=kind==="receivable"?E.pair(fixed("Accounts Receivable"),counter,a):E.pair(counter,fixed("Accounts Payable"),a);}
  if(kind==="settlement"){j.amount=a;j.link=selected.id;j.lines=selected.kind==="receivable"?E.pair(b(),fixed("Accounts Receivable"),a):E.pair(fixed("Accounts Payable"),b(),a);}
