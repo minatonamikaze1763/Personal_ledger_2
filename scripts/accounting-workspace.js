@@ -91,16 +91,17 @@ function render(){
   const grouped=new Map();
   for(const r of financed){
    for(const x of r.payments.filter(x=>x.kind==="finance-closing"&&x.difference&&(!from||x.date>=from)&&(!to||x.date<=to)&&(!centre||r.j.centre===centre))){
-    const key=JSON.stringify([r.customer,r.finance]),row=grouped.get(key)||{customer:r.customer,finance:r.finance,short:0,excess:0,count:0,date:"",reference:[]};
+    const key=JSON.stringify([r.customer,r.finance]),row=grouped.get(key)||{customer:r.customer,finance:r.finance,short:0,excess:0,count:0,date:"",reference:[],dd:0,received:0,ledgers:new Set(),dues:new Set()};
+    if(!row.dues.has(r.j.id)){row.dues.add(r.j.id);row.dd+=r.j.amount;row.received+=r.received;for(const p of r.payments){for(const allocation of (p.allocations||[]))if(allocation.ledger)row.ledgers.add(allocation.ledger);if(p.kind!=="finance-closing"&&p.ledger)row.ledgers.add(p.ledger);}}
     row.short+=Math.max(-x.difference,0);row.excess+=Math.max(x.difference,0);row.count++;row.date=x.date>row.date?x.date:row.date;
     if(x.reference)row.reference.push(x.reference);grouped.set(key,row);
    }
   }
   const differences=[...grouped.values()];
-  set(["Last date","Customer ID / name","Finance company","Closings","Short (₹)","Excess (₹)","Net difference (₹)","References"],differences.map(r=>({cells:[r.date,r.customer,r.finance,r.count,fmt(r.short),fmt(r.excess),fmt(r.excess-r.short),r.reference.join("; ")||"—"]})));
+  set(["Last date","Customer ID / name","Finance company","Closings","DD amount (₹)","Received total (₹)","Received in","Short (₹)","Excess (₹)","Net difference (₹)","References"],differences.map(r=>({cells:[r.date,r.customer,r.finance,r.count,fmt(r.dd),fmt(r.received),[...r.ledgers].join(", ")||"—",fmt(r.short),fmt(r.excess),fmt(r.excess-r.short),r.reference.join("; ")||"—"]})));
   const shortTotal=differences.reduce((n,r)=>n+r.short,0),excessTotal=differences.reduce((n,r)=>n+r.excess,0),net=excessTotal-shortTotal;
   summaryMetrics=[metric("Short amounts",shortTotal,"danger","arrow-trend-down","Short"),metric("Excess amounts",excessTotal,"success","arrow-trend-up","Excess"),metric("Final balance",net,net>0?"success":net<0?"danger":"neutral",net>0?"arrow-trend-up":net<0?"arrow-trend-down":"equals",net>0?"Positive":net<0?"Negative":"Balanced",true)];
-  summary="Short and excess amounts are separate accounting adjustments tied to each customer and finance company.";
+  summary="Short and excess adjustments follow the selected date range. DD and received totals cover the associated receivables/payables through the report end date, including earlier partial payments.";
  }
  }else if(module==="receivable"||module==="payable"){set(["Date","Party","Due date","Original (₹)","Settled (₹)","Outstanding (₹)","Status","Reference"],book.journals.filter(j=>j.kind===module&&inRange(j)).map(j=>{const o=outstanding(j);return {cells:[j.date,j.party,j.due,fmt(j.amount),fmt(j.amount-o),fmt(o),!o?"Settled":j.due<today()?"Overdue":"Open",j.reference],action:o?"Close / receive":null,record:j,proof:j.proof};}));}
  else if(module==="asset"){set(["Date","Asset","Cost (₹)","Residual (₹)","Life (months)","Depreciation (₹)","Book value (₹)"],book.journals.filter(j=>j.kind==="asset"&&inRange(j)).map(j=>({cells:[j.date,j.party,fmt(j.amount),fmt(j.salvage),j.life,fmt(depreciation(j)),fmt(j.amount-depreciation(j))],action:j.amount-j.salvage-depreciation(j)>0?"Depreciate":null,record:j,proof:j.proof})));}
