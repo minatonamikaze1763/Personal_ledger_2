@@ -19,8 +19,8 @@
     const get = (row, index) => monetaryNumber(row.values[index]);
     let totalDebit = 0, totalCredit = 0;
     if (debit >= 0 || credit >= 0) for (const row of records) {
-      totalDebit += debit >= 0 ? get(row, debit) || 0 : 0;
-      totalCredit += credit >= 0 ? get(row, credit) || 0 : 0;
+      totalDebit += debit >= 0 ? Math.abs(get(row, debit) || 0) : 0;
+      totalCredit += credit >= 0 ? Math.abs(get(row, credit) || 0) : 0;
     } else if (type >= 0 && amount >= 0) for (const row of records) {
       const n = get(row, amount); if (n === null) continue;
       const direction = String(row.values[type] || "").toLowerCase();
