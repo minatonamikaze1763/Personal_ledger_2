@@ -2,7 +2,58 @@
 (function () {
   "use strict";
   const previews = new WeakMap();
-  const PAGE_SIZE = 10;
+  const PAGE_SIZES = [10, 25, 50, 100, "all"];
+  const financialColumn = label => /(?:₹|\bdebit\b|\bcredit\b|\bbalance\b|\bamount\b|\breceived\b|\bshort\b|\bexcess\b|\bsettled\b|\boutstanding\b|\bwithdrawal\b|\bdeposit\b|\bexpenses?\b|\bincome\b|\bprofit\b|\bloss\b|\bnet\b|\bcost\b|\btaxable\b|\bcontribution\b|\breturned\b)/i.test(label);
+  function monetaryNumber(value) {
+    const raw = String(value ?? "").trim().replace(/,/g, "").replace(/₹/g, "").replace(/\s/g, "").replace(/−/g, "-");
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(raw)) return null;
+    const n = Number(raw); return Number.isFinite(n) ? n : null;
+  }
+  function financialTotals(headers, records) {
+    const labels = headers.map(label => String(label || "").replace(/[▲▼⇅]/g, "").trim());
+    const idx = pattern => labels.findIndex(label => pattern.test(label));
+    const debit = idx(/^(?:total\s+)?(?:debit|debits|money out)(?:\s*\(.*\))?$/i);
+    const credit = idx(/^(?:total\s+)?(?:credit|credits|money in)(?:\s*\(.*\))?$/i);
+    const closing = idx(/^(?:final\s+|closing\s+|running\s+)?balance(?:\s*\(.*\))?$|^closing balance$/i);
+    const type = idx(/^type$/i), amount = idx(/^amount(?:\s*\(.*\))?$/i);
+    const get = (row, index) => monetaryNumber(row.values[index]);
+    let totalDebit = 0, totalCredit = 0;
+    if (debit >= 0 || credit >= 0) for (const row of records) {
+      totalDebit += debit >= 0 ? get(row, debit) || 0 : 0;
+      totalCredit += credit >= 0 ? get(row, credit) || 0 : 0;
+    } else if (type >= 0 && amount >= 0) for (const row of records) {
+      const n = get(row, amount); if (n === null) continue;
+      const direction = String(row.values[type] || "").toLowerCase();
+      if (/^(?:income|credit|received|deposit|in)$/.test(direction)) totalCredit += n;
+      if (/^(?:expense|debit|paid|withdrawal|out)$/.test(direction)) totalDebit += n;
+    }
+    const hasMovements = debit >= 0 || credit >= 0 || (type >= 0 && amount >= 0);
+    const money = value => "₹" + value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const result = [];
+    if (hasMovements) {
+      result.push({label:"Total credits",value:money(totalCredit)});
+      result.push({label:"Total debits",value:money(totalDebit)});
+    }
+    if (closing >= 0) {
+      // Running balances must never be summed over rows or pages.
+      const dated = idx(/^date(?:\s*\(.*\))?$|^payment date$|^transaction date$/i);
+      const ordered = records.filter(row => get(row, closing) !== null).slice();
+      if (dated >= 0) ordered.sort((a,b) => String(a.values[dated]).localeCompare(String(b.values[dated])) || a.order - b.order);
+      const last = ordered.at(-1);
+      if (last) result.push({label:"Final closing balance",value:money(get(last,closing))});
+    } else if (hasMovements) {
+      result.push({label:"Net movement",value:money(totalCredit-totalDebit)});
+    }
+    const skip = new Set([debit,credit,closing,type]);
+    if (hasMovements) skip.add(amount);
+    for (let i=0;i<labels.length;i++) {
+      if (skip.has(i) || !financialColumn(labels[i])) continue;
+      const values = records.map(row => get(row,i)).filter(n => n !== null);
+      if (!values.length) continue;
+      result.push({label:"Total "+labels[i].replace(/\s*\(.*\)/,""),value:money(values.reduce((n,v)=>n+v,0))});
+    }
+    return result;
+  }
   let activeMenu = null, owner = null;
   function closeMenu(restoreFocus = false) {
     if (!activeMenu) return;
@@ -150,9 +201,37 @@
     const previous = document.createElement("button"); previous.type = "button"; previous.textContent = "Previous";
     const next = document.createElement("button"); next.type = "button"; next.textContent = "Next";
     const pageLabel = document.createElement("span");
-    controls.append(previous, pageLabel, next); footer.append(status, controls); wrapper.after(footer);
+    const pageSizeLabel = document.createElement("label");
+    pageSizeLabel.className = "preview-page-size";
+    pageSizeLabel.textContent = "Show";
+    const pageSizeSelect = document.createElement("select");
+    pageSizeSelect.setAttribute("aria-label","Entries per page");
+    for(const size of PAGE_SIZES)pageSizeSelect.add(new Option(size==="all"?"All":String(size),String(size)));
+    pageSizeLabel.append(pageSizeSelect,document.createTextNode("entries"));
+    controls.append(pageSizeLabel,previous,pageLabel,next); footer.append(status, controls); wrapper.after(footer);
     table.classList.add("workspace-preview-table");
-    let cache = [], matched = [], page = 1;
+    let cache = [], matched = [], page = 1, pageSize = 10;
+    function updateTotals(){
+      const headerCells=Array.from(table.tHead?.rows[0]?.cells||[]);
+      const labels=headerCells.map(h=>{const copy=h.cloneNode(true);copy.querySelectorAll(".sort-indicator").forEach(e=>e.remove());return copy.textContent.trim();});
+      const records=matched.map(row=>({order:cache.indexOf(row),values:Array.from(row.cells).map(cell=>cell.textContent.trim())}));
+      const totals=financialTotals(labels,records);
+      let foot=table.tFoot, tr=foot?.querySelector('tr[data-vault-totals="true"]');
+      if(!totals.length){tr?.remove();return;}
+      if(!foot)foot=table.createTFoot();
+      if(!tr){tr=foot.insertRow();tr.dataset.vaultTotals="true";tr.className="preview-totals-row";}
+      tr.replaceChildren();
+      const cell=tr.insertCell();cell.colSpan=headerCells.length;
+      const heading=document.createElement("strong");heading.textContent="Totals · "+matched.length+" "+(matched.length===1?"record":"records");
+      const metrics=document.createElement("div");metrics.className="preview-totals-values";
+      totals.forEach(({label,value})=>{
+        const item=document.createElement("span");item.className="preview-total-item";
+        const text=document.createElement("small");text.textContent=label;
+        const bold=document.createElement("strong");bold.textContent=value;
+        item.append(text,bold);metrics.append(item);
+      });
+      cell.append(heading,metrics);
+    }
     let sortIndex = -1, sortDirection = 1;
     let signature = "", indicators = [];
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
@@ -217,10 +296,11 @@
     function render() {
       closeMenu();
       const q = input.value.trim().toLowerCase();
-      const pages = Math.max(1, Math.ceil(matched.length / PAGE_SIZE));
+      const limit = pageSize === "all" ? Math.max(matched.length,1) : pageSize;
+      const pages = Math.max(1, Math.ceil(matched.length / limit));
       page = Math.max(1, Math.min(page, pages));
-      const start = (page - 1) * PAGE_SIZE;
-      const visible = matched.slice(start, start + PAGE_SIZE);
+      const start = (page - 1) * limit;
+      const visible = matched.slice(start, start + limit);
       refreshIds(visible);
       body.replaceChildren(...visible);
       if (!matched.length) {
@@ -229,12 +309,15 @@
         cell.className = "preview-empty";
         cell.textContent = q || filter.value.trim() ? "No matching records." : "No records to display.";
       }
-      status.textContent = matched.length ? `Showing ${start + 1}–${Math.min(start + PAGE_SIZE, matched.length)} of ${matched.length} records` : "0 records";
+      status.textContent = matched.length ? `Showing ${start + 1}–${Math.min(start + limit, matched.length)} of ${matched.length} records` : "0 records";
+      heading.querySelector("span").textContent = (pageSize === "all" ? "All records" : pageSize + " records per page") + " · Totals across filtered records";
+      updateTotals();
       pageLabel.textContent = `Page ${page} of ${pages}`;
       previous.disabled = page === 1; next.disabled = page >= pages;
     }
     previous.addEventListener("click", () => { page--; render(); });
     next.addEventListener("click", () => { page++; render(); });
+    pageSizeSelect.addEventListener("change", () => {pageSize=pageSizeSelect.value==="all"?"all":Number(pageSizeSelect.value);page=1;render();});
     input.addEventListener("input", () => { page = 1; refilter(); render(); });
     const applyFilters = () => { page = 1; refilter(); render(); };
     column.addEventListener("change", applyFilters);
@@ -249,5 +332,5 @@
     render();
     return api;
   }
-  window.VaultPreview = { mount, actionCell, transactionActions, printAction, ledgerActions, details, exportRows(table) { return previews.get(table)?.exportRows(); } };
+  window.VaultPreview = { mount, actionCell, transactionActions, printAction, ledgerActions, details, financialTotals, exportRows(table) { return previews.get(table)?.exportRows(); } };
 })();
