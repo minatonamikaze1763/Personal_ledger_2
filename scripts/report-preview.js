@@ -86,6 +86,18 @@
     return { label: "Print transaction", icon: "fa-print", run: () => VaultReceipt.open(ledger, tx) };
   }
   function transactionActions(ledger, tx) {
+    if(tx?.accountingSource)return [
+      {label:"View accounting posting",icon:"fa-eye",run:()=>details([
+        ["Voucher ID",tx.accountingRef],["Journal ID",tx.accountingJournalId],
+        ["Ledger",ledger],["Date",tx.date],["Branch",tx.branch||"HO"],
+        ["Account",tx.account],["Direction",tx.type==="income"?"Debit to bank/cash (received)":"Credit from bank/cash (paid)"],
+        ["Amount",Number(tx.amount).toFixed(2)],["Description",tx.desc],
+        ["Finance",tx.financeAccount||"—"],["Customer",tx.customerAccount||"—"],
+        ["Bank UTR",tx.utr||"—"],["Recorded by",tx.entryByUser||"—"],
+        ["Source","Accounting journal · read-only projection; no duplicate ledger transaction"]
+      ])},
+      {label:"Open accounting journal",icon:"fa-book",run:()=>location.assign((location.pathname.includes("/Routes/")?"accounting.html":"Routes/accounting.html")+"?module=journal&query="+encodeURIComponent(tx.accountingJournalId))}
+    ];
     return [
       { label: "View details", icon: "fa-eye", run: () => details([
         ["Transaction ID", VaultCloud.transactionId(tx) || "Pending"], ["Ledger", ledger],
