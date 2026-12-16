@@ -139,11 +139,11 @@
   function transactionActions(ledger, tx) {
     if(tx?.accountingSource)return [
       {label:"View accounting posting",icon:"fa-eye",run:()=>details([
-        ["Voucher ID",tx.accountingRef],["Journal ID",tx.accountingJournalId],
-        ["Ledger",ledger],["Date",tx.date],["Branch",tx.branch||"HO"],
+        ["Transaction ID",VaultCloud.transactionId(tx)||"Pending sync"],
+        ["Ledger",ledger],["Date",tx.date],["Branch",window.VaultMasters?.branchLabel(tx.branch)||tx.branch||"HO"],
         ["Account",tx.account],["Direction",tx.type==="income"?"Debit to bank/cash (received)":"Credit from bank/cash (paid)"],
         ["Amount",Number(tx.amount).toFixed(2)],["Description",tx.desc],
-        ["Finance",tx.financeAccount||"—"],["Customer",tx.customerAccount||"—"],
+        ["Finance",tx.financeAccount||"—"],["Customer",(()=>{const c=window.VaultMasters?.linkedCustomers().find(c=>c.id===tx.customerAccount);return c?c.id+" – "+c.name:tx.customerAccount||"—";})()],
         ["Bank UTR",tx.utr||"—"],["Recorded by",tx.entryByUser||"—"],
         ["Source","Accounting journal · read-only projection; no duplicate ledger transaction"]
       ])},
@@ -152,7 +152,7 @@
     return [
       { label: "View details", icon: "fa-eye", run: () => details([
         ["Transaction ID", VaultCloud.transactionId(tx) || "Pending"], ["Ledger", ledger],
-        ["Date", tx.date], ["Account", tx.account], ["Type", tx.type], ["Amount", Number(tx.amount || 0).toFixed(2)],
+        ["Date", tx.date],["Branch",window.VaultMasters?.branchLabel(tx.branch)||tx.branch||"HO"], ["Account", tx.account], ["Type", tx.type], ["Amount", Number(tx.amount || 0).toFixed(2)],
         ["Description", tx.desc], ["UPI transaction ID",tx.upiId||"—"], ["Bank UTR",tx.utr||"—"], ["Custom reference",tx.customReference||"—"], ["Tags",(tx.tags||[]).join(", ")||"—"], ["Entry by user", VaultCloud.entryByUser(tx) || "Pending sync"], ...(tx.transactionType === "linked-transaction" ? [["From", tx.transferredFrom], ["To", tx.transferredTo]] : [])
       ]) },
       ...(tx.attachments||[]).map(proof=>({label:"Download "+proof.kind,icon:"fa-download",run:()=>{const a=document.createElement("a");a.href=proof.data;a.download=proof.name;a.click();}})),
