@@ -95,7 +95,7 @@
     if (!VaultCloud.can("masters")) throw new Error("Masters are read-only for this sub ID.");
     if (!VaultCloud.ready) throw new Error("Sign in before saving account masters.");
     const normalized = validate(groups.filter(g => !isImportedMaster(g.name)));
-    if (groups.some(g => isImportedMaster(g.name) && JSON.stringify(g.accounts) !== JSON.stringify(importedGroups().find(x => x.name === g.name)?.accounts))) throw new Error("Linked VAHAN accounts are read-only.");
+    if (groups.some(g => isImportedMaster(g.name) && JSON.stringify(g.accounts) !== JSON.stringify((importedGroups().find(x => x.name === g.name) || {}).accounts))) throw new Error("Linked VAHAN accounts are read-only.");
     protectExisting(normalized);
     const saved = getSettings();
     saved[KEY] = { value: normalized };
