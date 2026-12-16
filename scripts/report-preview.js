@@ -31,8 +31,8 @@
     const money = value => "₹" + value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const result = [];
     if (hasMovements) {
-      result.push({label:"Total credits",value:money(totalCredit)});
-      result.push({label:"Total debits",value:money(totalDebit)});
+      result.push({label:"Total credits",value:money(totalCredit),columnIndex:credit>=0?credit:null});
+      result.push({label:"Total debits",value:money(totalDebit),columnIndex:debit>=0?debit:null});
     }
     if (closing >= 0) {
       // Running balances must never be summed over rows or pages.
@@ -40,9 +40,9 @@
       const ordered = records.filter(row => get(row, closing) !== null).slice();
       if (dated >= 0) ordered.sort((a,b) => String(a.values[dated]).localeCompare(String(b.values[dated])) || a.order - b.order);
       const last = ordered.at(-1);
-      if (last) result.push({label:"Final closing balance",value:money(get(last,closing))});
+      if (last) result.push({label:"Final closing balance",value:money(get(last,closing)),columnIndex:closing});
     } else if (hasMovements) {
-      result.push({label:"Net movement",value:money(totalCredit-totalDebit)});
+      result.push({label:"Net movement",value:money(totalCredit-totalDebit),columnIndex:amount>=0?amount:null});
     }
     const skip = new Set([debit,credit,closing,type]);
     if (hasMovements) skip.add(amount);
@@ -50,7 +50,7 @@
       if (skip.has(i) || !financialColumn(labels[i])) continue;
       const values = records.map(row => get(row,i)).filter(n => n !== null);
       if (!values.length) continue;
-      result.push({label:"Total "+labels[i].replace(/\s*\(.*\)/,""),value:money(values.reduce((n,v)=>n+v,0))});
+      result.push({label:"Total "+labels[i].replace(/\s*\(.*\)/,""),value:money(values.reduce((n,v)=>n+v,0)),columnIndex:i});
     }
     return result;
   }
@@ -224,16 +224,27 @@
       if(!foot)foot=table.createTFoot();
       if(!tr){tr=foot.insertRow();tr.dataset.vaultTotals="true";tr.className="preview-totals-row";}
       tr.replaceChildren();
-      const cell=tr.insertCell();cell.colSpan=headerCells.length;
-      const heading=document.createElement("strong");heading.textContent="Totals · "+matched.length+" "+(matched.length===1?"record":"records");
-      const metrics=document.createElement("div");metrics.className="preview-totals-values";
-      totals.forEach(({label,value})=>{
-        const item=document.createElement("span");item.className="preview-total-item";
-        const text=document.createElement("small");text.textContent=label;
-        const bold=document.createElement("strong");bold.textContent=value;
-        item.append(text,bold);metrics.append(item);
+      const byColumn=new Map(totals.filter(v=>v.columnIndex!==null&&v.columnIndex!==undefined).map(v=>[v.columnIndex,v]));
+      const extras=totals.filter(v=>v.columnIndex===null||v.columnIndex===undefined);
+      headerCells.forEach((header,index)=>{
+        const cell=tr.insertCell();cell.className="preview-total-cell";
+        if(index===headerCells.length-1&&header.hasAttribute("data-export-ignore")){cell.setAttribute("data-export-ignore","");return;}
+        const value=byColumn.get(index);
+        if(index===0){
+          const label=document.createElement("strong");label.className="preview-total-heading";label.textContent="TOTALS · "+matched.length+" records";
+          cell.append(label);
+          if(extras.length){
+            const wrap=document.createElement("div");wrap.className="preview-total-tags";
+            extras.forEach(item=>{const chip=document.createElement("span");chip.className="preview-total-tag";chip.textContent=item.label+": "+item.value;wrap.append(chip);});
+            cell.append(wrap);
+          }
+        }
+        if(value){
+          const number=document.createElement("strong");number.className="preview-total-number";number.textContent=value.value;
+          number.title=value.label;cell.append(number);
+        }
+        if(!cell.childNodes.length)cell.textContent="—";
       });
-      cell.append(heading,metrics);
     }
     let sortIndex = -1, sortDirection = 1;
     let signature = "", indicators = [];
@@ -335,5 +346,8 @@
     render();
     return api;
   }
-  window.VaultPreview = { mount, actionCell, transactionActions, printAction, ledgerActions, details, financialTotals, exportRows(table) { return previews.get(table)?.exportRows(); } };
+  window.VaultPreview = { mount, actionCell, transactionActions, printAction, ledgerActions, details, financialTotals,
+    exportRows(table) { return previews.get(table)?.exportRows(); },
+    footerRows(table){return Array.from(table?.tFoot?.rows||[]);}
+  };
 })();
