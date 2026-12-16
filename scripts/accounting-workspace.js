@@ -157,6 +157,43 @@ function render(requestId){
  rows=filterRows(rows);renderSummary(summary,summaryMetrics,rows.length);draw();
  $("legacyNote").textContent=legacyMessage();
 }
+// The server remains authoritative; this mirrors its due-deletion restrictions
+// for reports rendered immediately from the authenticated workspace snapshot.
+function canDeleteDue(row){
+ const j=row.record;
+ if(!VaultCloud.can("accounting")||!VaultCloud.can("deleteTransactions"))return false;
+ if(row.action!=="Close / receive"||!j||!["receivable","payable"].includes(j.kind)||typeof j.id!=="string"||!j.id||row.canDelete===false)return false;
+ if(j.vahanOrigin===true)return false;
+ if((book.closedPeriods||[]).some(p=>p.closedAt&&j.date>=p.from&&j.date<=p.to))return false;
+ if(book.journals.some(x=>x.link===j.id||(x.kind==="reversal"&&x.reversalOf===j.id)))return false;
+ return true;
+}
+async function deleteDue(row){
+ if(busy||!canDeleteDue(row))return;
+ busy=true;
+ const moduleControl=$("module"), wasDisabled=moduleControl.disabled;
+ let loading=false, committed=false, failure=null;
+ try{
+  const j=row.record;
+  const approved=await VaultDialog.confirm({
+   title:"Delete "+j.kind+"?",
+   message:"Permanently delete this open "+j.kind+" and its accounting voucher? This cannot be undone.",
+   detail:(j.party||"")+" · ₹"+fmt(j.amount)+(j.reference?" · "+j.reference:""),
+   confirmLabel:"Delete permanently",variant:"danger",icon:"fa-trash"
+  });
+  if(!approved)return;
+  cancelReportRequest();moduleControl.disabled=true;reportLoading(true);loading=true;
+  await VaultCloud.deleteJournal(j.id);
+  committed=true;
+  // The deletion endpoint supplies the committed workspace; read it without another network request.
+  auditLoaded=false;read();refreshSelectors();render();
+ }catch(error){failure=error;}
+ finally{
+  if(loading){moduleControl.disabled=wasDisabled;reportLoading(false);}
+  busy=false;
+ }
+ if(failure)await VaultDialog.notice({title:committed?"Deletion completed; refresh needed":"Deletion failed",message:failure.message});
+}
 function draw(){$("results").tHead.innerHTML="<tr><th>Sl.No</th>"+headers.map(h=>"<th>"+esc(h)+"</th>").join("")+"<th data-export-ignore>Actions</th></tr>";const preview=VaultPreview.mount($("results"),{search:false});const body=$("results").tBodies[0];body.innerHTML="";rows.forEach((r,i)=>{const tr=document.createElement("tr");tr.innerHTML="<td data-preview-number>"+(i+1)+"</td>"+r.cells.map(c=>"<td>"+esc(c)+"</td>").join("")+"<td class=\"actions\"></td>";headers.forEach((heading,index)=>{
  const value=Number(String(r.cells[index]??"").replaceAll(",",""));
  const td=tr.cells[index+1];
@@ -165,6 +202,7 @@ function draw(){$("results").tHead.innerHTML="<tr><th>Sl.No</th>"+headers.map(h=
  if(heading==="Status"&&["Overdue","Pending"].includes(String(r.cells[index])))td.classList.add("accounting-negative");
  if(heading==="Status"&&["Settled","Closed"].includes(String(r.cells[index])))td.classList.add("accounting-positive");
 });const cell=tr.lastElementChild;if(r.auditEvent){const b=document.createElement("button");b.className="report-btn";b.textContent="View history";b.onclick=()=>VaultCloud.showAuditEvents([r.auditEvent],r.auditEvent.transactionId);cell.append(b);}if(r.action&&VaultCloud.can("accounting")){const b=document.createElement("button");b.className="report-btn";b.textContent=r.action;b.onclick=()=>r.action==="Reverse voucher"?reverseVoucher(r.record):r.action==="Close / receive"?openClosing(r.record):open(r.action==="Return funds"?"funds-return":"depreciation",r.record);cell.append(b);}if(r.navigate){const b=document.createElement("button");b.className="report-btn";b.textContent="Open register";b.onclick=()=>{$("module").value=r.navigate;render();};cell.append(b);}if(r.request){const b=document.createElement("button");b.className="report-btn";b.textContent="View voucher";b.onclick=()=>VaultDialog.notice({title:"Submitted voucher",message:r.request.journal.lines.map(l=>l.group+" · "+l.name+" — Dr "+fmt(l.debit)+" / Cr "+fmt(l.credit)).join("\n")});cell.append(b);if(r.request.status==="Pending"&&VaultCloud.can("accounting"))for(const action of ["approve","reject"]){const btn=document.createElement("button");btn.className="report-btn";btn.textContent=action==="approve"?"Approve":"Reject";btn.onclick=()=>review(action,r.request.id);cell.append(btn);}}
+ if(canDeleteDue(r)){const b=document.createElement("button");b.type="button";b.className="report-btn delete-btn";b.textContent="Delete";b.onclick=()=>deleteDue(r);cell.append(b);}
  if(r.schedule&&VaultCloud.can("accounting")){const b=document.createElement("button");b.className="report-btn";b.textContent=r.schedule.active?"Pause":"Resume";b.onclick=()=>review(r.schedule.active?"pause":"resume",r.schedule.id);cell.append(b);}
  for(const proof of r.attachments||[]){const b=document.createElement("button");b.className="report-btn";b.textContent=proof.kind;b.onclick=()=>{const a=document.createElement("a");a.href=proof.data;a.download=proof.name;a.click();};cell.append(b);}
  if(r.proof){const b=document.createElement("button");b.className="report-btn";b.textContent="Download proof";b.onclick=()=>{const a=document.createElement("a");a.href=r.proof.data;a.download=r.proof.name;a.click();};cell.append(b);}body.append(tr);});preview.capture();}
