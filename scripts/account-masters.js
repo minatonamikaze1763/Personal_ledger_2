@@ -3,20 +3,28 @@
   "use strict";
   const KEY = "accountMasters";
   const MAX_GROUPS = 50, MAX_ACCOUNTS = 500, MAX_NAME = 100;
-  let vahan = { connected: false, customers: [], finance: [] };
+  let vahan = { connected: false, customers: [], finance: [], branches: [] };
   const importedGroups = () => vahan.connected ? [
     { name: "Customers", accounts: vahan.customers.map(c => c.id + " - " + c.name) },
-    { name: "Finance", accounts: vahan.finance.slice() }
+    { name: "Finance", accounts: vahan.finance.slice() },
+    { name: "Branches", accounts: vahan.branches.map(b => b.name + " · " + b.id.slice(-6).toUpperCase()) }
   ] : [];
-  function isImportedMaster(name) { return ["customers", "finance"].includes(key(name)); }
+  function isImportedMaster(name) { return ["customers", "finance", "branches"].includes(key(name)); }
   function isImportedAccount(name) { return importedGroups().some(g => g.accounts.some(a => key(a) === key(name))); }
   function imported() { return importedGroups(); }
   function linkedCustomers() { return vahan.connected ? vahan.customers.slice() : []; }
+  function linkedBranches() { return vahan.connected ? vahan.branches.slice() : []; }
+  function linkedBranchCentres() {
+    const branches = linkedBranches(), counts = new Map();
+    branches.forEach(b => counts.set(key(b.name), (counts.get(key(b.name)) || 0) + 1));
+    return branches.map(b => ({ value: "VAHAN:" + b.id, label: b.name + (counts.get(key(b.name)) > 1 ? " · " + b.id.slice(-6).toUpperCase() : " (VAHAN branch)") }));
+  }
   async function refreshVahan() {
     try {
       vahan = await VaultCloud.vahanWorkspace();
       if (!Array.isArray(vahan.customers)) vahan.customers = [];
       if (!Array.isArray(vahan.finance)) vahan.finance = [];
+      vahan.branches = Array.isArray(vahan.branches) ? vahan.branches.filter(b => b && typeof b.id === "string" && /^[a-f\\d]{24}$/i.test(b.id) && typeof b.name === "string" && b.name.trim()).map(b => ({ id: b.id, name: b.name.trim().slice(0, 80) })) : [];
       document.dispatchEvent(new CustomEvent("vault-vahan-refreshed"));
     } catch (e) { console.warn("VAHAN master synchronization unavailable:", e.message); }
     return importedGroups();
@@ -44,7 +52,7 @@
     { name: "Assets", accounts: ["Bank", "Cash", "Mutual Funds", "Accounts Receivable", "Fixed Assets", "Investments", "Prepaid Expenses", "Inventory", "Savings", "Office"] },
     { name: "Liabilities", accounts: ["Accounts Payable", "Credit Card", "Loans", "Taxes Payable", "Funds Held on Behalf of Others"] },
     { name: "Equity", accounts: ["Capital", "Owner’s Equity", "Retained Earnings"] },
-    { name: "Income", accounts: ["Bonus", "Business Income", "Commission", "Interest", "Other Income", "Salary", "Incentive"] },
+    { name: "Income", accounts: ["Bonus", "Business Income", "Vehicle Sales", "Commission", "Interest", "Other Income", "Salary", "Incentive"] },
     { name: "Expenses", accounts: ["Bills", "Education", "Entertainment", "Food", "Healthcare", "Insurance", "Miscellaneous", "Rent", "Shopping", "Subscriptions", "Taxes", "Travel", "Utilities", "Business Partners", "Refunds", "Repairs & Maintenance", "Fuel", "Telecom", "Service Charges", "Family Support", "Vehicle", "Cash Reimbursement", "Household", "Bank Charges", "Attendence", "Exchange", "Leave", "Sunday or Extra duty", "Half-day", "Balance Diff", "Rapido", "Orders"] }
   ];
   const key = value => String(value ?? "").trim().toLocaleLowerCase("en-IN");
@@ -65,6 +73,12 @@
     return value.trim();
   };
   function defaults() { return defaultGroups.map(group => ({ name: group.name, accounts: [...group.accounts] })); }
+  function withVehicleSales(groups) {
+    if (groups.some(g => g.accounts.some(account => key(account) === "vehicle sales"))) return groups;
+    const income = groups.find(g => key(g.name) === "income");
+    if (!income || groups.reduce((n, g) => n + g.accounts.length, 0) >= MAX_ACCOUNTS) return groups;
+    return groups.map(g => g === income ? { ...g, accounts: [...g.accounts, "Vehicle Sales"] } : g);
+  }
   function validate(groups) {
     if (!Array.isArray(groups) || groups.length < 1 || groups.length > MAX_GROUPS) throw new Error("Account masters must contain between 1 and 50 groups.");
     const seenGroups = new Set(), seenAccounts = new Set();
@@ -95,7 +109,7 @@
     if (!VaultCloud.ready) throw new Error("Sign in before accessing account masters.");
     const saved = getSettings();
     const stored = Object.hasOwn(saved, KEY) ? validate(saved[KEY]?.value) : defaults();
-    return [...stored.filter(g => !["customers","finance"].includes(key(g.name))), ...importedGroups()];
+    return [...withVehicleSales(stored.filter(g => !isImportedMaster(g.name))), ...importedGroups()];
   }
   async function save(groups) {
     if (!VaultCloud.can("masters")) throw new Error("Masters are read-only for this sub ID.");
@@ -168,7 +182,7 @@
     select.append(prompt);
     let hasHistorical = false;
     groups.forEach(group => {
-      if (!group.accounts.length) return;
+      if (key(group.name) === "branches" || !group.accounts.length) return;
       const optgroup = document.createElement("optgroup");
       optgroup.label = group.name;
       group.accounts.slice().sort((a, b) => a.localeCompare(b, "en-IN")).forEach(account => {
@@ -202,5 +216,5 @@
     });
     return counts;
   }
-  window.VaultMasters = { refreshVahan, imported, linkedCustomers, isImportedMaster, isImportedAccount, filterOptions, read, save, defaults, validate, addMaster, addAccount, removeMaster, removeAccount, renameAccount, saveRenamedAccount, isActive, isSystem, isSystemGenerated, isSystemMaster, populate, usage, key };
+  window.VaultMasters = { refreshVahan, imported, linkedCustomers, linkedBranches, linkedBranchCentres, isImportedMaster, isImportedAccount, filterOptions, read, save, defaults, validate, addMaster, addAccount, removeMaster, removeAccount, renameAccount, saveRenamedAccount, isActive, isSystem, isSystemGenerated, isSystemMaster, populate, usage, key };
 })();
