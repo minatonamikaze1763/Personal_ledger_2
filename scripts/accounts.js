@@ -8,7 +8,7 @@ document.addEventListener("vault-ready", () => {
   // 🔹 Get ledgers list
   let ledgers = JSON.parse(VaultCloud.storage.getItem("ledgers") || "[]");
   
-  const cached = new Map(ledgers.map(name => [name, JSON.parse(VaultCloud.storage.getItem(name) || "[]")]));
+  const cached = VaultLedgerView.all(VaultCloud.storage);
   // 🔹 Collect all accounts across ledgers
   function getAllAccounts() {
     let accountsSet = new Set();
@@ -76,6 +76,7 @@ document.addEventListener("vault-ready", () => {
             <td>${VaultCloud.escape(ledgerName)}</td>
             <td>${VaultCloud.escape(tx.account || "-")}</td>
             <td>${VaultCloud.escape(tx.date || "-")}</td>
+            <td>${VaultCloud.escape(window.VaultMasters?.branchLabel(tx.branch)||tx.branch||"HO")}</td>
             <td>${VaultCloud.escape(tx.type || "-")}</td>
             <td>${(parseFloat(tx.amount) || 0).toFixed(2)}</td>
             <td>${VaultCloud.escape(tx.desc || "")}</td>
