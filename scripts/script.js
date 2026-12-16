@@ -1,7 +1,23 @@
 let lastState = null, redoState = null, transactions = [];
 let ledger = [];
 // Reporting-only projection. Edits and saves always use the original ledger array.
-function ledgerProjection(){return currentLedgerKey ? VaultLedgerView.merge(currentLedgerKey,ledger,VaultCloud.storage.getItem("vaultSettings")) : [];}
+let ledgerProjectionCache = null;
+let ledgerProjectionCacheKey = null;
+function ledgerProjection(){
+  const settings = VaultCloud.storage.getItem("vaultSettings");
+  const cacheKey = currentLedgerKey + "|" + settings + "|" + ledger.length + "|" + (ledger[ledger.length-1]?.id || "");
+  if (ledgerProjectionCache && ledgerProjectionCacheKey === cacheKey) {
+    return ledgerProjectionCache;
+  }
+  const result = currentLedgerKey ? VaultLedgerView.merge(currentLedgerKey, ledger, settings) : [];
+  ledgerProjectionCache = result;
+  ledgerProjectionCacheKey = cacheKey;
+  return result;
+}
+function invalidateLedgerProjectionCache() {
+  ledgerProjectionCache = null;
+  ledgerProjectionCacheKey = null;
+}
 let editingId = null; // replace editingIndex
 let currentLedgerKey = "";
 let isUsingFilter = false;
@@ -410,10 +426,12 @@ document.getElementById("entryForm").addEventListener("submit", async function(e
       }
     }
     editingId = null;
+    invalidateLedgerProjectionCache();
   } else {
     const id = await generateTransactionId(date, description, amount);
     const entry = { id, date, desc: description, account, amount, type, ...meta, createdAt: new Date().toISOString() };
     ledger.push(entry);
+    invalidateLedgerProjectionCache();
   }
   document.getElementById("type").disabled = false
   saveToLocalStorage();
@@ -488,6 +506,7 @@ function linkedModify(id, entry, action) {
   } else if (currentLedgerKey === entry.transferredTo) {
     ledger = toLedger;
   }
+  invalidateLedgerProjectionCache();
 }
 
 function formatDateForInput(dateString) {
@@ -498,14 +517,20 @@ function formatDateForInput(dateString) {
 
 function editEntry(id) {
   if (!VaultCloud.can("editTransactions")) return;
-  // Find entry in ledger by ID
-  const entry = ledger.find(tx => tx.id === id);
+  // Find entry in ledger or projected accounting entries
+  const projected = ledgerProjection();
+  const entry = projected.find(tx => tx.id === id) || ledger.find(tx => tx.id === id);
   if (!entry) {
     console.error("Entry not found for ID:", id);
     return;
   }
+  // Accounting journal entries are read-only in home ledger
+  if (entry.accountingSource) {
+    VaultDialog.notice({ title: "Edit not available", message: "Accounting journal entries cannot be edited from the home ledger. Use the Accounting workspace to modify journal vouchers." });
+    return;
+  }
   clearFilters();
-  
+
   // Fill form with entry values
   const branchSelect=document.getElementById("txnBranch");if(![...branchSelect.options].some(o=>o.value===(entry.branch||"HO")))branchSelect.add(new Option(VaultMasters.branchLabel(entry.branch),entry.branch));branchSelect.value=entry.branch||"HO";
   document.getElementById("date").value = entry.date;
@@ -513,7 +538,7 @@ function editEntry(id) {
   buildAccountSelector(entry.account);
   document.getElementById("amount").value = entry.amount;
   document.getElementById("type").value = entry.type.toLowerCase();
-  
+
   for(const [id,value] of [["txn-upi",entry.upiId],["txn-utr",entry.utr],["txn-ref",entry.customReference],["txn-tags",(entry.tags||[]).join(", ")]])document.getElementById(id).value=value||"";
   VaultAttachments.prepareHome(entry.attachments||[]);
   document.getElementById("txn-reference-panel").open=Boolean(entry.attachments?.length||entry.upiId||entry.utr||entry.customReference||entry.tags?.length);
@@ -522,7 +547,7 @@ function editEntry(id) {
   updateEntryFormAccess();
   document.getElementById("type").disabled = Boolean(entry.transactionType);
   focusInput();
-  
+
   // Save state
   saveToLocalStorage();
   saveLastState();
@@ -533,7 +558,9 @@ function editEntry(id) {
 
 async function deleteEntry(id, desc) {
   if (!VaultCloud.can("deleteTransactions")) return;
-  const entry = ledger.find(tx => tx.id === id);
+  // Search in both ledger and projected accounting entries
+  const projected = ledgerProjection();
+  const entry = projected.find(tx => tx.id === id) || ledger.find(tx => tx.id === id);
   if (!entry) return;
   const transactionId = VaultCloud.transactionId(entry);
   if (!await VaultDialog.confirm({
@@ -745,6 +772,7 @@ function historySnapshot() {
 function restoreHistory(snapshot) {
   for (const [name, data] of snapshot) VaultCloud.storage.setItem(name, data);
   ledger = JSON.parse(VaultCloud.storage.getItem(currentLedgerKey) || "[]");
+  invalidateLedgerProjectionCache();
   renderTable();
   applyFilters();
 }
@@ -995,13 +1023,14 @@ document.getElementById("ledgerSelect").addEventListener("change", function(e) {
   const selected = e.target.value;
   if (!selected) return;
   if (editingId !== null) clearEntry();
-  
+
   const data = JSON.parse(VaultCloud.storage.getItem(selected) || "[]");
   currentLedgerKey = selected;
   VaultCloud.storage.setItem("currentLedgerKey", currentLedgerKey);
   ledger = data;
   lastState = redoState = null;
-  
+  invalidateLedgerProjectionCache();
+
   renderTable();
   applyFilters();
   renderCharts(ledgerProjection());
@@ -1343,9 +1372,10 @@ document.addEventListener("vault-ready", async function() {
     }
   } catch { reportTarget = null; }
   ledger = JSON.parse(VaultCloud.storage.getItem(currentLedgerKey) || "[]");
-  
+  invalidateLedgerProjectionCache();
+
   document.getElementById("exportLedgerTransactions").addEventListener("click", () => VaultCloud.exportTransactions(document.getElementById("ledgerTransactionTable"), currentLedgerKey + "-transactions"));
-  
+
   setToday();
   setDeafults()
   updateLedgerSelect();
@@ -1362,7 +1392,9 @@ document.addEventListener("vault-ready", async function() {
   buildFilterAccounts()
   handleDateRangeChange()
   if (reportTarget?.id) {
-    const targetEntry = ledger.find(tx => tx.id === reportTarget.id);
+    // Check both ledger and projected accounting entries
+    const projected = ledgerProjection();
+    const targetEntry = projected.find(tx => tx.id === reportTarget.id) || ledger.find(tx => tx.id === reportTarget.id);
     if (!targetEntry) void VaultDialog.notice({ title: "Transaction unavailable", message: "This transaction no longer exists in the selected ledger." });
     else if (reportTarget.action === "delete") deleteEntry(targetEntry.id, targetEntry.desc);
     else editEntry(targetEntry.id);

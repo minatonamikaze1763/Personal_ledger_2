@@ -147,7 +147,9 @@
         ["Bank UTR",tx.utr||"—"],["Recorded by",tx.entryByUser||"—"],
         ["Source","Accounting journal · read-only projection; no duplicate ledger transaction"]
       ])},
-      {label:"Open accounting journal",icon:"fa-book",run:()=>location.assign((location.pathname.includes("/Routes/")?"accounting.html":"Routes/accounting.html")+"?module=journal&query="+encodeURIComponent(tx.accountingJournalId))}
+      {label:"Open accounting journal",icon:"fa-book",run:()=>location.assign((location.pathname.includes("/Routes/")?"accounting.html":"Routes/accounting.html")+"?module=journal&query="+encodeURIComponent(tx.accountingJournalId))},
+      ...(VaultCloud.can("editTransactions") ? [{ label: "Edit transaction", icon: "fa-pen", run: () => openLedger(ledger, tx.accountingJournalId, "edit") }] : []),
+      ...(VaultCloud.can("deleteTransactions") ? [{ label: "Delete transaction", icon: "fa-trash", danger: true, run: () => openLedger(ledger, tx.accountingJournalId, "delete") }] : [])
     ];
     return [
       { label: "View details", icon: "fa-eye", run: () => details([

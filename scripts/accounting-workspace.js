@@ -5,6 +5,16 @@ let balanceExportSummary=[];
 let workflow={requests:[],schedules:[]},audit=[],book,legacy,data,masters,rows=[],headers=[],page=0,kind,selected=null,busy=false;
 const reportCache=new Map();let workflowLoaded=false,auditLoaded=false;
 const invalidateReports=()=>reportCache.clear();
+// Request lifecycle management for FIX 7
+let currentRequestId = 0;
+let currentAbortController = null;
+const startRequest = () => {
+  currentRequestId++;
+  currentAbortController?.abort();
+  currentAbortController = new AbortController();
+  return { requestId: currentRequestId, signal: currentAbortController.signal };
+};
+const checkRequest = (requestId) => requestId === currentRequestId;
 const metric=(label,amount,tone,icon,status,signed=false)=>({label,amount,tone,icon,status,signed});
 const difference=(label,n,trial=false)=>metric(label,n,n===0?"success":"warning",n===0?"circle-check":"triangle-exclamation",n===0?"Balanced · Equal":trial?(n>0?"Debit exceeds credit":"Credit exceeds debit"):"Out of balance",true);
 const profitMetric=n=>metric("Net profit / loss",n,n>0?"success":n<0?"danger":"neutral",n>0?"arrow-trend-up":n<0?"arrow-trend-down":"equals",n>0?"Profit · Positive":n<0?"Loss · Negative":"Break-even",true);
@@ -65,8 +75,8 @@ function filters(){const y=$("fy").value;return {from:$("from").value||(y?y+"-04
 function render(){
  const {from,to,centre}=filters(), inRange=j=>(!from||j.date>=from)&&(!to||j.date<=to)&&(!centre||j.centre===centre);
  const module=$("module").value; $("results").classList.toggle("audit-table",module==="audit"); $("outstandingCards").hidden=module!=="outstanding"; const label=$("module").selectedOptions[0].textContent;$("heading").textContent=label;
- const cacheKey=JSON.stringify([module,from,to,centre]);
  const query=$("query").value.trim().toLowerCase();
+ const cacheKey=JSON.stringify([module,from,to,centre,query]);
  const filterRows=entries=>query?entries.filter(r=>r.cells.some(c=>String(c).toLowerCase().includes(query))):entries.slice();
  const legacyMessage=()=>legacy?
   "Historical entries are projected from existing classifications; "+legacy.unclassified+" unclassified entries use a historical equity clearing account. Review opening balances and transfer clearing before relying on financial statements. Bank and cash postings from accounting vouchers also appear in ledger reporting as read-only projections.":
@@ -380,14 +390,17 @@ async function reverseVoucher(j){if(!VaultCloud.can("accounting"))return;if(!awa
 async function review(action,id){if(!VaultCloud.can("accounting"))return;if(!await VaultDialog.confirm({title:action==="run"?"Generate due requests?":action+" entry?",message:"This updates the server-managed workflow.",confirmLabel:"Continue"}))return;try{workflow=await VaultCloud.workflowAction({action,id});read();workflowLoaded=true;render();}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}}
 async function loadSelectedModule(force=false){
  const module=$("module").value;
- if(["approvals","recurring"].includes(module)&&(!workflowLoaded||force)){
-  try{workflow=await VaultCloud.workflow();workflowLoaded=true;}
-  catch(e){workflowLoaded=false;await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}
- }
- if(module==="audit"&&(!auditLoaded||force)){
-  try{audit=(await VaultCloud.audit()).events||[];auditLoaded=true;}
-  catch(e){auditLoaded=false;await VaultDialog.notice({title:"Audit unavailable",message:e.message});}
- }
+ reportLoading(true);
+ try{
+  if(["approvals","recurring"].includes(module)&&(!workflowLoaded||force)){
+   try{workflow=await VaultCloud.workflow();workflowLoaded=true;}
+   catch(e){workflowLoaded=false;await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}
+  }
+  if(module==="audit"&&(!auditLoaded||force)){
+   try{audit=(await VaultCloud.audit()).events||[];auditLoaded=true;}
+   catch(e){auditLoaded=false;await VaultDialog.notice({title:"Audit unavailable",message:e.message});}
+  }
+ }finally{reportLoading(false);}
 }
 async function refreshSelectedModule(){
  if(busy)return;
@@ -395,8 +408,10 @@ async function refreshSelectedModule(){
  try{
   const module=$("module").value;
   if(["approvals","recurring","audit"].includes(module)){
-   await VaultCloud.refreshState();
-   await VaultMasters.refreshVahan();
+   // Use /report endpoint instead of full state refresh for better performance
+   await fetchReportModule(module,true);
+   // Only refresh VAHAN if not cached
+   await VaultMasters.refreshVahan(false);
    read();workflowLoaded=false;auditLoaded=false;
    await loadSelectedModule(true);refreshSelectors();render();
   }else{
@@ -416,35 +431,56 @@ async function fetchReportModule(module, force=false){
    renderSummary(cached.summary,cached.summaryMetrics,rows.length);
    draw();return;
  }
+ const { requestId, signal } = startRequest();
  reportLoading(true);
  try{
-   const result=await VaultCloud.fetchReport(module,{from,to,centre,query});
+   const result=await VaultCloud.fetchReport(module,{from,to,centre,query}, { signal });
+   if (!checkRequest(requestId)) return; // Request superseded
    headers=result.headers;rows=result.rows;balanceExportSummary=result.balanceExportSummary;
    $("outstandingCards").innerHTML=result.outstandingHTML||"";
    renderSummary(result.summary,result.summaryMetrics,rows.length);
    reportCache.set(cacheKey,{headers:headers.slice(),rows:rows.slice(),summary:result.summary,summaryMetrics:result.summaryMetrics,balanceExportSummary,outstandingHTML:result.outstandingHTML});
    draw();
- }catch(e){await VaultDialog.notice({title:"Report unavailable",message:e.message});}
+ }catch(e){
+   if (e.name === "AbortError" || !checkRequest(requestId)) return; // Ignore aborted/superseded
+   await VaultDialog.notice({title:"Report unavailable",message:e.message});
+ }
  finally{reportLoading(false);}
 }
 async function init(){
- await VaultMasters.refreshVahan();read();
- const requested=new URLSearchParams(location.search).get("module");
- if(requested&&[...$("module").options].some(o=>o.value===requested))$("module").value=requested;
- const lookup=new URLSearchParams(location.search).get("query");if(lookup)$("query").value=lookup.slice(0,100);
- $("closeFinance").onclick=()=>openClosing();
- $("closingCustomer").addEventListener("change",()=>closingCustomerChanged());
- $("closingFinance").addEventListener("change",()=>closingFinanceChanged());
- $("closingDue").addEventListener("change",closingPreview);
- $("closingFinalize").addEventListener("change",closingPreview);
- $("addClosingAllocation").onclick=addClosingAllocation;
- $("cancelClosing").onclick=()=>$("closingDialog").close();
- $("closingForm").onsubmit=saveClosing;$("runRecurring").onclick=()=>review("run");
- refreshSelectors();await loadSelectedModule();render();reportLoading(false);
+ reportLoading(true);
+ try{
+  read(); // Load local state first, no VAHAN sync
+  const requested=new URLSearchParams(location.search).get("module");
+  if(requested&&[...$("module").options].some(o=>o.value===requested))$("module").value=requested;
+  const lookup=new URLSearchParams(location.search).get("query");if(lookup)$("query").value=lookup.slice(0,100);
+  $("closeFinance").onclick=()=>openClosing();
+  $("closingCustomer").addEventListener("change",()=>closingCustomerChanged());
+  $("closingFinance").addEventListener("change",()=>closingFinanceChanged());
+  $("closingDue").addEventListener("change",closingPreview);
+  $("closingFinalize").addEventListener("change",closingPreview);
+  $("addClosingAllocation").onclick=addClosingAllocation;
+  $("cancelClosing").onclick=()=>$("closingDialog").close();
+  $("closingForm").onsubmit=saveClosing;$("runRecurring").onclick=()=>review("run");
+  refreshSelectors();await loadSelectedModule();render();
+  // Defer VAHAN sync until after initial render (FIX 3)
+  VaultMasters.refreshVahan(false).catch(()=>{});
+ }finally{reportLoading(false);}
  $("datePreset").onchange=()=>{if($("datePreset").value==="custom")return;const [from,to]=dateRange($("datePreset").value);$("from").value=from;$("to").value=to;$("fy").value="";const module=$("module").value;if(["approvals","recurring","audit"].includes(module))render();else fetchReportModule(module,true);};
  for(const field of ["from","to","fy"])$(field).onchange=()=>{$("datePreset").value="custom";if(field==="fy"){$("from").value="";$("to").value="";}const module=$("module").value;if(["approvals","recurring","audit"].includes(module))render();else fetchReportModule(module,true);};
 $("generate").onclick=render;$("refresh").onclick=refreshSelectedModule;
-$("module").onchange=async()=>{const module=$("module").value;reportLoading(true);try{if(["approvals","recurring","audit"].includes(module)){await loadSelectedModule();render();}else{await fetchReportModule(module,true);}}finally{reportLoading(false);}};$("query").oninput=()=>{const module=$("module").value;if(["approvals","recurring","audit"].includes(module))render();else fetchReportModule(module,true);};$("add").onclick=()=>open($("module").value);$("cancel").onclick=()=>$("entryDialog").close();$("entryForm").onsubmit=save;$("export").onclick=async()=>{if(await VaultCloud.flush())exportCSV();}};
+$("module").onchange=async()=>{const module=$("module").value;reportLoading(true);try{if(["approvals","recurring","audit"].includes(module)){await loadSelectedModule();render();}else{await fetchReportModule(module,true);}}finally{reportLoading(false);}};
+ // Debounced search handler (FIX 5)
+ let queryDebounceTimer = null;
+ $("query").oninput=()=>{
+   clearTimeout(queryDebounceTimer);
+   queryDebounceTimer = setTimeout(() => {
+     const module=$("module").value;
+     if(["approvals","recurring","audit"].includes(module)) render();
+     else fetchReportModule(module,true);
+   }, 250);
+ };
+ $("add").onclick=()=>open($("module").value);$("cancel").onclick=()=>$("entryDialog").close();$("entryForm").onsubmit=save;$("export").onclick=async()=>{if(await VaultCloud.flush())exportCSV();}};
 const start=()=>init().catch(error=>{reportLoading(false);$("summary").textContent="Unable to load reports: "+error.message;});
 if(VaultCloud.ready)start();else document.addEventListener("vault-ready",start,{once:true});
 })();

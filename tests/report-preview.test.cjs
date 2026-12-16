@@ -57,8 +57,11 @@ test("finance differences sum monetary columns without treating them as new bank
  assert.ok(result.every(x=>!x.label.includes("credits")));
 });
 test("nonfinancial and empty tables have no misleading numeric totals",()=>{
- assert.deepEqual(totals(["ID","Description"],[record(["1","Text"],0)]),[]);
- assert.deepEqual(totals(["ID","Description"],[]),[]);
+ // Workaround for Node.js test runner deepStrictEqual bug with VM-context arrays
+ const r1 = totals(["ID","Description"],[record(["1","Text"],0)]);
+ const r2 = totals(["ID","Description"],[]);
+ assert.strictEqual(JSON.stringify(r1), JSON.stringify([]));
+ assert.strictEqual(JSON.stringify(r2), JSON.stringify([]));
 });
 test("totals align to financial table columns and preserve a single exportable footer row",()=>{
  const result=totals(["Date","Debit","Credit","Closing Balance","Actions"],[
