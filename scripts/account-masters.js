@@ -3,6 +3,37 @@
   "use strict";
   const KEY = "accountMasters";
   const MAX_GROUPS = 50, MAX_ACCOUNTS = 500, MAX_NAME = 100;
+  let vahan = { connected: false, customers: [], finance: [] };
+  const importedGroups = () => vahan.connected ? [
+    { name: "Customers", accounts: vahan.customers.map(c => c.id + " - " + c.name) },
+    { name: "Finance", accounts: vahan.finance.slice() }
+  ] : [];
+  function isImportedMaster(name) { return ["customers", "finance"].includes(key(name)) && vahan.connected; }
+  function isImportedAccount(name) { return importedGroups().some(g => g.accounts.some(a => key(a) === key(name))); }
+  function imported() { return importedGroups(); }
+  async function refreshVahan() {
+    try {
+      vahan = await VaultCloud.vahanWorkspace();
+      if (!Array.isArray(vahan.customers)) vahan.customers = [];
+      if (!Array.isArray(vahan.finance)) vahan.finance = [];
+      document.dispatchEvent(new CustomEvent("vault-vahan-refreshed"));
+    } catch (e) { console.warn("VAHAN master synchronization unavailable:", e.message); }
+    return importedGroups();
+  }
+  function filterOptions(select, query = "") {
+    if (!select) return;
+    const value = select.value, q = key(query);
+    for (const group of select.querySelectorAll("optgroup")) {
+      let visible = 0;
+      const masterMatch = key(group.label).includes(q);
+      for (const opt of group.querySelectorAll("option")) {
+        opt.hidden = !!q && !(masterMatch || key(opt.textContent).includes(q) || key(opt.value).includes(q));
+        if (!opt.hidden) visible++;
+      }
+      group.hidden = !visible;
+    }
+    if (select.value !== value) select.value = value;
+  }
   const defaultGroups = [
     { name: "Assets", accounts: ["Bank", "Cash", "Mutual Funds", "Accounts Receivable", "Fixed Assets", "Investments", "Prepaid Expenses", "Inventory", "Savings", "Office"] },
     { name: "Liabilities", accounts: ["Accounts Payable", "Credit Card", "Loans", "Taxes Payable", "Funds Held on Behalf of Others"] },
@@ -57,12 +88,13 @@
   function read() {
     if (!VaultCloud.ready) throw new Error("Sign in before accessing account masters.");
     const saved = getSettings();
-    return Object.hasOwn(saved, KEY) ? validate(saved[KEY]?.value) : defaults();
+    const stored = Object.hasOwn(saved, KEY) ? validate(saved[KEY]?.value) : defaults();
+    return [...stored.filter(g => !isImportedMaster(g.name)), ...importedGroups()];
   }
   async function save(groups) {
     if (!VaultCloud.can("masters")) throw new Error("Masters are read-only for this sub ID.");
     if (!VaultCloud.ready) throw new Error("Sign in before saving account masters.");
-    const normalized = validate(groups);
+    const normalized = validate(groups.filter(g => !isImportedMaster(g.name)));
     protectExisting(normalized);
     const saved = getSettings();
     saved[KEY] = { value: normalized };
@@ -70,15 +102,17 @@
     if (!await VaultCloud.flush()) throw new Error("Account masters could not be synced to NDC Cloud.");
   }
   function addMaster(groups, raw) {
-    return validate([...groups, { name: nameOf(raw), accounts: [] }]);
+    if (isImportedMaster(raw)) throw new Error("Linked VAHAN masters are read-only.");
+    return validate([...groups.filter(g => !isImportedMaster(g.name)), { name: nameOf(raw), accounts: [] }]);
   }
   function addAccount(groups, master, raw) {
+    if (isImportedMaster(master)) throw new Error("Linked VAHAN accounts are read-only.");
     const account = nameOf(raw);
     if (!groups.some(group => group.name === master)) throw new Error("Select a valid master.");
     return validate(groups.map(group => group.name === master ? { ...group, accounts: [...group.accounts, account] } : group));
   }
   function renameAccount(groups, master, account, raw) {
-    if (isSystemGenerated(account)) throw new Error("Built-in accounts cannot be renamed.");
+    if (isSystemGenerated(account) || isImportedAccount(account) || isImportedMaster(master)) throw new Error("Linked VAHAN accounts cannot be edited.");
     if (!groups.some(group => group.name === master && group.accounts.includes(account))) throw new Error("This account is no longer available.");
     const next = nameOf(raw);
     if (isSystemGenerated(next)) throw new Error("That name is reserved for a built-in account.");
@@ -108,14 +142,14 @@
     if (!await VaultCloud.flush()) throw new Error("Account changes could not be synced to NDC Cloud.");
   }
   function removeAccount(groups, master, account) {
-    if (isSystemGenerated(account)) throw new Error("System accounts cannot be deleted.");
+    if (isSystemGenerated(account) || isImportedAccount(account) || isImportedMaster(master)) throw new Error("Linked VAHAN accounts cannot be deleted.");
     if (!groups.some(group => group.name === master && group.accounts.includes(account))) throw new Error("This account is no longer available.");
     return validate(groups.map(group => group.name === master ? { ...group, accounts: group.accounts.filter(name => name !== account) } : group));
   }
   function removeMaster(groups, master) {
     const group = groups.find(item => item.name === master);
     if (!group) throw new Error("This master is no longer available.");
-    if (isSystemMaster(group.name) || group.accounts.some(isSystemGenerated)) throw new Error("System masters and masters containing system accounts cannot be deleted.");
+    if (isImportedMaster(master) || isSystemMaster(group.name) || group.accounts.some(isSystemGenerated)) throw new Error("System masters and masters containing system accounts cannot be deleted.");
     return validate(groups.filter(item => item.name !== master));
   }
   function isActive(account) { return read().some(group => group.accounts.includes(account)); }
@@ -160,5 +194,5 @@
     });
     return counts;
   }
-  window.VaultMasters = { read, save, defaults, validate, addMaster, addAccount, removeMaster, removeAccount, renameAccount, saveRenamedAccount, isActive, isSystem, isSystemGenerated, isSystemMaster, populate, usage, key };
+  window.VaultMasters = { refreshVahan, imported, isImportedMaster, isImportedAccount, filterOptions, read, save, defaults, validate, addMaster, addAccount, removeMaster, removeAccount, renameAccount, saveRenamedAccount, isActive, isSystem, isSystemGenerated, isSystemMaster, populate, usage, key };
 })();
