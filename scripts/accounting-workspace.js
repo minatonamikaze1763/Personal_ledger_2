@@ -111,7 +111,7 @@ function render(){
  else if(module==="gst"){set(["Date","Type","Party","Invoice reference","Taxable (₹)","GST (₹)","Total (₹)"],book.journals.filter(j=>j.kind.startsWith("gst-")&&inRange(j)&&!book.journals.some(x=>x.kind==="reversal"&&x.link===j.id&&(!to||x.date<=to))).map(j=>{const tax=j.lines.filter(l=>l.name==="GST Input Credit"||l.name==="GST Output Payable").reduce((s,l)=>s+l.debit+l.credit,0);const gross=j.lines.reduce((s,l)=>s+l.debit,0);return {cells:[j.date,j.kind==="gst-sale"?"Sale":"Purchase",j.party,j.reference,fmt(gross-tax),fmt(tax),fmt(gross)],proof:j.proof};}));summary="Bookkeeping register only; not a GST return or eligibility assessment.";}
  else if(module==="investor"){set(["Date","Investor","Description","Contribution (₹)","Withdrawal (₹)","Reference"],book.journals.filter(j=>j.kind==="investor"&&inRange(j)&&!book.journals.some(x=>x.kind==="reversal"&&x.link===j.id&&(!to||x.date<=to))).map(j=>({cells:[j.date,j.party,j.description,fmt(j.lines.filter(l=>l.name==="Investor Capital").reduce((s,l)=>s+l.credit,0)),fmt(j.lines.filter(l=>l.name==="Investor Capital").reduce((s,l)=>s+l.debit,0)),j.reference],proof:j.proof})));}
  const q=$("query").value.trim().toLowerCase();rows=rows.filter(r=>r.cells.some(c=>String(c).toLowerCase().includes(q)));page=0;balanceExportSummary=module==="balance"?summaryMetrics.map(m=>[m.label,fmt(m.amount),m.status]):[];renderSummary(summary,summaryMetrics,rows.length);draw();
- $("legacyNote").textContent="Historical entries are projected from existing classifications; "+legacy.unclassified+" unclassified entries use a historical equity clearing account. Review opening balances and transfer clearing before relying on financial statements. New vouchers are shown in this workspace, not the old cash-tracker dashboard.";
+ $("legacyNote").textContent="Historical entries are projected from existing classifications; "+legacy.unclassified+" unclassified entries use a historical equity clearing account. Review opening balances and transfer clearing before relying on financial statements. Bank and cash postings from accounting vouchers also appear in ledger reporting as read-only projections.";
 }
 function draw(){$("results").tHead.innerHTML="<tr><th>Sl.No</th>"+headers.map(h=>"<th>"+esc(h)+"</th>").join("")+"<th data-export-ignore>Actions</th></tr>";const preview=VaultPreview.mount($("results"),{search:false});const body=$("results").tBodies[0];body.innerHTML="";rows.forEach((r,i)=>{const tr=document.createElement("tr");tr.innerHTML="<td data-preview-number>"+(i+1)+"</td>"+r.cells.map(c=>"<td>"+esc(c)+"</td>").join("")+"<td class=\"actions\"></td>";headers.forEach((heading,index)=>{
  const value=Number(String(r.cells[index]??"").replaceAll(",",""));
@@ -356,6 +356,7 @@ async function init(){
  await VaultMasters.refreshVahan();read();
  const requested=new URLSearchParams(location.search).get("module");
  if(requested&&[...$("module").options].some(o=>o.value===requested))$("module").value=requested;
+ const lookup=new URLSearchParams(location.search).get("query");if(lookup)$("query").value=lookup.slice(0,100);
  $("closeFinance").onclick=()=>openClosing();
  $("closingCustomer").addEventListener("change",()=>closingCustomerChanged());
  $("closingFinance").addEventListener("change",()=>closingFinanceChanged());
