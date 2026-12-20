@@ -4,7 +4,6 @@
   const KEY = "accountMasters";
   const MAX_GROUPS = 50, MAX_ACCOUNTS = 500, MAX_NAME = 100;
   let vahan = { connected: false, customers: [], finance: [], branches: [] };
-  let vahanCache = null; // Cache for VAHAN data to avoid redundant fetches
   const importedGroups = () => [...(vahan.connected ? [
     { name: "Customers", accounts: vahan.customers.map(c => c.id + " - " + c.name) },
     { name: "Finance", accounts: vahan.finance.slice() },
@@ -37,21 +36,7 @@
     branches.forEach(b => counts.set(key(b.name), (counts.get(key(b.name)) || 0) + 1));
     return [{value:"HO",label:"HO"},...((getSettings().localBranches?.value||[]).map(b=>({value:b,label:b}))),...branches.filter(b=>key(b.name)!=="ho").map(b => ({ value: "VAHAN:" + b.id, label: b.name + (counts.get(key(b.name)) > 1 ? " · " + b.id.slice(-6).toUpperCase() : "") }))];
   }
-  async function refreshVahan(force = false) {
-    // Return cached data if available and not forced
-    if (!force && vahanCache && vahanCache.connected === vahan.connected) {
-      return vahanCache;
-    }
-    try {
-      vahan = await VaultCloud.vahanWorkspace();
-      if (!Array.isArray(vahan.customers)) vahan.customers = [];
-      if (!Array.isArray(vahan.finance)) vahan.finance = [];
-      vahan.branches = Array.isArray(vahan.branches) ? vahan.branches.filter(b => b && typeof b.id === "string" && /^[a-f0-9]{24}$/i.test(b.id) && typeof b.name === "string" && b.name.trim()).map(b => ({ id: b.id, name: b.name.trim().slice(0, 80) })) : [];
-      vahanCache = { ...vahan }; // Cache the result
-      document.dispatchEvent(new CustomEvent("vault-vahan-refreshed"));
-    } catch (e) { console.warn("VAHAN master synchronization unavailable:", e.message); }
-    return importedGroups();
-  }
+  async function refreshVahan() { return importedGroups(); }
   const accountOptions=new WeakMap();
   function filterOptions(select, query = "") {
     if (!select) return;
