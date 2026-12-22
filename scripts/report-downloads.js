@@ -166,17 +166,18 @@
       finally { sheet.remove(); }
     }
   }
-  function pdfChunks(canvas, pdf) {
+  function pdfChunks(canvas, pdf, firstPage = false) {
     const pageW=pdf.internal.pageSize.getWidth(),pageH=pdf.internal.pageSize.getHeight();
     const maxWidth=pageW-16,maxHeight=pageH-16,scale=maxWidth/canvas.width;
     const pixels=Math.max(1,Math.floor(maxHeight/scale));
-    let y=0;
+    let y=0,firstChunk=true;
     while(y<canvas.height) {
       const height=Math.min(pixels,canvas.height-y);
       const part=document.createElement("canvas");
       part.width=canvas.width;part.height=height;
       part.getContext("2d").drawImage(canvas,0,y,canvas.width,height,0,0,canvas.width,height);
-      if (pdf.getNumberOfPages()>0) pdf.addPage();
+      if (!firstPage || !firstChunk) pdf.addPage();
+      firstChunk=false;
       pdf.addImage(part.toDataURL("image/png"),"PNG",8,8,maxWidth,height*scale);
       y+=height;
     }
@@ -192,9 +193,8 @@
     if(format==="pdf") {
       const jspdf=await load("pdf");
       const pdf=new jspdf.jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
-      // jsPDF creates an initial page; delete it after the rendered pages are added.
-      pdf.deletePage(1);
-      await pageCanvases(table,rows,name,pageSize,async image => pdfChunks(image,pdf));
+      let first=true;
+      await pageCanvases(table,rows,name,pageSize,async image => { pdfChunks(image,pdf,first); first=false; });
       pdf.save(fileName(name)+".pdf");
       return;
     }
