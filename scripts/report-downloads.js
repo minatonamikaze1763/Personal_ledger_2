@@ -63,7 +63,9 @@
       || element.getAttribute("aria-label") || "Metric report";
   }
   function addMetricButton(element) {
-    if (element.closest(".overview-grid") && !element.matches(".overview-grid")) return;
+    // Only the outermost metric section owns its combined PNG export.
+    if (element.parentElement?.closest(metrics)) return;
+    if (element.closest("#reportSection .accounting-metrics,#outstandingCards .accounting-metrics")) return;
     if (element.dataset.vaultDownloadReady === "true" || element.closest(".vault-export-sheet")) return;
     element.dataset.vaultDownloadReady = "true";
     const button = document.createElement("button");
@@ -121,6 +123,19 @@
     button.hidden = !getTarget();
   }
   function scanMetrics(root = document) {
+    // Reconcile previously mounted controls if a report is dynamically regrouped.
+    document.querySelectorAll(metrics).forEach(element => {
+      if (!element.parentElement?.closest(metrics) && !element.closest("#reportSection .accounting-metrics,#outstandingCards .accounting-metrics")) return;
+      if (element.dataset.vaultDownloadReady !== "true") return;
+      element.querySelectorAll(".vault-metric-actions").forEach(actions => {
+        if (actions.closest(metrics) !== element) return;
+        const row = actions.parentElement;
+        actions.remove();
+        if (row.classList.contains("vault-metric-heading")) row.replaceWith(...row.childNodes);
+      });
+      element.classList.remove("vault-metric-no-heading");
+      delete element.dataset.vaultDownloadReady;
+    });
     if (root.nodeType === 1 && root.matches?.(metrics)) addMetricButton(root);
     root.querySelectorAll?.(metrics).forEach(addMetricButton);
     syncAccountingDownload();
