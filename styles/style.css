@@ -638,11 +638,12 @@ th.transaction-id { white-space:nowrap; }
 .vault-download-option{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;margin:0;border:0;border-radius:6px;background:transparent;color:var(--text);font-size:.82rem;text-align:left;white-space:nowrap}
 .vault-download-option:hover,.vault-download-option:focus-visible{background:var(--panel3);color:var(--gold2)}
 .vault-download-option[aria-checked=true]{background:var(--panel3);color:var(--gold2);font-weight:700}
-.vault-metric-download{position:absolute;z-index:2;top:10px;right:10px;display:inline-flex;align-items:center;gap:5px;min-height:27px;padding:4px 7px;margin:0;background:var(--panel3);border:1px solid var(--line-strong);border-radius:6px;color:var(--gold2);font-size:.68rem;line-height:1;cursor:pointer}
+.vault-metric-actions{display:flex;justify-content:flex-end;align-items:center;width:100%;min-width:0;flex:0 0 auto;grid-column:1/-1;margin:0 0 8px;box-sizing:border-box}
+.vault-metric-download{position:static;flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;min-height:27px;padding:4px 7px;margin:0;background:var(--panel3);border:1px solid var(--line-strong);border-radius:6px;color:var(--gold2);font-size:.68rem;line-height:1;cursor:pointer}
 .vault-metric-download:hover,.vault-metric-download:focus-visible{background:var(--panel2);border-color:var(--gold2)}
 .vault-metric-download:disabled{opacity:.55;cursor:wait}
 .audit-card,.audit-summary,.analytics-tile,.chart-card,.accounting-metric,.vault-report-summary,.summary-box,.period-analytics>.report-table-section{position:relative}
-.audit-card:has(>.vault-metric-download)>h2,.analytics-tile:has(>.vault-metric-download)>h3,.chart-card:has(>.vault-metric-download)>h3{padding-right:80px}
+
 .vault-export-sheet{position:fixed;z-index:-10;top:0;left:0;pointer-events:none;box-sizing:border-box;width:1200px;max-width:none;padding:25px 28px;background:#171714;color:#f6f3eb;font-family:"DM Sans",Arial,sans-serif;line-height:1.35}
 .vault-export-sheet>h2{margin:0 0 6px;color:#f0cb55;font-size:21px}
 .vault-export-sheet>p{margin:0 0 15px;color:#aaa69c;font-size:12px}
@@ -651,5 +652,8 @@ th.transaction-id { white-space:nowrap; }
 .vault-export-sheet th{background:#302a1f;color:#f0cb55;font-weight:700}
 .vault-export-sheet tbody tr:nth-child(even){background:#20201e}
 .vault-export-sheet tfoot td{border-top:2px solid #d4af37;font-weight:700;color:#f0cb55;background:#25221b}
-@media(max-width:640px){.vault-download-control{margin-left:0}.vault-download-control .vault-download-main{font-size:.75rem;padding:7px 9px}.vault-metric-download{font-size:.65rem;top:6px;right:6px}}
-@media print{.vault-download-control,.vault-metric-download,.vault-export-sheet{display:none!important}}
+@media(max-width:640px){.vault-download-control{margin-left:0}.vault-download-control .vault-download-main{font-size:.75rem;padding:7px 9px}.vault-metric-download{font-size:.65rem}}
+@media print{.vault-download-control,.vault-metric-actions,.vault-metric-download,.vault-export-sheet{display:none!important}}
+
+/* Keep the download row independent of metric grid/flex layouts. */
+.summary-box:has(>.vault-metric-actions),.accounting-metric:has(>.vault-metric-actions),.vault-report-summary:has(>.vault-metric-actions){flex-wrap:wrap}
