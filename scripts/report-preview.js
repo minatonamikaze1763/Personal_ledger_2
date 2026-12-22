@@ -261,12 +261,8 @@
     const input = document.createElement("input");
     input.type = "search"; input.placeholder = "Search records…"; input.setAttribute("aria-label", "Search report records");
     if (search) toolbar.append(input);
-    const column = document.createElement("select");
-    column.setAttribute("aria-label", "Filter column");
-    const filter = document.createElement("input");
-    filter.type = "search"; filter.placeholder = "Filter column…"; filter.setAttribute("aria-label", "Column filter value");
     const clear = document.createElement("button"); clear.type = "button"; clear.className = "report-btn"; clear.textContent = "Clear table filters";
-    toolbar.append(column, filter, clear);
+    toolbar.append(clear);
     if (table.tFoot) heading.querySelector("span").textContent = "10 records per page · Totals for the generated report";
     const existingExport = ({results:"export",ledgerTransactionTable:"exportLedgerTransactions",transactionTable:"exportAccountTransactions"})[table.id];
     let exportButton = existingExport && document.getElementById(existingExport);
@@ -299,7 +295,7 @@
     const sourceOrder=new Map();
     function updateTotals(){
       const headerCells=Array.from(table.tHead?.rows[0]?.cells||[]);
-      const labels=headerCells.map(h=>{const copy=h.cloneNode(true);copy.querySelectorAll(".sort-indicator").forEach(e=>e.remove());return copy.textContent.trim();});
+      const labels=headerCells.map(h=>{const copy=h.cloneNode(true);copy.querySelectorAll(".sort-indicator, .preview-column-filter").forEach(e=>e.remove());return copy.textContent.trim();});
       const records=matched.map(row=>({order:sourceOrder.get(row)||0,values:Array.from(row.cells).map(cell=>cell.textContent.trim())}));
       const totals=financialTotals(labels,records);
       let foot=table.tFoot, tr=foot?.querySelector('tr[data-vault-totals="true"]');
@@ -332,7 +328,102 @@
       });
     }
     let sortIndex = -1, sortDirection = 1;
-    let signature = "", indicators = [];
+    let signature = "", indicators = [], filterButtons = [];
+    const columnFilters = new Map();
+    let openFilter = null;
+    function closeColumnFilter(restoreFocus = false) {
+      if (!openFilter) return;
+      const { panel, trigger } = openFilter;
+      panel.remove();
+      openFilter = null;
+      if (restoreFocus && trigger.isConnected) trigger.focus();
+    }
+    function columnValues(index) {
+      return [...new Set(cache.filter(row => row.dataset.previewPinned !== "true")
+        .map(row => row.cells[index]?.textContent.trim() || ""))]
+        .sort((a, b) => collator.compare(a, b));
+    }
+    function updateFilterButtons() {
+      filterButtons.forEach(button => {
+        const active = columnFilters.has(Number(button.dataset.index));
+        button.classList.toggle("preview-filter-active", active);
+        button.setAttribute("aria-pressed", String(active));
+        button.title = active ? "Filter active: " + button.dataset.label : "Filter " + button.dataset.label;
+      });
+      clear.disabled = !input.value.trim() && !columnFilters.size;
+    }
+    function openColumnFilter(trigger, index, label) {
+      if (openFilter?.trigger === trigger) { closeColumnFilter(true); return; }
+      closeColumnFilter();
+      const panel = document.createElement("div");
+      panel.className = "preview-column-menu";
+      panel.setAttribute("role", "group");
+      panel.setAttribute("aria-label", "Filter " + label);
+      const title = document.createElement("strong"); title.textContent = "Filter " + label;
+      const query = document.createElement("input");
+      query.type = "search"; query.placeholder = "Search values…";
+      query.setAttribute("aria-label", "Search " + label + " values");
+      const options = document.createElement("div"); options.className = "preview-column-options";
+      const actions = document.createElement("div"); actions.className = "preview-column-actions";
+      const selectAll = document.createElement("button"); selectAll.type = "button"; selectAll.textContent = "Select all";
+      const reset = document.createElement("button"); reset.type = "button"; reset.textContent = "Clear filter";
+      actions.append(selectAll, reset);
+      panel.append(title, query, options, actions);
+      document.body.append(panel);
+      openFilter = {panel, trigger};
+      const position = () => {
+        const r = trigger.getBoundingClientRect(), w = panel.offsetWidth, h = panel.offsetHeight;
+        panel.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + "px";
+        panel.style.top = Math.max(8, r.bottom + h + 8 <= window.innerHeight ? r.bottom + 4 : Math.max(8, r.top - h - 4)) + "px";
+      };
+      function drawOptions() {
+        options.replaceChildren();
+        const values = columnValues(index);
+        const selected = columnFilters.get(index);
+        const term = query.value.trim().toLocaleLowerCase();
+        const visible = values.filter(value => value.toLocaleLowerCase().includes(term));
+        visible.forEach(value => {
+          const row = document.createElement("label"); row.className = "preview-column-option";
+          const checkbox = document.createElement("input"); checkbox.type = "checkbox";
+          checkbox.checked = !selected || selected.has(value);
+          const text = document.createElement("span"); text.textContent = value || "(Empty)";
+          checkbox.addEventListener("change", () => {
+            // First exclusion starts from all values; further clicks update the selection.
+            const next = new Set(columnFilters.get(index) || values);
+            if (checkbox.checked) next.add(value); else next.delete(value);
+            if (next.size === values.length) columnFilters.delete(index);
+            else columnFilters.set(index, next);
+            page = 1; refilter(); render(); drawOptions();
+          });
+          row.append(checkbox, text); options.append(row);
+        });
+        if (!visible.length) {
+          const empty = document.createElement("span");
+          empty.className = "preview-column-no-values"; empty.textContent = "No values found.";
+          options.append(empty);
+        }
+        position();
+      }
+      query.addEventListener("input", drawOptions);
+      selectAll.addEventListener("click", () => {
+        columnFilters.delete(index); page = 1; refilter(); render(); drawOptions();
+      });
+      reset.addEventListener("click", () => {
+        columnFilters.delete(index); page = 1; refilter(); render(); closeColumnFilter(true);
+      });
+      drawOptions();
+      query.focus();
+    }
+    document.addEventListener("pointerdown", event => {
+      if (openFilter && !openFilter.panel.contains(event.target) && !openFilter.trigger.contains(event.target)) closeColumnFilter();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && openFilter) { event.preventDefault(); closeColumnFilter(true); }
+    });
+    window.addEventListener("resize", () => closeColumnFilter());
+    window.addEventListener("scroll", event => {
+      if (openFilter && !openFilter.panel.contains(event.target)) closeColumnFilter();
+    }, true);
     const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
     function compareRows(a, b) {
       const pinned = Number(b.dataset.previewPinned === "true") - Number(a.dataset.previewPinned === "true");
@@ -348,15 +439,14 @@
     }
     function prepareHeaders() {
       const headers = Array.from(table.tHead?.rows[0]?.cells || []);
-      const labels = headers.map(header => { const clone = header.cloneNode(true); clone.querySelectorAll(".sort-indicator").forEach(el => el.remove()); return clone.textContent.trim(); });
+      const labels = headers.map(header => { const clone = header.cloneNode(true); clone.querySelectorAll(".sort-indicator, .preview-column-filter").forEach(el => el.remove()); return clone.textContent.trim(); });
       const key = labels.join("|");
       if (key !== signature) {
-        signature = key; sortIndex = -1; sortDirection = 1; filter.value = ""; column.replaceChildren(new Option("All columns", ""));
-        headers.forEach((header, i) => {
-          if (!/^(sl\.?\s*no\.?|s\.?\s*no\.?|#|actions?)$/i.test(labels[i]) && !header.hasAttribute("data-export-ignore")) column.add(new Option(labels[i], String(i)));
-        });
+        signature = key; sortIndex = -1; sortDirection = 1; columnFilters.clear(); closeColumnFilter();
+      
       }
       indicators = [];
+      filterButtons = [];
       headers.forEach((header, i) => {
         if (/^(sl\.?\s*no\.?|s\.?\s*no\.?|#|actions?)$/i.test(labels[i]) || header.hasAttribute("data-export-ignore")) return;
         let indicator = header.querySelector(".sort-indicator");
@@ -370,8 +460,22 @@
         };
         indicator.onkeydown = e => { if (indicator.tagName !== "BUTTON" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); indicator.click(); } };
         indicators.push(indicator);
+        let filterButton = header.querySelector(".preview-column-filter");
+        if (!filterButton) {
+          filterButton = document.createElement("button");
+          filterButton.type = "button"; filterButton.className = "preview-column-filter";
+          filterButton.innerHTML = '<i class="fa-solid fa-filter" aria-hidden="true"></i>';
+          header.append(" ", filterButton);
+        }
+        filterButton.dataset.index = String(i);
+        filterButton.dataset.label = labels[i];
+        filterButton.setAttribute("aria-label", "Filter " + labels[i]);
+        filterButton.setAttribute("aria-haspopup", "true");
+        filterButton.onclick = event => { event.stopPropagation(); openColumnFilter(filterButton, i, labels[i]); };
+        filterButtons.push(filterButton);
       });
       updateIndicators();
+      updateFilterButtons();
     }
     function updateIndicators() {
       indicators.forEach(el => {
@@ -387,8 +491,9 @@
       refreshIds(cache);
       const q = input.value.trim().toLowerCase();
       matched = cache.filter(row => row.dataset.previewPinned === "true" || !q || Array.from(row.cells).some(cell => !cell.classList.contains("actions") && !cell.hasAttribute("data-preview-number") && cell.textContent.toLowerCase().includes(q)));
-      const term = filter.value.trim().toLowerCase();
-      if (term) matched = matched.filter(row => row.dataset.previewPinned === "true" || (column.value === "" ? Array.from(row.cells).some(cell => !cell.classList.contains("actions") && !cell.hasAttribute("data-preview-number") && cell.textContent.toLowerCase().includes(term)) : (row.cells[Number(column.value)]?.textContent.toLowerCase() || "").includes(term)));
+      if (columnFilters.size) matched = matched.filter(row => row.dataset.previewPinned === "true" ||
+        [...columnFilters].every(([index, values]) => values.has(row.cells[index]?.textContent.trim() || "")));
+      updateFilterButtons();
       if (sortIndex !== -1) matched.sort(compareRows);
       matched.forEach((row,index) => { const cell = row.querySelector("[data-preview-number]"); if (cell) cell.textContent = String(index + 1); });
       updateTotals();
@@ -407,7 +512,7 @@
         const row = body.insertRow(), cell = row.insertCell();
         cell.colSpan = table.tHead?.rows[0]?.cells.length || 1;
         cell.className = "preview-empty";
-        cell.textContent = q || filter.value.trim() ? "No matching records." : "No records to display.";
+        cell.textContent = q || columnFilters.size ? "No matching records." : "No records to display.";
       }
       status.textContent = matched.length ? `Showing ${start + 1}–${Math.min(start + limit, matched.length)} of ${matched.length} records` : "0 records";
       heading.querySelector("span").textContent = (pageSize === "all" ? "All records" : pageSize + " records per page") + " · Totals across filtered records";
@@ -419,9 +524,7 @@
     pageSizeSelect.addEventListener("change", () => {pageSize=pageSizeSelect.value==="all"?"all":Number(pageSizeSelect.value);page=1;render();});
     input.addEventListener("input", () => { page = 1; refilter(); render(); });
     const applyFilters = () => { page = 1; refilter(); render(); };
-    column.addEventListener("change", applyFilters);
-    filter.addEventListener("input", applyFilters);
-    clear.addEventListener("click", () => { input.value = ""; filter.value = ""; column.value = ""; applyFilters(); });
+    clear.addEventListener("click", () => { input.value = ""; columnFilters.clear(); closeColumnFilter(); applyFilters(); });
     const api = {
       capture({ preservePage = false } = {}) { prepareHeaders(); cache = Array.from(body.rows).filter(row => !row.querySelector(".preview-empty"));sourceOrder.clear();cache.forEach((row,i)=>sourceOrder.set(row,i)); if (!preservePage) page = 1; refilter(); render(); },
       exportRows() { refilter(); return matched.slice(); }
