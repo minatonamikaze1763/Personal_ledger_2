@@ -8,7 +8,7 @@
   };
   const pending = new Map();
   const tableControls = new WeakMap();
-  const metrics = ".audit-summary,.audit-card,.analytics-tile,.chart-card,.accounting-metric,.vault-report-summary,.summary-box,.period-analytics > .report-table-section";
+  const metrics = ".audit-summary,.audit-card,.analytics-tile,.chart-card,.vault-report-summary,.summary-box,.period-analytics > .report-table-section";
   const fileName = value => (String(value || "vaultsphere-report").trim().replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, "-").slice(0,100) || "vaultsphere-report");
   const icons = {csv:"fa-file-csv",pdf:"fa-file-pdf",zip:"fa-file-zipper"};
   const labels = {csv:"Download CSV",pdf:"Download PDF",zip:"Download Images ZIP"};
@@ -45,7 +45,7 @@
       width:Math.ceil(element.scrollWidth),height:Math.ceil(element.scrollHeight),
       windowWidth:Math.max(document.documentElement.clientWidth,element.scrollWidth),
       onclone(doc) {
-        doc.querySelectorAll(".vault-metric-actions,.vault-metric-download,.vault-download-control,.preview-column-filter,.sort-indicator,[data-export-ignore]").forEach(node => node.remove());
+        doc.querySelectorAll(".vault-accounting-download,.vault-metric-actions,.vault-metric-download,.vault-download-control,.preview-column-filter,.sort-indicator,[data-export-ignore]").forEach(node => node.remove());
       }
     });
   }
@@ -79,9 +79,38 @@
     actions.append(button);
     element.prepend(actions);
   }
+  function syncAccountingDownload() {
+    const section = document.getElementById("reportSection");
+    const heading = section?.querySelector("#heading");
+    const header = section?.querySelector(".section-header");
+    if (!heading || !header) return;
+    const getTarget = () => {
+      const outstanding = document.getElementById("outstandingCards");
+      return outstanding && !outstanding.hidden && outstanding.querySelector(".accounting-metrics")
+        ? outstanding : section.querySelector("#summary .accounting-metrics")?.parentElement;
+    };
+    let button = header.querySelector(".vault-accounting-download");
+    if (!button) {
+      button = document.createElement("button");
+      button.type = "button";
+      button.className = "report-btn vault-accounting-download";
+      button.innerHTML = '<i class="fa-solid fa-download" aria-hidden="true"></i> Download PNG';
+      button.addEventListener("click", async () => {
+        const target = getTarget();
+        if (!target) return;
+        button.disabled = true;
+        try { await captureMetric(target, heading.textContent.trim()); }
+        catch (error) { await errorNotice(error); }
+        finally { button.disabled = false; }
+      });
+      (header.querySelector(".accounting-actions") || header).append(button);
+    }
+    button.hidden = !getTarget();
+  }
   function scanMetrics(root = document) {
     if (root.nodeType === 1 && root.matches?.(metrics)) addMetricButton(root);
     root.querySelectorAll?.(metrics).forEach(addMetricButton);
+    syncAccountingDownload();
   }
   function installMetricObserver() {
     if (!document.body) return;
