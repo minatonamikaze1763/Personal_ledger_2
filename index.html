@@ -87,7 +87,19 @@
 @media(max-width:1050px){#homeLedgerAudit .audit-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){#homeLedgerAudit .audit-summary{padding:14px}#homeLedgerAudit .audit-metrics{gap:8px}#homeLedgerAudit .audit-metric{padding:10px}#homeLedgerAudit .audit-metric strong{font-size:1.05rem}}
 </style><link rel="stylesheet" href="styles/insights.css?v=20261208-shared">
-</head>
+<style>
+.ledger-insights{margin-top:18px;padding-top:14px;border-top:1px solid rgba(200,170,90,.25);min-width:0}
+.ledger-insights h3{font-size:1rem;color:#e8c66d;margin:0 0 5px}
+.ledger-insight-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.ledger-insight-grid>div,.ledger-insight-latest{padding:10px;border:1px solid rgba(200,170,90,.23);border-radius:8px;background:rgba(150,150,150,.06);min-width:0}
+.ledger-insight-grid span,.ledger-insight-latest>span{display:block;font-size:.75rem;opacity:.8;margin-bottom:5px}
+.ledger-insight-grid strong{font-size:1rem;overflow-wrap:anywhere}
+.ledger-insight-flow{display:flex;justify-content:space-between;gap:8px;font-size:.78rem}
+.ledger-insight-flow span:first-child{color:#4ade80}.ledger-insight-flow span:last-child{color:#f87171}
+.ledger-insight-bar{display:flex;height:7px;border-radius:8px;overflow:hidden;background:rgba(150,150,150,.18);margin:8px 0 12px}
+.ledger-insight-credit-bar{background:#4ade80}.ledger-insight-debit-bar{background:#f87171}
+.ledger-insight-latest strong,.ledger-insight-latest small{display:block;overflow-wrap:anywhere}.ledger-insight-latest small{margin-top:4px;opacity:.8}
+</style></head>
 
 <body data-vault-layout="dashboard">
 <header class="vault-shell">
@@ -148,6 +160,19 @@
     </div>
     <p id="noLedgerMessage" class="ledger-selection-hint" hidden>No ledgers available. Create a ledger in <a href="Routes/masters.html#ledgerManagement">Masters</a> before posting transactions.</p>
     <p class="ledger-selection-hint"><a href="Routes/masters.html#ledgerManagement">Manage ledgers in Masters <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a></p>
+    <section id="selectedLedgerInsights" class="ledger-insights" aria-label="Selected ledger insights">
+      <h3><i class="fa-solid fa-chart-simple" aria-hidden="true"></i> Ledger insights</h3>
+      <p class="ledger-selection-hint">All-time recorded activity · selected ledger</p>
+      <div class="ledger-insight-grid">
+        <div><span>Transactions</span><strong data-insight="count">—</strong></div>
+        <div><span>Net movement</span><strong data-insight="net">—</strong></div>
+        <div><span>Average debit</span><strong data-insight="average">—</strong></div>
+        <div><span>Largest debit</span><strong data-insight="largest">—</strong></div>
+      </div>
+      <div class="ledger-insight-flow"><span>Credits <b data-insight="credits">—</b></span><span>Debits <b data-insight="debits">—</b></span></div>
+      <div class="ledger-insight-bar" aria-hidden="true"><span class="ledger-insight-credit-bar"></span><span class="ledger-insight-debit-bar"></span></div>
+      <div class="ledger-insight-latest"><span>Latest activity</span><strong data-insight="latest">—</strong><small data-insight="description">—</small></div>
+    </section>
   </div>
   <form id="entryForm">
     <h2>Add transaction</h2>
@@ -352,7 +377,7 @@
 </main>
 <script src="scripts/dashboard-profile.js?v=20261207-profile-card"></script>
 <script src="scripts/attachments-compression.js?v=20261208-2"></script>
-<script src="scripts/script.js?v=20261216-recovery2"></script>
+<script src="scripts/script.js?v=20261222-ledger-insights"></script>
 <script>
 (function(){
   const root=document.getElementById("homeLedgerAudit");
