@@ -265,15 +265,7 @@
     toolbar.append(clear);
     if (table.tFoot) heading.querySelector("span").textContent = "10 records per page · Totals for the generated report";
     const existingExport = ({results:"export",ledgerTransactionTable:"exportLedgerTransactions",transactionTable:"exportAccountTransactions"})[table.id];
-    let exportButton = existingExport && document.getElementById(existingExport);
-    if (!exportButton) {
-      exportButton = document.createElement("button");
-      exportButton.type = "button";
-      exportButton.innerHTML = '<i class="fa-solid fa-file-csv" aria-hidden="true"></i> Export transactions (CSV)';
-      exportButton.addEventListener("click", () => VaultCloud.exportTransactions(table, (location.pathname.split("/").pop() || "ledger").replace(/\.html$/,"") + "-" + table.id));
-      toolbar.append(exportButton);
-    }
-    exportButton.classList.add("report-btn");
+    const exportButton = existingExport && document.getElementById(existingExport);
     wrapper.before(toolbar);
     const footer = document.createElement("div");
     footer.className = "preview-pagination";
@@ -291,6 +283,11 @@
     pageSizeLabel.append(pageSizeSelect,document.createTextNode("entries"));
     controls.append(pageSizeLabel,previous,pageLabel,next); footer.append(status, controls); wrapper.after(footer);
     table.classList.add("workspace-preview-table");
+    window.VaultDownloads?.mountTable(table, {
+      toolbar,
+      pageSize: () => pageSize,
+      originalCsv: exportButton || null
+    });
     let cache = [], matched = [], page = 1, pageSize = 10;
     const sourceOrder=new Map();
     function updateTotals(){
