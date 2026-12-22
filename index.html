@@ -403,9 +403,9 @@
     const head=table.createTHead().insertRow();["Ledger","Opening","Closing","Status"].forEach(x=>head.append(el("th","",x)));
     const row=table.createTBody().insertRow();[active.name,money(active.opening),money(active.closing),active.errors?"Review":"Verified"].forEach((x,i)=>row.append(el("td",i===3?(active.errors?"audit-warn":"audit-ok"):"",x)));
     wrap.append(table);verify.append(wrap,note("Opening is the balance before the start date; the closing balance includes all entries through the end date."));
-    const exportButton=el("button","","Export balance verification (CSV)");exportButton.type="button";
-    exportButton.addEventListener("click",()=>{const cell=v=>'"'+(/^[\s]*[=+@-]/.test(v)?"'"+v:v).replace(/"/g,'""')+'"';const csv=Array.from(table.rows,r=>Array.from(r.cells,c=>cell(c.textContent)).join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download="ledger-balance-verification.csv";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});
-    verify.append(exportButton);root.append(verify);
+    const auditDownloads=el("div","vault-standalone-downloads");
+    verify.append(auditDownloads);root.append(verify);
+    VaultDownloads.mountTable(table,{toolbar:auditDownloads,pageSize:()=>10});
     const distribution=card("2. Closing balance distribution");
     const names=[...new Set(JSON.parse(VaultCloud.storage.getItem("ledgers")||"[]"))];
     const all=names.map(name=>name===currentLedgerKey?active:calculate(name,VaultLedgerView.forLedger(name,VaultCloud.storage),start,end));
