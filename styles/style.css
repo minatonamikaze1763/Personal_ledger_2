@@ -657,3 +657,11 @@ th.transaction-id { white-space:nowrap; }
 
 /* Keep the download row independent of metric grid/flex layouts. */
 .summary-box:has(>.vault-metric-actions),.accounting-metric:has(>.vault-metric-actions),.vault-report-summary:has(>.vault-metric-actions){flex-wrap:wrap}
+
+/* Inline metric heading actions, without an extra toolbar row. */
+.vault-metric-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;width:100%;grid-column:1/-1}
+.vault-metric-heading>h2,.vault-metric-heading>h3,.vault-metric-heading>h4{flex:1;min-width:0;margin:0}
+.vault-metric-heading>.vault-metric-actions{width:auto;flex:0 0 auto;margin:0}
+.vault-metric-no-heading{position:relative}
+.vault-metric-no-heading>.vault-metric-actions{margin:0 0 4px}
+.overview-grid .vault-metric-heading{margin-bottom:4px}
