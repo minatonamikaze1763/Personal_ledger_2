@@ -383,6 +383,7 @@ function renderTable(displayData = ledgerProjection(), showRecurringOnly = false
   });
   
   preview.capture({ preservePage });
+  renderSelectedLedgerInsights(fullData);
   // ===== SUMMARY UI =====
   openingBalanceSpan.textContent = openingBalance.toFixed(2);
   totalIncomeSpan.textContent = totalIncome.toFixed(2);
@@ -1640,3 +1641,24 @@ document.addEventListener("vault-ready", async function() {
   });
 
 });
+
+function renderSelectedLedgerInsights(data) {
+  const root = document.getElementById("selectedLedgerInsights");
+  if (!root) return;
+  const entries = currentLedgerKey ? data.filter(t => t.type === "income" || t.type === "expense") : [];
+  const credits = entries.filter(t => t.type === "income");
+  const debits = entries.filter(t => t.type === "expense");
+  const sum = rows => rows.reduce((n,t) => n + (Number(t.amount) || 0), 0);
+  const incoming = sum(credits), outgoing = sum(debits);
+  const money = n => new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n);
+  const latest = entries.reduce((a,t) => !a || String(t.date) >= String(a.date) ? t : a, null);
+  const set = (key,value) => { root.querySelector('[data-insight="'+key+'"]').textContent = currentLedgerKey ? value : "—"; };
+  set("count",entries.length); set("credits",credits.length); set("debits",debits.length);
+  set("net",money(incoming-outgoing)); set("average",money(debits.length ? outgoing/debits.length : 0));
+  set("largest",money(debits.reduce((n,t)=>Math.max(n,Number(t.amount)||0),0)));
+  set("latest",latest ? latest.date : "No transactions");
+  set("description",latest ? String(latest.desc || "Transaction") : "No activity recorded");
+  const total = incoming+outgoing;
+  root.querySelector(".ledger-insight-credit-bar").style.width = (total ? incoming/total*100 : 0)+"%";
+  root.querySelector(".ledger-insight-debit-bar").style.width = (total ? outgoing/total*100 : 0)+"%";
+}
