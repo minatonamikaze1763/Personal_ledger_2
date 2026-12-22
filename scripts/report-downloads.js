@@ -8,7 +8,7 @@
   };
   const pending = new Map();
   const tableControls = new WeakMap();
-  const metrics = ".audit-summary,.audit-card,.analytics-tile,.chart-card,.vault-report-summary,.summary-box,.period-analytics > .report-table-section";
+  const metrics = ".overview-grid,.audit-summary,.audit-card,.analytics-tile,.chart-card,.vault-report-summary,.summary-box,.period-analytics > .report-table-section";
   const fileName = value => (String(value || "vaultsphere-report").trim().replace(/[\\/:*?"<>|]+/g, "_").replace(/\s+/g, "-").slice(0,100) || "vaultsphere-report");
   const icons = {csv:"fa-file-csv",pdf:"fa-file-pdf",zip:"fa-file-zipper"};
   const labels = {csv:"Download CSV",pdf:"Download PDF",zip:"Download Images ZIP"};
@@ -58,10 +58,12 @@
     download(await pngBlob(image), fileName(name) + ".png");
   }
   function reportTitle(element) {
-    return element.querySelector(":scope > h2,:scope > h3,.audit-title h2,.accounting-metric-top,dt,.analytics-label")?.textContent.trim()
+    if (element.matches(".overview-grid")) return "Balance summary and Financial health";
+    return element.querySelector(":scope > .vault-metric-heading > h2,:scope > .vault-metric-heading > h3,:scope > h2,:scope > h3,.audit-title h2,.accounting-metric-top,dt,.analytics-label")?.textContent.trim()
       || element.getAttribute("aria-label") || "Metric report";
   }
   function addMetricButton(element) {
+    if (element.closest(".overview-grid") && !element.matches(".overview-grid")) return;
     if (element.dataset.vaultDownloadReady === "true" || element.closest(".vault-export-sheet")) return;
     element.dataset.vaultDownloadReady = "true";
     const button = document.createElement("button");
@@ -77,7 +79,18 @@
     const actions = document.createElement("div");
     actions.className = "vault-metric-actions";
     actions.append(button);
-    element.prepend(actions);
+    const heading = element.matches(".overview-grid")
+      ? element.querySelector(".summary-container > h2")
+      : element.querySelector(":scope > h2,:scope > h3,:scope > h4,.audit-title h2,:scope > .analytics-label,:scope > dt,:scope > span:first-child");
+    if (heading) {
+      const row = document.createElement("div");
+      row.className = "vault-metric-heading";
+      heading.before(row);
+      row.append(heading, actions);
+    } else {
+      element.classList.add("vault-metric-no-heading");
+      element.prepend(actions);
+    }
   }
   function syncAccountingDownload() {
     const section = document.getElementById("reportSection");
