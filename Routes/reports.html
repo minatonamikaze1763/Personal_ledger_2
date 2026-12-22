@@ -409,15 +409,9 @@ document.addEventListener("vault-ready", () => {
     if(!expenseAccounts.size)expenses.append(note("No recorded expenses in this period."));
     expenses.append(line("Total expenses",fmt(totalExpenses),"audit-total"),note("Linked ledger transfers are excluded. Based on recorded expense types, not verified accounting classifications."));
     audit.append(expenses);results.append(audit);
-    // This table is part of the on-screen analysis; transaction bulk exports remain unchanged.
-    const auditExport=el("button","report-btn","Export balance verification (CSV)");
-    auditExport.type="button";
-    auditExport.addEventListener("click",()=>{
-      const csvCell=value=>'"'+(/^[\s]*[=+@-]/.test(value)?"'"+value:value).replace(/"/g,'""')+'"';
-      const csv=Array.from(table.rows,row=>Array.from(row.cells,cell=>csvCell(cell.textContent)).join(",")).join("\r\n");
-      const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const a=el("a");a.href=url;a.download="ledger-balance-verification.csv";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
-    });
-    verification.append(auditExport);
+    const auditDownloads=el("div","vault-standalone-downloads");
+    verification.append(auditDownloads);
+    VaultDownloads.mountTable(table,{toolbar:auditDownloads,pageSize:()=>10});
     // Home analytics, scoped to all selected ledger transactions before pagination.
     const analytics=el("div","period-analytics");
     const section=(title,description)=>{const n=el("section","report-table-section");n.append(heading(title),el("p","analytics-note",description));analytics.append(n);return n;};
