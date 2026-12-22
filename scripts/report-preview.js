@@ -362,9 +362,9 @@
       query.setAttribute("aria-label", "Search " + label + " values");
       const options = document.createElement("div"); options.className = "preview-column-options";
       const actions = document.createElement("div"); actions.className = "preview-column-actions";
-      const selectAll = document.createElement("button"); selectAll.type = "button"; selectAll.textContent = "Select all";
+      const toggleAll = document.createElement("button"); toggleAll.type = "button";
       const reset = document.createElement("button"); reset.type = "button"; reset.textContent = "Clear filter";
-      actions.append(selectAll, reset);
+      actions.append(toggleAll, reset);
       panel.append(title, query, options, actions);
       document.body.append(panel);
       openFilter = {panel, trigger};
@@ -379,6 +379,9 @@
         const selected = columnFilters.get(index);
         const term = query.value.trim().toLocaleLowerCase();
         const visible = values.filter(value => value.toLocaleLowerCase().includes(term));
+        const allSelected = values.every(value => !selected || selected.has(value));
+        toggleAll.textContent = allSelected ? "Clear all" : "Select all";
+        toggleAll.setAttribute("aria-label", allSelected ? "Clear all " + label + " values" : "Select all " + label + " values");
         visible.forEach(value => {
           const row = document.createElement("label"); row.className = "preview-column-option";
           const checkbox = document.createElement("input"); checkbox.type = "checkbox";
@@ -402,8 +405,13 @@
         position();
       }
       query.addEventListener("input", drawOptions);
-      selectAll.addEventListener("click", () => {
-        columnFilters.delete(index); page = 1; refilter(); render(); drawOptions();
+      toggleAll.addEventListener("click", () => {
+        const values = columnValues(index);
+        const current = columnFilters.get(index);
+        const allSelected = values.every(value => !current || current.has(value));
+        if (allSelected) columnFilters.set(index, new Set());
+        else columnFilters.delete(index);
+        page = 1; refilter(); render(); drawOptions();
       });
       reset.addEventListener("click", () => {
         columnFilters.delete(index); page = 1; refilter(); render(); closeColumnFilter(true);
