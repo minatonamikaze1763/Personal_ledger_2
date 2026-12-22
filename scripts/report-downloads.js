@@ -45,7 +45,7 @@
       width:Math.ceil(element.scrollWidth),height:Math.ceil(element.scrollHeight),
       windowWidth:Math.max(document.documentElement.clientWidth,element.scrollWidth),
       onclone(doc) {
-        doc.querySelectorAll(".vault-metric-download,.vault-download-control,.preview-column-filter,.sort-indicator,[data-export-ignore]").forEach(node => node.remove());
+        doc.querySelectorAll(".vault-metric-actions,.vault-metric-download,.vault-download-control,.preview-column-filter,.sort-indicator,[data-export-ignore]").forEach(node => node.remove());
       }
     });
   }
@@ -74,7 +74,10 @@
       try { await captureMetric(element, reportTitle(element)); } catch (error) { await errorNotice(error); }
       finally { button.disabled = false; }
     });
-    element.append(button);
+    const actions = document.createElement("div");
+    actions.className = "vault-metric-actions";
+    actions.append(button);
+    element.prepend(actions);
   }
   function scanMetrics(root = document) {
     if (root.nodeType === 1 && root.matches?.(metrics)) addMetricButton(root);
@@ -86,7 +89,7 @@
     let scheduled = false;
     new MutationObserver(records => {
       if (!records.some(record => [...record.addedNodes].some(node =>
-        node.nodeType === 1 && !node.classList.contains("vault-metric-download")))) return;
+        node.nodeType === 1 && !node.classList.contains("vault-metric-download") && !node.classList.contains("vault-metric-actions")))) return;
       if (scheduled) return;
       scheduled = true;
       requestAnimationFrame(() => { scheduled = false; scanMetrics(); });
