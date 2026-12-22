@@ -625,3 +625,31 @@ th.transaction-id { white-space:nowrap; }
   background:var(--panel3);color:var(--text);border:1px solid var(--line);border-radius:6px}
 .preview-column-actions button:hover{border-color:var(--gold2,#d4af37)}
 @media print{.preview-column-filter,.preview-column-menu{display:none!important}}
+
+
+/* Universal VaultSphere split-download controls and report PNG snapshots. */
+.vault-download-control{position:relative;display:inline-flex;align-items:stretch;flex:none;margin-left:auto;max-width:100%}
+.vault-download-control>.report-btn{margin:0;min-height:38px;border-radius:7px}
+.vault-download-control .vault-download-main{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:7px 0 0 7px;border-right:0;white-space:nowrap}
+.vault-download-control .vault-download-toggle{display:grid;place-items:center;padding:8px 10px;min-width:34px;border-radius:0 7px 7px 0;border-left:1px solid var(--line-strong)}
+.vault-download-control .vault-download-main:disabled,.vault-download-control .vault-download-toggle:disabled{opacity:.55;cursor:wait}
+.vault-download-menu{position:absolute;z-index:1150;right:0;top:calc(100% + 5px);width:max-content;min-width:205px;max-width:calc(100vw - 24px);padding:5px;background:var(--panel2);color:var(--text);border:1px solid var(--line-strong);border-radius:9px;box-shadow:0 12px 32px #000a}
+.vault-download-menu[hidden]{display:none!important}
+.vault-download-option{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;margin:0;border:0;border-radius:6px;background:transparent;color:var(--text);font-size:.82rem;text-align:left;white-space:nowrap}
+.vault-download-option:hover,.vault-download-option:focus-visible{background:var(--panel3);color:var(--gold2)}
+.vault-download-option[aria-checked=true]{background:var(--panel3);color:var(--gold2);font-weight:700}
+.vault-metric-download{position:absolute;z-index:2;top:10px;right:10px;display:inline-flex;align-items:center;gap:5px;min-height:27px;padding:4px 7px;margin:0;background:var(--panel3);border:1px solid var(--line-strong);border-radius:6px;color:var(--gold2);font-size:.68rem;line-height:1;cursor:pointer}
+.vault-metric-download:hover,.vault-metric-download:focus-visible{background:var(--panel2);border-color:var(--gold2)}
+.vault-metric-download:disabled{opacity:.55;cursor:wait}
+.audit-card,.audit-summary,.analytics-tile,.chart-card,.accounting-metric,.vault-report-summary,.summary-box,.period-analytics>.report-table-section{position:relative}
+.audit-card:has(>.vault-metric-download)>h2,.analytics-tile:has(>.vault-metric-download)>h3,.chart-card:has(>.vault-metric-download)>h3{padding-right:80px}
+.vault-export-sheet{position:fixed;z-index:-10;top:0;left:0;pointer-events:none;box-sizing:border-box;width:1200px;max-width:none;padding:25px 28px;background:#171714;color:#f6f3eb;font-family:"DM Sans",Arial,sans-serif;line-height:1.35}
+.vault-export-sheet>h2{margin:0 0 6px;color:#f0cb55;font-size:21px}
+.vault-export-sheet>p{margin:0 0 15px;color:#aaa69c;font-size:12px}
+.vault-export-sheet table{width:100%;border-collapse:collapse;table-layout:auto;color:#f6f3eb;background:#171714}
+.vault-export-sheet th,.vault-export-sheet td{padding:8px 9px;border:1px solid #44413b;font-size:11px;overflow-wrap:anywhere;white-space:normal;text-align:left;vertical-align:top}
+.vault-export-sheet th{background:#302a1f;color:#f0cb55;font-weight:700}
+.vault-export-sheet tbody tr:nth-child(even){background:#20201e}
+.vault-export-sheet tfoot td{border-top:2px solid #d4af37;font-weight:700;color:#f0cb55;background:#25221b}
+@media(max-width:640px){.vault-download-control{margin-left:0}.vault-download-control .vault-download-main{font-size:.75rem;padding:7px 9px}.vault-metric-download{font-size:.65rem;top:6px;right:6px}}
+@media print{.vault-download-control,.vault-metric-download,.vault-export-sheet{display:none!important}}
