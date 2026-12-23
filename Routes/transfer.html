@@ -77,7 +77,7 @@
   <div class="inputs-container">
     <div><label for="date">Date</label><input type="date" id="date" required /></div>
     <div><label for="desc">Description</label><input type="text" id="desc" placeholder="Enter description" required /></div>
-    <div><label for="amount">Amount</label><input type="number" id="amount" placeholder="0.00" required /></div>
+    <div><label for="amount">Amount</label><input type="number" id="amount" placeholder="0.00" step="0.01" min="0.01" required /></div>
         <div><label for="txnAccount">Account</label><select id="txnAccount" required>
       <option value="">Select Transaction Account</option>
     </select></div>
@@ -117,7 +117,7 @@
 
   
 </main>
-<script src="../scripts/transfer.js?v=20261216-recovery2"></script>
+<script src="../scripts/transfer.js?v=20261223-paise"></script>
   <script src="../scripts/navigation.js?v=20261207-global-layout" defer></script>
 
 </body>

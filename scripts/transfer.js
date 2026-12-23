@@ -76,14 +76,14 @@ function getSetting(key, fallback) {
       let data = JSON.parse(VaultCloud.storage.getItem(ledgerName) || "[]");
       if (!Array.isArray(data)) return 0;
       
-      let income = 0,
-        expense = 0;
+      // Sum in integer paise so exact-balance transfers are not blocked by floating-point drift.
+      let balancePaise = 0;
       data.forEach(tx => {
-        let amt = parseFloat(tx.amount) || 0;
-        if (tx.type === "income") income += amt;
-        if (tx.type === "expense") expense += amt;
+        const amt = Math.round((parseFloat(tx.amount) || 0) * 100);
+        if (tx.type === "income") balancePaise += amt;
+        if (tx.type === "expense") balancePaise -= amt;
       });
-      return income - expense;
+      return balancePaise / 100;
     } catch {
       return 0;
     }
@@ -180,7 +180,7 @@ function getSetting(key, fallback) {
       const transferResult = result.transferResult;
       await VaultDialog.notice({
         title: "Transfer completed",
-        message: `Transferred ${amount} (${acc}) from ${from} to ${to}.`,
+        message: `Transferred ${amount.toFixed(2)} (${acc}) from ${from} to ${to}.`,
         ...(transferResult ? { detail: `Debit ID: ${transferResult.transactionOut.id || "Pending"}\nCredit ID: ${transferResult.transactionIn.id || "Pending"}` } : {}),
         variant: "success"
       });
