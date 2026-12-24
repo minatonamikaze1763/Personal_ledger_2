@@ -4,14 +4,30 @@
   const KEY = "accountMasters";
   const MAX_GROUPS = 50, MAX_ACCOUNTS = 500, MAX_NAME = 100;
   let vahan = { connected: false, customers: [], finance: [], branches: [], masters: [], accounts: [], bookingCount:0 };
+  let automotiveCustomers = [];
+  const automotiveEnabled=()=>{
+    if(!window.VaultCloud?.ready)return false;
+    try{const profile=JSON.parse(VaultCloud.storage.getItem("vaultSettings")||"{}").profile?.value;
+      return profile?.type==="organization"&&profile?.businessModel==="automotive";
+    }catch{return false;}
+  };
+  async function refreshAutomotive(){
+    if(!automotiveEnabled()){automotiveCustomers=[];document.dispatchEvent(new Event("vault-customer-master-refreshed"));return [];}
+    const response=await VaultCloud.automotiveCustomers();
+    automotiveCustomers=Array.isArray(response.rows)?response.rows:[];
+    document.dispatchEvent(new Event("vault-customer-master-refreshed"));
+    return automotiveCustomers.slice();
+  }
+
   const vehicleLabel=m=>[m.model||m.name,m.variant].filter(Boolean).join(" · ");
   const unique=names=>[...new Map(names.filter(Boolean).map(n=>[key(n),n])).values()];
-  const importedGroups = () => [...(vahan.connected ? [
-    { name: "Customers", accounts: vahan.customers.map(c => c.id + " - " + c.name) },
-    { name: "Finance", accounts: unique([...vahan.finance,...vahan.masters.filter(m=>m.kind==="finance"&&m.active).map(m=>m.name)]) },
+  const importedGroups = () => [...((vahan.connected||automotiveEnabled()) ? [
+    { name: "Customers", accounts: unique([...(vahan.connected?vahan.customers.map(c=>c.id+" - "+c.name):[]),
+      ...(automotiveEnabled()?automotiveCustomers.map(c=>c.accountLabel):[])]) },
+    ...(vahan.connected?[{ name: "Finance", accounts: unique([...vahan.finance,...vahan.masters.filter(m=>m.kind==="finance"&&m.active).map(m=>m.name)]) },
     { name: "Vehicle models", accounts:unique(vahan.masters.filter(m=>m.kind==="vehicle"&&m.active).map(vehicleLabel)) },
     { name: "Payment ledgers", accounts:unique(vahan.masters.filter(m=>m.kind==="payment"&&m.active).map(m=>m.name)) },
-    { name: "Cloud accounting", accounts:unique(vahan.accounts.filter(m=>m.active).map(m=>m.name)) }
+    { name: "Cloud accounting", accounts:unique(vahan.accounts.filter(m=>m.active).map(m=>m.name)) }] : [])
      ] : []), {name:"Branches",accounts:linkedBranchCentres().map(b=>b.label)}];
   function isImportedMaster(name) { return ["customers","finance","vehicle models","payment ledgers","cloud accounting","branches"].includes(key(name)); }
   function sharedRecord(group,label){
@@ -258,5 +274,7 @@
     });
     return counts;
   }
-  window.VaultMasters = { addBranch, branchLabel, customerCentre, refreshVahan, mutateShared, sharedRecord, isLinked:()=>vahan.connected, sharedData:()=>vahan, imported, linkedCustomers, linkedBranches, linkedBranchCentres, isImportedMaster, isImportedAccount, filterOptions, read, save, defaults, validate, addMaster, addAccount, removeMaster, removeAccount, renameAccount, saveRenamedAccount, isActive, isSystem, isSystemGenerated, isSystemMaster, populate, usage, key };
+  window.VaultMasters = { automotiveEnabled, refreshAutomotive, automotiveCustomers:()=>automotiveCustomers.slice(), addBranch, branchLabel, customerCentre, refreshVahan, mutateShared, sharedRecord, isLinked:()=>vahan.connected, sharedData:()=>vahan, imported, linkedCustomers, linkedBranches, linkedBranchCentres, isImportedMaster, isImportedAccount, filterOptions, read, save, defaults, validate, addMaster, addAccount, removeMaster, removeAccount, renameAccount, saveRenamedAccount, isActive, isSystem, isSystemGenerated, isSystemMaster, populate, usage, key };
+  document.addEventListener("vault-ready",()=>{void refreshAutomotive().catch(e=>console.warn("Automotive customers sync unavailable:",e.message));});
+  document.addEventListener("vault-business-model-changed",()=>{void refreshAutomotive().catch(e=>console.warn("Automotive customers sync unavailable:",e.message));});
 })();
