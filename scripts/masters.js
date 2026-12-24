@@ -27,7 +27,7 @@
     $("accountCount").textContent = groups.reduce((n, group) => n + group.accounts.length, 0);
     const selection = accountMaster.value;
     accountMaster.replaceChildren(new Option("Select master", ""));
-    groups.filter(group => !VaultMasters.isImportedMaster(group.name)).forEach(group => accountMaster.append(new Option(group.name, group.name)));
+    groups.filter(group => !VaultMasters.isImportedMaster(group.name)||["Finance","Vehicle models","Payment ledgers"].includes(group.name)&&VaultMasters.isLinked()).forEach(group => accountMaster.append(new Option(group.name, group.name)));
     if (groups.some(group => group.name === selection)) accountMaster.value = selection;
     for (const form of [masterForm, accountForm]) for (const control of form.elements) control.disabled = locked();
     masterForm.hidden = accountForm.hidden = !VaultCloud.can("masters");
@@ -52,7 +52,7 @@
       const heading = el("div", "master-group-heading");
       heading.append(el("h3", "", group.name), el("p", "", group.accounts.length + " account" + (group.accounts.length === 1 ? "" : "s")));
       const controls = el("div", "master-row-actions");
-      if (VaultCloud.can("masters") && !VaultMasters.isImportedMaster(group.name)) controls.append(button("Add account", "fa-plus", () => { accountMaster.value = group.name; accountName.focus(); }, locked()));
+      if (VaultCloud.can("masters") && (!VaultMasters.isImportedMaster(group.name)||["Finance","Vehicle models","Payment ledgers"].includes(group.name)&&VaultMasters.isLinked())) controls.append(button("Add account", "fa-plus", () => { accountMaster.value = group.name; accountName.focus(); }, locked()));
       const protectedGroup = VaultMasters.isImportedMaster(group.name) || VaultMasters.isSystemMaster(group.name) || group.accounts.some(VaultMasters.isSystemGenerated);
       const deleteGroup = button("Delete master", "fa-trash", () => deleteMaster(group), locked() || protectedGroup, "danger-button");
       if (protectedGroup) { const badge = el("span","master-protected"); badge.append(icon("fa-lock"), document.createTextNode(" System protected")); controls.append(badge); } else if (VaultCloud.can("masters")) controls.append(deleteGroup);
@@ -64,7 +64,14 @@
         name.append(icon("fa-arrow-turn-up"), el("span", "", account));
         const n = usage(account);
         row.append(name, el("span", "master-node-meta", n + " transaction" + (n === 1 ? "" : "s")));
-        if (VaultMasters.isImportedAccount(account) || VaultMasters.isSystemGenerated(account)) { const badge = el("span","master-protected"); badge.append(icon("fa-lock"),document.createTextNode(" System account")); row.append(badge); }
+        const shared=VaultMasters.sharedRecord(group.name,account);
+        if(shared&&VaultCloud.can("masters")){
+          const actions=el("div","master-row-actions");
+          actions.append(button("Edit","fa-pen",()=>editShared(shared,account),locked()));
+          if(shared.kind!=="branch"&&shared.kind!=="finance")actions.append(button("Delete","fa-trash",()=>removeShared(shared,account),locked(),"danger-button"));
+          actions.append(button("Deactivate","fa-ban",()=>deactivateShared(shared,account),locked()||shared.kind==="branch"));
+          row.append(actions);
+        }else if (VaultMasters.isImportedAccount(account) || VaultMasters.isSystemGenerated(account)) { const badge = el("span","master-protected"); badge.append(icon("fa-lock"),document.createTextNode(" Read-only / linked")); row.append(badge); }
         else if (VaultCloud.can("masters")) {
           const actions = el("div","master-row-actions");
           if (!VaultMasters.isSystemGenerated(account)) {
@@ -136,6 +143,57 @@
       if (approved && !locked()) { const plan = VaultLedgers.planDelete(name); await persistOperation(() => VaultLedgers.save(plan)); }
     } catch(error) { warn(error); }
   }
+  async function persistShared(payload){
+    if(locked())return;
+    busy=true;setStatus("Synchronizing shared master…");render();
+    try{
+      await VaultMasters.mutateShared(payload);
+      groups=VaultMasters.read();counts=VaultMasters.usage();
+      setStatus("Synced to VAHAN Cloud Workspace and VaultSphere.","saved");
+    }catch(error){await VaultDialog.notice({title:"Master sync unavailable",message:error.message||"The shared master was not updated."});setStatus("Shared master change was not saved.","error");}
+    finally{busy=false;render();}
+  }
+  async function editShared(shared,label){
+    if(locked())return;
+    const next=await VaultDialog.input({title:"Edit linked "+shared.kind+" master",message:"Changes are applied to the dealership's existing Cloud Workspace master.",confirmLabel:"Save",icon:"fa-pen",input:{label:"Name",value:shared.kind==="vehicle"?shared.model:shared.name,maxLength:80}});
+    if(next===null||locked()||!next.trim())return;
+    const payload={kind:shared.kind,action:"update",id:shared.id,name:next.trim()};
+    if(shared.kind==="vehicle"){payload.model=next.trim();payload.variant=shared.variant;}
+    await persistShared(payload);
+  }
+  async function deactivateShared(shared,label){
+    if(locked())return;
+    if(!await VaultDialog.confirm({title:"Deactivate linked master?",message:label+" will be removed from new selection lists in both applications. Historical records remain unchanged.",confirmLabel:"Deactivate"}))return;
+    await persistShared({kind:shared.kind,action:"deactivate",id:shared.id});
+  }
+  async function removeShared(shared,label){
+    if(locked())return;
+    if(!await VaultDialog.confirm({title:"Delete unreferenced master?",message:"Cloud Workspace will reject deletion when any stock, customer, receipt or sale refers to "+label+".",confirmLabel:"Delete",variant:"danger"}))return;
+    await persistShared({kind:shared.kind,action:"delete",id:shared.id});
+  }
+  async function addShared(group,raw){
+    const kind={"Finance":"finance","Vehicle models":"vehicle","Payment ledgers":"payment"}[group];
+    if(!kind)throw Error("Choose a locally managed master.");
+    const payload={kind,action:"create",name:raw.trim()};
+    if(kind==="vehicle"){
+      payload.model=raw.trim();
+      const variant=window.prompt("Variant (optional)", "");
+      if(variant===null)return false;
+      payload.variant=variant.trim();
+    }
+    if(kind==="payment"){
+      const mode=window.prompt("Payment mode: Cash, Bank, Credit Card, or Custom","Bank");
+      if(mode===null)return false;
+      payload.mode=mode.trim();
+      if(payload.mode==="Custom"){
+        const modeLabel=window.prompt("Custom payment mode label","");
+        if(modeLabel===null)return false;
+        payload.modeLabel=modeLabel.trim();
+      }
+    }
+    await persistShared(payload);
+    return true;
+  }
   function persist(next, after) { return persistOperation(() => VaultMasters.save(next), after); }
   async function persistOperation(operation, after) {
     if (locked()) return;
@@ -188,7 +246,7 @@
   });
   accountForm.addEventListener("submit", async event => {
     event.preventDefault(); if (locked()) return;
-    try { await persist(VaultMasters.addAccount(groups, accountMaster.value, accountName.value), () => { accountName.value = ""; }); }
+    try { if(VaultMasters.isImportedMaster(accountMaster.value)){if(await addShared(accountMaster.value,accountName.value))accountName.value="";} else await persist(VaultMasters.addAccount(groups, accountMaster.value, accountName.value), () => { accountName.value = ""; }); }
     catch(error) { warn(error); }
   });
   search.addEventListener("input", renderList);
