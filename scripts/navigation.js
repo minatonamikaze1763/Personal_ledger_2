@@ -34,6 +34,20 @@
       document.addEventListener("vault-ready",renderLinks);
       document.addEventListener("vault-business-model-changed",renderLinks);
     }
+    // Keep desktop navigation on one line; collapse to a menu when the actual available width is insufficient.
+    const style=document.createElement("style");
+    style.textContent=".vault-shell .nav-links{flex-wrap:nowrap}.vault-shell.nav-compact .vault-shell-inner{grid-template-columns:minmax(0,1fr) auto;padding-bottom:10px}.vault-shell.nav-compact .vault-shell-actions{grid-column:2;grid-row:1}.vault-shell.nav-compact .hamburger{display:inline-flex}.vault-shell.nav-compact .vault-navigation{display:none;grid-column:1/-1;grid-row:2}.vault-shell.nav-compact .vault-navigation.is-open{display:block;border-top:1px solid var(--line);padding-top:8px}.vault-shell.nav-compact .nav-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.vault-shell.nav-compact .nav-links a{width:100%}";
+    document.head.append(style);
+    const fit=()=>{
+      shell.classList.remove("nav-compact");
+      if(list&&nav.clientWidth>0&&list.scrollWidth>nav.clientWidth+1)shell.classList.add("nav-compact");
+    };
+    const scheduleFit=()=>requestAnimationFrame(fit);
+    window.addEventListener("resize",scheduleFit);
+    document.addEventListener("vault-ready",scheduleFit);
+    document.addEventListener("vault-business-model-changed",scheduleFit);
+    document.fonts?.ready.then(scheduleFit);
+    scheduleFit();
     const setOpen = open => {
       nav.classList.toggle("is-open", open);
       toggle.setAttribute("aria-expanded", String(open));
