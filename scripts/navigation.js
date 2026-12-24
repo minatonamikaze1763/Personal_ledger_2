@@ -34,53 +34,60 @@
       document.addEventListener("vault-ready",renderLinks);
       document.addEventListener("vault-business-model-changed",renderLinks);
     }
-    // Keep desktop navigation on one line; collapse to a menu when the actual available width is insufficient.
+    // Priority navigation: keep the largest fitting prefix of native links.
+    if(!list)return;
+    const more=document.createElement("li"),button=document.createElement("button"),menu=document.createElement("ul");
+    more.className="vault-more";button.type="button";button.className="vault-more-button";button.innerHTML='More <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>';
+    menu.className="vault-more-menu";menu.id="vaultMoreMenu";menu.hidden=true;
+    button.setAttribute("aria-controls",menu.id);button.setAttribute("aria-expanded","false");
+    more.append(button,menu);toggle.hidden=true;
     const style=document.createElement("style");
     style.textContent=`
-.vault-shell:not(.nav-compact) .vault-shell-inner{grid-template-columns:auto minmax(0,1fr) auto;padding:10px var(--workspace-gutter);gap:12px}
-.vault-shell:not(.nav-compact) .vault-navigation{display:block;grid-column:2;grid-row:1;min-width:0}
-.vault-shell:not(.nav-compact) .vault-shell-actions{grid-column:3;grid-row:1}
-.vault-shell:not(.nav-compact) .hamburger{display:none}
-.vault-shell:not(.nav-compact) .nav-links{display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:3px}
-.vault-shell:not(.nav-compact) .nav-links li{flex:none}
-.vault-shell:not(.nav-compact) .nav-links a{padding:9px 8px;gap:5px;white-space:nowrap}
-.vault-shell .nav-links{flex-wrap:nowrap}
-.vault-shell.nav-compact .vault-shell-inner{grid-template-columns:minmax(0,1fr) auto;padding-bottom:10px}
-.vault-shell.nav-compact .vault-shell-actions{grid-column:2;grid-row:1}
-.vault-shell.nav-compact .hamburger{display:inline-flex}
-.vault-shell.nav-compact .vault-navigation,.vault-shell .vault-navigation.is-open{position:absolute;top:calc(100% + 8px);right:var(--workspace-gutter,16px);left:auto;width:min(260px,calc(100vw - 28px));max-height:calc(100vh - 90px);overflow:auto;box-sizing:border-box;background:var(--panel,#141414);border:1px solid var(--line,#444);border-radius:12px;padding:8px;box-shadow:0 12px 32px #0008;z-index:110}
-.vault-shell.nav-compact .vault-navigation{display:none}
-.vault-shell.nav-compact .vault-navigation.is-open{display:block}
-.vault-shell .vault-navigation.is-open .nav-links{display:flex;flex-direction:column;gap:3px;align-items:stretch}
-.vault-shell .vault-navigation.is-open .nav-links a{width:100%;border-radius:7px;min-height:40px;padding:9px 12px;box-sizing:border-box}
-.vault-shell .vault-navigation.is-open .nav-links a.active::after,.vault-shell .vault-navigation.is-open .nav-links a[aria-current="page"]::after{top:8px;bottom:8px;left:0;right:auto;width:2px;height:auto}
+.vault-shell .vault-shell-inner{grid-template-columns:auto minmax(0,1fr) auto;padding:10px var(--workspace-gutter);gap:12px}
+.vault-shell .vault-navigation{display:block;grid-column:2;grid-row:1;min-width:0}
+.vault-shell .vault-shell-actions{grid-column:3;grid-row:1}
+.vault-shell .hamburger{display:none!important}
+.vault-shell .nav-links{display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:4px;overflow:visible}
+.vault-shell .nav-links>li{flex:none}
+.vault-shell .nav-links a{white-space:nowrap}
+.vault-more{position:relative}
+.vault-more-button{display:flex;align-items:center;gap:7px;white-space:nowrap;background:transparent;color:var(--muted);border:0;border-radius:8px;padding:10px;font:inherit;font-size:.86rem;font-weight:600;cursor:pointer}
+.vault-more-button:hover,.vault-more-button[aria-expanded=true],.vault-more.has-active .vault-more-button{background:var(--panel2);color:var(--gold2)}
+.vault-more-menu{position:absolute;right:0;top:calc(100% + 8px);z-index:120;list-style:none;margin:0;padding:6px;min-width:180px;max-height:70vh;overflow:auto;background:var(--panel,#141414);border:1px solid var(--line,#444);border-radius:10px;box-shadow:0 12px 30px #0008}
+.vault-more-menu[hidden]{display:none!important}
+.vault-more-menu li{display:block}
+.vault-more-menu a{width:100%;box-sizing:border-box;border-radius:7px}
+@media(max-width:550px){.vault-shell .vault-shell-inner{grid-template-columns:minmax(0,1fr) auto;gap:8px}.vault-shell .vault-shell-actions{grid-column:2;grid-row:1}.vault-shell .vault-navigation{grid-column:1/-1;grid-row:2}}
 `;
     document.head.append(style);
+    const setOpen=open=>{menu.hidden=!open;button.setAttribute("aria-expanded",String(open));};
     const fit=()=>{
-      const wasOpen=nav.classList.contains("is-open");
-      nav.classList.remove("is-open");
-      shell.classList.remove("nav-compact");
-      if(list&&(nav.clientWidth<=0||list.scrollWidth>nav.clientWidth+1))shell.classList.add("nav-compact");
-      setOpen(wasOpen&&shell.classList.contains("nav-compact"));
+      const wasOpen=!menu.hidden;
+      // Restore moved nodes before measuring; a profile rerender replaces the entire list.
+      if(more.parentNode===list){for(const item of [...menu.children])list.insertBefore(item,more);more.remove();}
+      else menu.replaceChildren();
+      const items=[...list.children];
+      if(!items.length){setOpen(false);return;}
+      if(list.scrollWidth<=nav.clientWidth+1){setOpen(false);return;}
+      list.append(more);
+      while(list.scrollWidth>nav.clientWidth+1&&more.previousElementSibling){
+        menu.prepend(more.previousElementSibling);
+      }
+      more.classList.toggle("has-active",!!menu.querySelector('[aria-current="page"]'));
+      if(!menu.children.length){more.remove();setOpen(false);}else setOpen(wasOpen);
     };
-    const scheduleFit=()=>requestAnimationFrame(fit);
+    let pending=false;
+    const scheduleFit=()=>{if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;fit();});};
+    button.addEventListener("click",()=>setOpen(menu.hidden));
+    nav.addEventListener("click",event=>{if(event.target.closest("a"))setOpen(false);});
+    document.addEventListener("click",event=>{if(!more.contains(event.target))setOpen(false);});
+    document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!menu.hidden){setOpen(false);button.focus();}});
     window.addEventListener("resize",scheduleFit);
     document.addEventListener("vault-ready",scheduleFit);
     document.addEventListener("vault-business-model-changed",scheduleFit);
     document.fonts?.ready.then(scheduleFit);
+    if(window.ResizeObserver)new ResizeObserver(scheduleFit).observe(nav);
     scheduleFit();
-    const setOpen = open => {
-      nav.classList.toggle("is-open", open);
-      toggle.setAttribute("aria-expanded", String(open));
-      toggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
-      const icon = toggle.querySelector("i");
-      if (icon) icon.className = open ? "fa-solid fa-xmark" : "fa-solid fa-bars";
-    };
-    toggle.addEventListener("click", () => setOpen(!nav.classList.contains("is-open")));
-    nav.addEventListener("click",event=>{if(event.target.closest("a"))setOpen(false);});
-    document.addEventListener("click", event => { if (!shell.contains(event.target)) setOpen(false); });
-    document.addEventListener("keydown", event => { if (event.key === "Escape" && nav.classList.contains("is-open")) { setOpen(false); toggle.focus(); } });
-    window.matchMedia("(max-width:700px)").addEventListener("change", () => setOpen(false));
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initializeNavigation, { once:true });
   else initializeNavigation();
