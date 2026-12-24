@@ -36,11 +36,25 @@
     }
     // Keep desktop navigation on one line; collapse to a menu when the actual available width is insufficient.
     const style=document.createElement("style");
-    style.textContent=".vault-shell .nav-links{flex-wrap:nowrap}.vault-shell.nav-compact .vault-shell-inner{grid-template-columns:minmax(0,1fr) auto;padding-bottom:10px}.vault-shell.nav-compact .vault-shell-actions{grid-column:2;grid-row:1}.vault-shell.nav-compact .hamburger{display:inline-flex}.vault-shell.nav-compact .vault-navigation{display:none;grid-column:1/-1;grid-row:2}.vault-shell.nav-compact .vault-navigation.is-open{display:block;border-top:1px solid var(--line);padding-top:8px}.vault-shell.nav-compact .nav-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.vault-shell.nav-compact .nav-links a{width:100%}";
+    style.textContent=`
+.vault-shell .nav-links{flex-wrap:nowrap}
+.vault-shell.nav-compact .vault-shell-inner{grid-template-columns:minmax(0,1fr) auto;padding-bottom:10px}
+.vault-shell.nav-compact .vault-shell-actions{grid-column:2;grid-row:1}
+.vault-shell.nav-compact .hamburger{display:inline-flex}
+.vault-shell.nav-compact .vault-navigation,.vault-shell .vault-navigation.is-open{position:absolute;top:calc(100% + 8px);right:var(--workspace-gutter,16px);left:auto;width:min(260px,calc(100vw - 28px));max-height:calc(100vh - 90px);overflow:auto;box-sizing:border-box;background:var(--panel,#141414);border:1px solid var(--line,#444);border-radius:12px;padding:8px;box-shadow:0 12px 32px #0008;z-index:110}
+.vault-shell.nav-compact .vault-navigation{display:none}
+.vault-shell.nav-compact .vault-navigation.is-open{display:block}
+.vault-shell .vault-navigation.is-open .nav-links{display:flex;flex-direction:column;gap:3px;align-items:stretch}
+.vault-shell .vault-navigation.is-open .nav-links a{width:100%;border-radius:7px;min-height:40px;padding:9px 12px;box-sizing:border-box}
+.vault-shell .vault-navigation.is-open .nav-links a.active::after,.vault-shell .vault-navigation.is-open .nav-links a[aria-current="page"]::after{top:8px;bottom:8px;left:0;right:auto;width:2px;height:auto}
+`;
     document.head.append(style);
     const fit=()=>{
+      const wasOpen=nav.classList.contains("is-open");
+      nav.classList.remove("is-open");
       shell.classList.remove("nav-compact");
       if(list&&nav.clientWidth>0&&list.scrollWidth>nav.clientWidth+1)shell.classList.add("nav-compact");
+      setOpen(wasOpen&&(shell.classList.contains("nav-compact")||window.matchMedia("(max-width:700px)").matches));
     };
     const scheduleFit=()=>requestAnimationFrame(fit);
     window.addEventListener("resize",scheduleFit);
