@@ -44,7 +44,7 @@
   
   <link rel="stylesheet" href="styles/style.css?v=20261222-inline-png">
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script src="scripts/cloud.js?v=20261224-ledger-navigation-fix" defer></script>
+<script src="scripts/cloud.js?v=20261224-normalized-history" defer></script>
   <script src="scripts/ledger-view.js?v=20261216-projected-bank-ledgers"></script>
   <script src="scripts/report-preview.js?v=20261222-filter-toggle"></script>
   <script src="scripts/report-downloads.js?v=20261222-section-png"></script>
@@ -278,6 +278,7 @@
   <section class="table-panel"><div class="section-header"><div><h2>Transactions</h2><p>Review the entries in your selected ledger.</p></div><div class="changes-container">
     <button onclick="undoChange()"><i class="fa-solid fa-undo"></i> Undo Last Action</button>
     <button onclick="redoChange()"><i class="fa-solid fa-redo"></i> Redo Last Action</button>
+    <button type="button" id="serverTransactionHistory" hidden><i class="fa-solid fa-database"></i> Server history</button>
     <button type="button" id="exportLedgerTransactions"><i class="fa-solid fa-file-csv"></i> Export transactions (CSV)</button>
   </div></div>
   <div class="table-wrapper">
@@ -466,3 +467,4 @@
 </body>
 
 </html>
+

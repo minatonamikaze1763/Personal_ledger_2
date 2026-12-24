@@ -472,6 +472,63 @@
     if(!events.length)body.append(el("p","","No recorded edits since audit history was enabled."));
     d.onclose=()=>d.remove();document.body.append(d);d.showModal();
   }
+  async function showServerHistory() {
+    if (!ready || !access.isOwner) return;
+    if (!await flush()) return;
+    const ledger = state.currentLedgerKey;
+    if (!ledger) return;
+    const dialog = document.createElement("dialog");
+    dialog.className = "vault-audit-dialog";
+    dialog.setAttribute("aria-label", "Server transaction history");
+    const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;};
+    const header=el("header"), title=el("h2","Stored transactions · "+ledger), close=el("button","Close");
+    close.type="button";close.onclick=()=>dialog.close();header.className="audit-header";header.append(title,close);
+    const body=el("div");body.className="audit-body";
+    body.append(el("p","Read-only cashbook records. Journal projections and running balances remain in the main Transactions table."));
+    const wrapper=el("div");wrapper.className="table-wrapper";
+    const table=el("table"),head=table.createTHead().insertRow(),rows=table.createTBody();
+    for(const label of ["Transaction ID","Date","Account","Description","Debit","Credit"])head.append(el("th",label));
+    wrapper.append(table);body.append(wrapper);
+    const controls=el("div"),status=el("p"),prev=el("button","Previous"),next=el("button","Next"),refresh=el("button","Refresh"),size=el("select"),label=el("label","Rows ");
+    status.setAttribute("role","status");size.setAttribute("aria-label","Rows per page");
+    for(const n of [10,25,50,100])size.add(new Option(String(n),String(n)));
+    size.value="25";label.append(size);
+    for(const b of [prev,next,refresh])b.type="button";
+    controls.className="preview-pagination";controls.append(label,prev,next,refresh);body.append(status,controls);dialog.append(header,body);
+    let offset=0,expected=null,controller=null;
+    async function loadPage(reset=false){
+      controller?.abort();const current=new AbortController();controller=current;
+      if(reset){offset=0;expected=null;}
+      const limit=Number(size.value);
+      prev.disabled=next.disabled=true;status.textContent="Loading server records…";rows.replaceChildren();
+      try{
+        const params=new URLSearchParams({ledger,offset:String(offset),limit:String(limit),...(expected===null?{}:{revision:String(expected)})});
+        const page=await api("/transactions/page?"+params,"GET",undefined,{signal:current.signal});
+        if(current.signal.aborted||!dialog.open)return;
+        if(!Array.isArray(page.records)||!Number.isSafeInteger(page.total)||page.total<0||page.offset!==offset||page.limit!==limit)throw Error("Invalid pagination response");
+        expected=page.sourceRevision;
+        for(const entry of page.records){
+          const r=rows.insertRow();
+          const amt=Number(entry.amount).toFixed(2);
+          for(const value of [entry.transactionId||"—",entry.date,entry.account,entry.desc,entry.type==="expense"?amt:"—",entry.type==="income"?amt:"—"])r.insertCell().textContent=String(value??"");
+        }
+        status.textContent=page.total?"Showing "+(offset+1)+"–"+(offset+page.records.length)+" of "+page.total+" records":"No stored transactions";
+        prev.disabled=offset===0;next.disabled=offset+limit>=page.total;
+      }catch(e){
+        if(current.signal.aborted)return;
+        status.textContent=e.status===409?"Ledger changed. Select Refresh to load the latest records.":e.status===503||e.status===404?"Server history is not enabled yet. The main transaction table remains available.":e.message;
+      }
+    }
+    prev.onclick=()=>{offset=Math.max(0,offset-Number(size.value));void loadPage();};
+    next.onclick=()=>{offset+=Number(size.value);void loadPage();};
+    refresh.onclick=()=>void loadPage(true);size.onchange=()=>void loadPage(true);
+    dialog.onclose=()=>{controller?.abort();dialog.remove();};
+    document.body.append(dialog);dialog.showModal();void loadPage();
+  }
+  document.addEventListener("vault-ready",()=>{
+    const button=document.getElementById("serverTransactionHistory");
+    if(button){button.hidden=!access.isOwner;button.onclick=()=>void showServerHistory();}
+  });
   const formLoadingState = new WeakMap();
   window.VaultCloud = { async refreshState(){ if(!ready)throw Error("Workspace not loaded."); if(!await flush())throw Error("Resolve unsaved changes before refreshing."); const current=await api("/state"); view(current); banner("Connected to NDC Cloud · reports refreshed"); return revision; }, automotiveCustomers: () => api("/automotive/customers"),
     createAutomotiveCustomer: body => api("/automotive/customers","POST",body),
@@ -544,3 +601,4 @@
   get isOwner() { return access.isOwner; }, get username() { return access.username || ""; }, can, listSubUsers: () => api("/sub-users"), createSubUser: payload => api("/sub-users", "POST", payload), updateSubUser: (username, payload) => api("/sub-users/" + encodeURIComponent(username), "PATCH", payload), storage, validName, transactionId, entryByUser, attachTransactionId, refreshTransactionCells, exportTransactions, escape(value) { return String(value ?? "").replace(/[&<>"\x27]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\x27":"&#39;"})[ch]); }, get ready() { return ready; }, flush, logout };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initialize, { once: true }); else void initialize();
 })();
+
