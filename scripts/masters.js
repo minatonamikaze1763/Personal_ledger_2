@@ -259,6 +259,10 @@
     catch { setStatus("Cloud sync is still pending. Please retry.", "error"); }
     finally { busy = false; render(); }
   });
+  document.addEventListener("vault-customer-master-refreshed",()=>{
+    if(!initialized||busy||pending)return;
+    groups=VaultMasters.read();counts=VaultMasters.usage();render();
+  });
   document.addEventListener("vault-ready", async () => {
     try {
       groups = VaultMasters.read(); counts = VaultMasters.usage(); initialized = true;
