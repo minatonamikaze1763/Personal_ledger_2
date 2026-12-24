@@ -206,5 +206,6 @@
       groups = VaultMasters.read(); counts = VaultMasters.usage(); initialized = true;
       setStatus(VaultCloud.can("masters") ? "Workspace configuration ready." : "Read-only access: you can view masters, accounts and ledgers.", "saved"); render();
     } catch(error) { setStatus(error.message, "error"); }
+    void VaultMasters.refreshVahan().then(() => { if (initialized && !busy && !pending) { groups = VaultMasters.read(); counts = VaultMasters.usage(); render(); } });
   });
 })();
