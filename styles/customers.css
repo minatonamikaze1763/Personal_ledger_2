@@ -32,3 +32,12 @@
 @media(max-width:1100px){.customer-form-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:750px){.customer-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.customer-editor,.automotive-page .report-table-section{padding:14px}}
 @media(max-width:480px){.customer-form-grid{grid-template-columns:1fr}.customer-heading{align-items:flex-start}.customer-date-toolbar label{width:100%}}
+
+/* Keep the module selector visible while switching report bodies. */
+.customer-module-picker{display:grid;gap:8px;max-width:340px;margin:0 0 16px;color:var(--muted,#c5c5c5);font-size:13px;font-weight:600}
+.customer-module-picker select{width:100%;min-height:42px;border-radius:9px;padding:8px 12px}
+.customer-outstanding-summary{margin:12px 0;color:#d8bc78;font-size:13px}
+#unclosedCustomerTable{width:100%;min-width:960px;border-collapse:collapse}
+#unclosedCustomerTable th,#unclosedCustomerTable td{padding:11px 12px;white-space:nowrap}
+#unclosedCustomerTable .amount-negative{color:#ea8d82}
+#unclosedCustomersSection[hidden],#customerEditor[hidden],#customerRegister[hidden],.report-filter [hidden],.customer-module-picker[hidden]{display:none!important}
