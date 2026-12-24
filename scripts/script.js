@@ -265,113 +265,41 @@ ${ entry.type === 'income' ? '+' + entry.amount.toFixed(2) : '-' }
 }
 */
 function renderTable(displayData = ledgerProjection(), showRecurringOnly = false, fullProjectedData = ledgerProjection(), preservePage = false) {
-  const table = document.getElementById("tableBody");
-  const balanceDiv = document.getElementById("balance");
-
-  const openingBalanceSpan = document.getElementById("openingBalance");
-  const totalIncomeSpan = document.getElementById("totalIncome");
-  const totalExpenseSpan = document.getElementById("totalExpense");
-  const finalBalanceSpan = document.getElementById("finalBalance");
-
-  const preview = VaultPreview.mount(table.closest("table"), { search: false });
-  table.innerHTML = "";
-
-  let openingBalance = 0;
-  let balance = 0;
-  let totalIncome = 0;
-  let totalExpense = 0;
-
-  // ===== SORT DATA =====
-  // Use passed data directly (already projected) instead of calling ledgerProjection()
-  displayData = [...displayData].sort(
-    (a, b) => new Date(a.date) - new Date(b.date)
-  );
-
-  // Use full projected data for opening balance calculation (defaults to displayData if not provided)
-  const fullData = fullProjectedData;
-
-  // ===== OPENING BALANCE INJECTION =====
-  // Calculate opening balance from transactions strictly before the selected period's start date
-  // Use the date range filter inputs to determine the period start date
-  const startDateInput = document.getElementById("startDate");
-  const periodStartDate = startDateInput?.value;
-  const selectedAccount = document.getElementById("filter-accounts").value;
-
-  if (periodStartDate && currentLedgerKey) {
-    const beforeRange = fullData.filter(txn => txn.date < periodStartDate && (!selectedAccount || txn.account === selectedAccount));
-    openingBalance = getClosingBalance(beforeRange);
-
-      displayData.unshift({
-        date: periodStartDate,
-        type: "opening",
-        desc: "Opening Balance",
-        amount: openingBalance,
-        account: "Balance Diff"
-      });
+  const table=document.getElementById("ledgerTransactionTable");
+  const ledgerName=currentLedgerKey;
+  const input=id=>document.getElementById(id).value;
+  const amount=id=>{const n=parseFloat(input(id));return Number.isFinite(n)?n:null;};
+  const branchMap=new Map();
+  for(const entry of fullProjectedData){const branch=String(entry.branch||"HO");if(!branchMap.has(branch))branchMap.set(branch,String(VaultMasters.branchLabel(branch)));}
+  const query={ledger:ledgerName,filters:{desc:input("searchDesc"),type:input("filterType"),startDate:input("startDate"),endDate:input("endDate"),minAmount:amount("minAmount"),maxAmount:amount("maxAmount"),account:input("filter-accounts")},branches:[...branchMap].slice(0,1000)};
+  function setSummary(summary){
+    if(currentLedgerKey!==ledgerName)return;
+    const opening=summary.openingPaise/100,credit=summary.incomePaise/100,debit=summary.expensePaise/100,closing=summary.closingPaise/100;
+    document.getElementById("openingBalance").textContent=opening.toFixed(2);
+    document.getElementById("totalIncome").textContent=credit.toFixed(2);
+    document.getElementById("totalExpense").textContent=debit.toFixed(2);
+    document.getElementById("finalBalance").textContent=closing.toFixed(2);
+    document.getElementById("balance").textContent="Balance : "+currencySymbol+closing.toFixed(2);
+    updateWealthLight(credit,debit);showLowBalancePlan(closing);
   }
-  
-  // ===== RECURRING =====
-  const recurringIndices = getRecurringIndices(displayData);
-  
-  // ===== RENDER ROWS =====
-  displayData.forEach((entry, index) => {
-    const isRecurring = recurringIndices.has(index);
-    if (showRecurringOnly && !isRecurring) return;
-    
-    // ---- BALANCE LOGIC ----
-    if (entry.type === "opening") {
-      balance = entry.amount;
-      openingBalance = entry.amount;
-    } else if (entry.type === "income") {
-      balance += entry.amount;
-      totalIncome += entry.amount;
-    } else if (entry.type === "expense") {
-      balance -= entry.amount;
-      totalExpense += entry.amount;
+  function makeRow(record){
+    const entry=record.entry,row=document.createElement("tr");
+    // Columns are server-formatted using exactly the same values for display, sorting and filtering.
+    const first=row.insertCell();first.setAttribute("data-preview-number","");first.textContent=String(record.number);
+    for(let i=2;i<=12;i++){
+      const cell=row.insertCell();
+      if(i===5){
+        cell.append(document.createTextNode(String(entry.desc||"")));
+        if(record.recurring){const badge=document.createElement("span");badge.className="recurring-badge";badge.textContent="®";cell.append(" ",badge);}
+        if(entry.transactionType==="linked-transaction"){const badge=document.createElement("span");badge.className="highlight";badge.textContent=entry.transferredFrom===ledgerName?"to Ledger: "+entry.transferredTo:"from Ledger: "+entry.transferredFrom;cell.append(" ",badge);}
+      }else cell.textContent=record.cells[i];
+      if(i===7&&entry.type==="expense")cell.className="expense-label";
+      if(i===8&&entry.type==="income")cell.className="income-label";
     }
-    
-    const row = document.createElement("tr");
-    row.innerHTML = `
-      <td data-preview-number>${index + 1}</td>
-      <td>${VaultCloud.escape(entry.date)}</td>
-      <td>${VaultCloud.escape(entry.account)}</td><td>${VaultCloud.escape(VaultMasters.branchLabel(entry.branch))}</td>
-      <td>
-        ${VaultCloud.escape(entry.desc)}
-        ${isRecurring ? '<span class="recurring-badge">®</span>' : ''}
-        ${
-          entry.transactionType === "linked-transaction"
-            ? (entry.transferredFrom === currentLedgerKey
-                ? '<span class="highlight">to Ledger: ' + VaultCloud.escape(entry.transferredTo) + '</span>'
-                : '<span class="highlight">from Ledger: ' + VaultCloud.escape(entry.transferredFrom) + '</span>')
-            : ''
-        }
-      </td>
-      <td>
-        ${
-          entry.type === "opening"
-            ? "-"
-            : entry.type === "expense"
-            ? "Debit"
-            : "Credit"
-        }
-      </td>
-      <td class="${entry.type === "expense" ? "expense-label" : ""}">
-        ${entry.type === "expense" ? "-" + entry.amount.toFixed(2) : "-"}
-      </td>
-      <td class="${entry.type === "income" ? "income-label" : ""}">
-        ${entry.type === "income" ? "+" + entry.amount.toFixed(2) : "-"}
-      </td>
-      <td>${balance.toFixed(2)}</td>
-      <td>${VaultCloud.escape(String(entry.upiId ?? ""))}</td>
-      <td>${VaultCloud.escape(String(entry.utr ?? ""))}</td>
-      <td>${VaultCloud.escape(String(entry.customReference ?? ""))}</td>
-      <td class="actions">
-        
-      </td>
-    `;
-    VaultPreview.actionCell(row, entry.type === "opening" ? [] : entry.accountingSource ? VaultPreview.transactionActions(currentLedgerKey,entry) : [
-      { label: "View details", icon: "fa-eye", run: VaultPreview.transactionActions(currentLedgerKey, entry)[0].run },
-      VaultPreview.printAction(currentLedgerKey, entry),
+    const actionCell=row.insertCell();actionCell.className="actions";
+    VaultPreview.actionCell(row, entry.type === "opening" ? [] : entry.accountingSource ? VaultPreview.transactionActions(ledgerName,entry) : [
+      { label: "View details", icon: "fa-eye", run: VaultPreview.transactionActions(ledgerName, entry)[0].run },
+      VaultPreview.printAction(ledgerName, entry),
       ...(entry.attachments||[]).map(proof=>({label:"Download "+proof.kind,icon:"fa-download",run:()=>{const a=document.createElement("a");a.href=proof.data;a.download=proof.name;a.click();}})),
       {label:"View edit history",icon:"fa-clock-rotate-left",run:()=>VaultCloud.showHistory(VaultCloud.transactionId(entry))},
       ...(VaultCloud.can("editTransactions") ? [{ label: "Edit", icon: "fa-pen", run: () => editEntry(entry.id) }] : []),
@@ -379,22 +307,18 @@ function renderTable(displayData = ledgerProjection(), showRecurringOnly = false
     ]);
     if (entry.type === "opening") row.dataset.previewPinned = "true";
     VaultCloud.attachTransactionId(row, entry);
-    table.appendChild(row);
-  });
-  
-  preview.capture({ preservePage });
-  renderSelectedLedgerInsights(fullData);
-  // ===== SUMMARY UI =====
-  openingBalanceSpan.textContent = openingBalance.toFixed(2);
-  totalIncomeSpan.textContent = totalIncome.toFixed(2);
-  totalExpenseSpan.textContent = totalExpense.toFixed(2);
-  finalBalanceSpan.textContent = balance.toFixed(2);
-  
-  balanceDiv.textContent = `Balance : ${currencySymbol}${balance.toFixed(2)}`;
-  
-  updateWealthLight(totalIncome, totalExpense);
-  showLowBalancePlan(balance);
-  renderBudgetPlan();
+
+    return row;
+  }
+  // Analytics still use the authoritative bootstrap snapshot. The table itself
+  // never materializes the entire filtered ledger except when All/export is requested.
+  const start=query.filters.startDate,account=query.filters.account;
+  const opening=start?fullProjectedData.filter(e=>e.date<start&&(!account||e.account===account)).reduce((n,e)=>n+(e.type==="income"?1:e.type==="expense"?-1:0)*Math.round(e.amount*100),0):0;
+  const income=displayData.filter(e=>e.type==="income").reduce((n,e)=>n+Math.round(e.amount*100),0);
+  const expense=displayData.filter(e=>e.type==="expense").reduce((n,e)=>n+Math.round(e.amount*100),0);
+  setSummary({openingPaise:opening,incomePaise:income,expensePaise:expense,closingPaise:opening+income-expense});
+  VaultPreview.mountServer(table).update({query,request:(payload,signal)=>VaultCloud.fetchLedgerPage(payload,{signal}),makeRow,onSummary:setSummary},{preservePage});
+  renderSelectedLedgerInsights(fullProjectedData);renderBudgetPlan();
 }
 
 function getRecurringIndices(data) {
@@ -1678,3 +1602,4 @@ function renderSelectedLedgerInsights(data) {
   root.querySelector(".ledger-insight-credit-bar").style.width = (total ? incoming/total*100 : 0)+"%";
   root.querySelector(".ledger-insight-debit-bar").style.width = (total ? outgoing/total*100 : 0)+"%";
 }
+

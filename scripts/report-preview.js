@@ -539,8 +539,133 @@
     render();
     return api;
   }
-  window.VaultPreview = { mount, actionCell, transactionActions, printAction, ledgerActions, details, financialTotals,
+  // Server-backed home ledger preview. Other generated report tables retain their
+  // existing in-memory preview. Only a requested page is rendered; full exports
+  // and the explicit All option traverse bounded, revision-pinned API pages.
+  function mountServer(table) {
+    if(previews.has(table))return previews.get(table);
+    const el=(tag,cls,label)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(label!==undefined)n.textContent=label;return n;};
+    const body=table.tBodies[0],wrapper=table.parentElement,toolbar=el("div","preview-toolbar"),heading=el("div","preview-heading");
+    const hint=el("span","","Server-paginated transactions");heading.append(el("strong","","Report preview"),hint);
+    const clear=el("button","report-btn","Clear table filters"),retry=el("button","report-btn","Refresh page");
+    clear.type=retry.type="button";toolbar.append(heading,clear,retry);wrapper.before(toolbar);
+    const footer=el("div","preview-pagination"),status=el("span"),controls=el("div"),prev=el("button","","Previous"),next=el("button","","Next"),pageLabel=el("span"),label=el("label","preview-page-size","Show"),size=el("select");
+    prev.type=next.type="button";status.setAttribute("aria-live","polite");size.setAttribute("aria-label","Entries per page");
+    for(const count of PAGE_SIZES)size.add(new Option(count==="all"?"All":String(count),String(count)));
+    label.append(size,document.createTextNode("entries"));controls.append(label,prev,pageLabel,next);footer.append(status,controls);wrapper.after(footer);table.classList.add("workspace-preview-table");
+    let config=null,page=1,pageSize=10,sort={index:-1,direction:1},columns=new Map(),controller=null,version=0,total=0,menu=null;
+    const headers=Array.from(table.tHead.rows[0].cells),buttons=[],indicators=[];
+    const serialized=()=>[...columns].map(([index,c])=>({index,mode:c.mode,values:[...c.values]}));
+    const selected=(c,v)=>!c||(c.mode==="include"?c.values.has(v):!c.values.has(v));
+    function controlsState(){
+      clear.disabled=!columns.size&&sort.index===-1;
+      buttons.forEach(({index,button})=>{button.classList.toggle("preview-filter-active",columns.has(index));button.setAttribute("aria-pressed",String(columns.has(index)));});
+      indicators.forEach(({index,indicator})=>{indicator.textContent=sort.index===index?(sort.direction===1?"▲":"▼"):"⇅";indicator.closest("th").setAttribute("aria-sort",sort.index===index?(sort.direction===1?"ascending":"descending"):"none");});
+    }
+    function closeFilter(){if(!menu)return;menu.abort?.abort();menu.panel.remove();menu=null;}
+    function clearBody(message){body.replaceChildren();const cell=body.insertRow().insertCell();cell.colSpan=headers.length;cell.className="preview-empty";cell.textContent=message;}
+    function footerTotals(result){
+      let foot=table.tFoot;if(!foot)foot=table.createTFoot();
+      let tr=foot.querySelector('tr[data-vault-totals="true"]');if(!tr){tr=foot.insertRow();tr.dataset.vaultTotals="true";tr.className="preview-totals-row";}
+      tr.replaceChildren();
+      const money=n=>n==null?"—":"₹"+(n/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+      headers.forEach((h,i)=>{const c=tr.insertCell();c.className="preview-total-cell";if(h.hasAttribute("data-export-ignore")){c.setAttribute("data-export-ignore","");return;}
+        if(i===0)c.append(el("strong","preview-total-heading","TOTALS · "+result.total+" records"));
+        else if([7,8,9].includes(i))c.append(el("strong","preview-total-number",money(i===7?result.totals.debitPaise:i===8?result.totals.creditPaise:result.totals.closingPaise)));
+        else c.textContent="—";
+      });
+    }
+    async function fetchPage(c,params,signal,revision){
+      const result=await c.request({...c.query,sort:params.sort,columnFilters:params.columns,offset:params.offset,limit:params.limit,...(params.facet?{facet:params.facet}:{}),...(revision===undefined?{}:{revision})},signal);
+      if(params.facet)return result;
+      if(!Number.isSafeInteger(result.revision)||!Number.isSafeInteger(result.total)||result.total<0||result.offset!==params.offset||result.limit!==params.limit||!Array.isArray(result.records)||result.records.length>params.limit||(revision!==undefined&&result.revision!==revision))throw Error("Invalid or stale server transaction page");
+      return result;
+    }
+    async function collect(c,offset,limit,all,signal,filters,order){
+      let result=await fetchPage(c,{sort:order,columns:filters,offset,limit},signal),records=result.records.slice();
+      if(all)while(offset+records.length<result.total){
+        if(signal?.aborted)throw new DOMException("Cancelled","AbortError");
+        const part=await fetchPage(c,{sort:order,columns:filters,offset:offset+records.length,limit:100},signal,result.revision);
+        if(part.total!==result.total||!part.records.length)throw Error("Workspace changed during paging");
+        records.push(...part.records);
+      }
+      return {...result,records};
+    }
+    async function render(){
+      closeMenu();controller?.abort();const own=new AbortController();controller=own;const generation=++version,c=config;
+      controlsState();prev.disabled=next.disabled=true;
+      if(!c?.query.ledger){total=0;clearBody("No ledger selected.");status.textContent="0 records";pageLabel.textContent="Page 1 of 1";table.tFoot?.remove();return;}
+      table.setAttribute("aria-busy","true");status.textContent="Loading server records…";clearBody("Loading…");table.tFoot?.remove();
+      try{
+        const all=pageSize==="all",limit=all?100:pageSize,filters=serialized(),order={...sort};
+        let result=await collect(c,all?0:(page-1)*limit,limit,all,own.signal,filters,order);
+        if(own.signal.aborted||generation!==version)return;
+        const pages=all?1:Math.max(1,Math.ceil(result.total/limit));
+        if(page>pages){page=pages;void render();return;}
+        total=result.total;const fragment=document.createDocumentFragment();for(const record of result.records)fragment.append(c.makeRow(record));body.replaceChildren(fragment);if(!result.records.length)clearBody("No matching records.");
+        footerTotals(result);c.onSummary?.(result.summary);
+        status.textContent=total?"Showing "+(result.offset+1)+"–"+(result.offset+result.records.length)+" of "+total+" records":"0 records";
+        pageLabel.textContent="Page "+page+" of "+pages;hint.textContent=(all?"All records":limit+" records per page")+" · Server pagination · Totals across filtered records";
+        prev.disabled=page<=1;next.disabled=page>=pages;
+      }catch(e){if(own.signal.aborted||generation!==version)return;clearBody(e.status===409?"Workspace changed. Reload VaultSphere to reconcile.":e.message);status.textContent="Unable to load server transactions. Select Refresh page to retry.";}
+      finally{if(generation===version)table.removeAttribute("aria-busy");}
+    }
+    function openColumn(trigger,index,label){
+      if(menu?.trigger===trigger){closeFilter();return;}closeFilter();
+      const panel=el("div","preview-column-menu"),search=el("input"),options=el("div","preview-column-options"),actions=el("div","preview-column-actions"),toggle=el("button"),reset=el("button","","Clear filter");
+      search.type="search";search.placeholder="Search values…";search.setAttribute("aria-label","Search "+label+" values");toggle.type=reset.type="button";actions.append(toggle,reset);panel.append(el("strong","","Filter "+label),search,options,actions);document.body.append(panel);const m={panel,trigger,abort:null};menu=m;
+      const position=()=>{const r=trigger.getBoundingClientRect();panel.style.left=Math.max(8,Math.min(r.left,window.innerWidth-panel.offsetWidth-8))+"px";panel.style.top=Math.max(8,Math.min(r.bottom+4,window.innerHeight-panel.offsetHeight-8))+"px";};
+      const refreshToggle=()=>toggle.textContent=columns.has(index)?"Select all":"Clear all";
+      async function draw(){
+        m.abort?.abort();const own=new AbortController();m.abort=own;options.replaceChildren(el("span","","Loading values…"));
+        try{const c=config;if(!c?.query.ledger)return;const result=await fetchPage(c,{sort:{...sort},columns:serialized(),offset:0,limit:1,facet:{index,query:search.value}},own.signal);
+          if(menu!==m||own.signal.aborted)return;
+          if(!Array.isArray(result.values))throw Error("Invalid column values");
+          options.replaceChildren();
+          for(const value of result.values){const row=el("label","preview-column-option"),cb=el("input");cb.type="checkbox";cb.checked=selected(columns.get(index),value);cb.onchange=()=>{
+            const c=columns.get(index)||{mode:"exclude",values:new Set()};
+            if(c.mode==="include"){if(cb.checked)c.values.add(value);else c.values.delete(value);}
+            else{if(cb.checked)c.values.delete(value);else c.values.add(value);}
+            if(c.mode==="exclude"&&!c.values.size)columns.delete(index);else columns.set(index,c);
+            page=1;refreshToggle();void render();
+          };row.append(cb,el("span","",value||"(Empty)"));options.append(row);}
+          if(!result.values.length)options.append(el("span","preview-column-no-values","No values found."));
+          if(result.more)options.append(el("span","preview-column-no-values","More values available. Refine the search."));
+          position();
+        }catch(e){if(!own.signal.aborted&&menu===m)options.replaceChildren(el("span","",e.message));}
+      }
+      toggle.onclick=()=>{if(columns.has(index))columns.delete(index);else columns.set(index,{mode:"include",values:new Set()});page=1;refreshToggle();void render();void draw();};
+      reset.onclick=()=>{columns.delete(index);page=1;closeFilter();void render();};
+      let timer;search.oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{if(menu===m)void draw();},150);};
+      refreshToggle();position();search.focus();void draw();
+    }
+    headers.forEach((header,index)=>{
+      if(index<1||index>12)return;
+      const clone=header.cloneNode(true);clone.querySelectorAll(".sort-indicator,.preview-column-filter").forEach(n=>n.remove());const label=clone.textContent.trim();
+      let indicator=header.querySelector(".sort-indicator");if(!indicator){indicator=el("button","sort-indicator");indicator.type="button";header.append(" ",indicator);}
+      indicator.setAttribute("role","button");indicator.tabIndex=0;indicator.setAttribute("aria-label","Sort by "+label);
+      indicator.onclick=()=>{sort={index,direction:sort.index===index?-sort.direction:1};page=1;closeFilter();void render();};
+      indicator.onkeydown=e=>{if(indicator.tagName!=="BUTTON"&&["Enter"," "].includes(e.key)){e.preventDefault();indicator.click();}};
+      indicators.push({index,indicator});const button=el("button","preview-column-filter");button.type="button";button.innerHTML='<i class="fa-solid fa-filter" aria-hidden="true"></i>';button.setAttribute("aria-label","Filter "+label);button.setAttribute("aria-haspopup","true");button.onclick=e=>{e.stopPropagation();openColumn(button,index,label);};header.append(" ",button);buttons.push({index,button});
+    });
+    document.addEventListener("pointerdown",e=>{if(menu&&!menu.panel.contains(e.target)&&!menu.trigger.contains(e.target))closeFilter();});
+    document.addEventListener("keydown",e=>{if(menu&&e.key==="Escape")closeFilter();});
+    prev.onclick=()=>{if(page>1){page--;closeFilter();void render();}};
+    next.onclick=()=>{if(pageSize!=="all"&&page*pageSize<total){page++;closeFilter();void render();}};
+    size.onchange=()=>{pageSize=size.value==="all"?"all":Number(size.value);page=1;closeFilter();void render();};
+    clear.onclick=()=>{columns.clear();sort={index:-1,direction:1};page=1;closeFilter();void render();};
+    retry.onclick=()=>{closeFilter();void render();};
+    const api={
+      update(nextConfig,{preservePage=false}={}){if(config?.query.ledger!==nextConfig.query.ledger){columns.clear();sort={index:-1,direction:1};page=1;}if(!preservePage)page=1;config=nextConfig;closeFilter();void render();},
+      async exportRows(){const c=config,generation=version;if(!c?.query.ledger)return [];const result=await collect(c,0,100,true,undefined,serialized(),{...sort});if(version!==generation)throw Error("Transaction filters changed during export. Try again.");footerTotals(result);return result.records.map(c.makeRow);}
+    };
+    previews.set(table,api);
+    window.VaultDownloads?.mountTable(table,{toolbar,pageSize:()=>pageSize,originalCsv:document.getElementById("exportLedgerTransactions")});
+    controlsState();return api;
+  }
+  window.VaultPreview = { mount, mountServer, actionCell, transactionActions, printAction, ledgerActions, details, financialTotals,
     exportRows(table) { return previews.get(table)?.exportRows(); },
     footerRows(table){return Array.from(table?.tFoot?.rows||[]);}
   };
 })();
+

@@ -172,8 +172,8 @@
       .some(cell => !/^TRAN\d{7,}$/.test(cell.textContent.trim()))))
       throw new Error("Transaction IDs are pending sync. Try again after NDC Cloud saves.");
   }
-  function reportRows(table) {
-    const rows = window.VaultPreview?.exportRows(table) ?? Array.from(table.tBodies[0]?.rows || []);
+  async function reportRows(table) {
+    const rows = await (window.VaultPreview?.exportRows(table) ?? Array.from(table.tBodies[0]?.rows || []));
     safeTransactionIds(rows);
     if (!rows.length) throw new Error("There are no matching report records to export.");
     return rows;
@@ -244,12 +244,9 @@
   }
   async function runTable(table,name,format,pageSize,originalCsv) {
     await synced();
-    const rows=reportRows(table);
-    if (format==="csv") {
-      if (originalCsv) originalCsv.click();
-      else csv(table,rows,name);
-      return;
-    }
+    if (format==="csv" && originalCsv && table.id==="ledgerTransactionTable") { originalCsv.click(); return; }
+    const rows=await reportRows(table);
+    if (format==="csv") { if(originalCsv)originalCsv.click();else csv(table,rows,name); return; }
     if(format==="pdf") {
       const jspdf=await load("pdf");
       const pdf=new jspdf.jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
@@ -310,3 +307,4 @@
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",installMetricObserver);
   else installMetricObserver();
 })();
+

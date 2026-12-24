@@ -102,7 +102,9 @@
   async function exportTransactions(table, filename) {
     if (!table || !ready) return;
     if (!await flush()) { await VaultDialog.notice({title:"Export unavailable",message:"Please resolve the cloud save error before exporting."}); return; }
-    const rows = window.VaultPreview?.exportRows(table) ?? Array.from(table.querySelectorAll("tbody tr"));
+    let rows;
+    try { rows = await (window.VaultPreview?.exportRows(table) ?? Array.from(table.querySelectorAll("tbody tr"))); }
+    catch(e){await VaultDialog.notice({title:"Export unavailable",message:e.message});return;}
     if (rows.some(row => Array.from(row.querySelectorAll("[data-transaction-key]")).some(cell => !validTransactionId(cell.textContent)))) {
       await VaultDialog.notice({title:"Transaction IDs pending",message:"Please try again after syncing with NDC Cloud."});
       return;
@@ -530,7 +532,12 @@
     if(button){button.hidden=!access.isOwner;button.onclick=()=>void showServerHistory();}
   });
   const formLoadingState = new WeakMap();
-  window.VaultCloud = { async refreshState(){ if(!ready)throw Error("Workspace not loaded."); if(!await flush())throw Error("Resolve unsaved changes before refreshing."); const current=await api("/state"); view(current); banner("Connected to NDC Cloud · reports refreshed"); return revision; }, automotiveCustomers: () => api("/automotive/customers"),
+  window.VaultCloud = { async fetchLedgerPage(payload,options={}){
+    if(!ready)throw Error("Workspace not loaded.");
+    if(!await flush())throw Error("Resolve unsaved changes before loading transactions.");
+    if(payload.revision!==undefined&&payload.revision!==revision)throw Object.assign(Error("Workspace changed. Reload VaultSphere to reconcile."),{status:409});
+    return api("/transactions/query","POST",{...payload,revision},{signal:options.signal});
+  }, async refreshState(){ if(!ready)throw Error("Workspace not loaded."); if(!await flush())throw Error("Resolve unsaved changes before refreshing."); const current=await api("/state"); view(current); banner("Connected to NDC Cloud · reports refreshed"); return revision; }, automotiveCustomers: () => api("/automotive/customers"),
     createAutomotiveCustomer: body => api("/automotive/customers","POST",body),
     updateAutomotiveCustomer: (id,body) => api("/automotive/customers/"+encodeURIComponent(id),"PATCH",body),
     automotiveOutstanding: () => api("/automotive/unclosed-accounts"),
