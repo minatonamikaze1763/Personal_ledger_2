@@ -1640,6 +1640,18 @@ document.addEventListener("vault-ready", async function() {
     console.log(`[Home Render] Initial render completed in ${(performance.now() - startTime).toFixed(2)}ms`);
   });
 
+  // Defer VAHAN sync to background - don't block Home page render
+  try {
+    await VaultMasters.refreshVahan();
+    const freshBranches = VaultMasters.linkedBranchCentres();
+    const branch = document.getElementById("txnBranch");
+    const selectedBranch = branch.value;
+    branch.replaceChildren(...freshBranches.map(b=>new Option(b.label,b.value)));
+    if ([...branch.options].some(o => o.value === selectedBranch)) branch.value = selectedBranch;
+  } catch (e) {
+    console.warn("VAHAN sync failed (non-blocking):", e.message);
+  }
+
 });
 
 function renderSelectedLedgerInsights(data) {
