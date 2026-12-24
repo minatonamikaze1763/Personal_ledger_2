@@ -246,6 +246,13 @@ function initProfileSettings() {
   const getSaved = () => JSON.parse(VaultCloud.storage.getItem(SETTINGS_KEY) || "{}");
   let savedProfile = getSaved().profile?.value || {};
   const getType = () => form.elements.profileType.value;
+  const modelLabel=document.createElement("label");
+  modelLabel.textContent="Business model";
+  const model=document.createElement("select");model.name="businessModel";
+  model.add(new Option("Default","default"));model.add(new Option("Automotive Industry","automotive"));
+  model.value=savedProfile.businessModel==="automotive"?"automotive":"default";
+  modelLabel.append(model);organization.append(modelLabel);
+
   const getValue = name => form.elements.namedItem(name).value.trim();
   const say = (message, error = false) => {
     status.textContent = message;
@@ -277,6 +284,7 @@ function initProfileSettings() {
     const profile = { type };
     for (const name of PROFILE_FIELDS) profile[name] = getValue(name);
     if (type === "organization") {
+      profile.businessModel=model.value;
       profile.organization = Object.fromEntries(ORGANIZATION_FIELDS.map(name => [name, getValue(name)]));
     }
     const required = ["name", "phone", "designation", "address"];
@@ -294,6 +302,7 @@ function initProfileSettings() {
       VaultCloud.storage.setItem(SETTINGS_KEY, JSON.stringify(values));
       if (await VaultCloud.flush()) {
         savedProfile = profile;
+        document.dispatchEvent(new CustomEvent("vault-business-model-changed"));
         if (profile.type === "individual") {
           for (const name of ORGANIZATION_FIELDS) form.elements.namedItem(name).value = "";
         }
