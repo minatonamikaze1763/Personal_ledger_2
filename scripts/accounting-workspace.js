@@ -78,7 +78,7 @@ const depreciation=j=>book.journals.filter(x=>x.kind==="depreciation"&&x.link===
 function filters(){const y=$("fy").value;return {from:$("from").value||(y?y+"-04-01":""),to:$("to").value||(y?(Number(y)+1)+"-03-31":""),centre:$("centre").value};}
 function updateReportControls(module){
  $("results").classList.toggle("audit-table",module==="audit"); $("outstandingCards").hidden=module!=="outstanding"; const label=$("module").selectedOptions[0].textContent;$("heading").textContent=label;
- $("closeFinance").hidden=!VaultCloud.can("accounting"); $("add").hidden=module==="approvals"?!(VaultCloud.can("entries")||VaultCloud.can("accounting")):!VaultCloud.can("accounting")||["trial","balance","profit","audit","outstanding","finance-pending","finance-closed","customer-differences"].includes(module); $("runRecurring").hidden=module!=="recurring"||!VaultCloud.can("accounting");
+ $("closeFinance").hidden=module==="unclosed-customers"||!VaultCloud.can("accounting"); $("add").hidden=module==="approvals"?!(VaultCloud.can("entries")||VaultCloud.can("accounting")):!VaultCloud.can("accounting")||["trial","balance","profit","audit","outstanding","finance-pending","finance-closed","customer-differences","unclosed-customers"].includes(module); $("runRecurring").hidden=module!=="recurring"||!VaultCloud.can("accounting");
  $("add").textContent=module==="journal"?"New journal voucher":module==="reconciliation"?"New reconciliation":module==="centre"?"New cost centre":module==="year"?"Add financial year":"New entry";
 }
 function render(requestId){
@@ -457,7 +457,11 @@ async function selectReport(force=false){
      render(requestId);
      return;
    }
-   const result=await VaultCloud.fetchReport(module,{from,to,centre,query:query.trim()},{signal});
+   const result=module==="unclosed-customers"?await (async()=>{
+     const data=await VaultCloud.automotiveOutstanding();
+     const records=(data.rows||[]).filter(r=>{const d=String(r.lastTransactionAt||"").slice(0,10);return(!from||d>=from)&&(!to||d<=to);});
+     return {headers:["Customer ID","Customer","Mobile","Received (₹)","Returned (₹)","Unclosed balance (₹)","Transactions","Ledgers","Last activity"],rows:records.map(r=>({cells:[r.code,r.name,r.phone||"—",fmt(r.received),fmt(r.returned),fmt(r.outstanding),r.transactionCount,(r.ledgers||[]).join(", "),r.lastTransactionAt]})),summary:"Lifetime Home transaction balances; dates filter last activity only. Cost centre does not apply.",summaryMetrics:[],balanceExportSummary:[]};
+   })():await VaultCloud.fetchReport(module,{from,to,centre,query:query.trim()},{signal});
    if(!checkRequest(requestId))return;
    const {headers,rows,summary,summaryMetrics,balanceExportSummary,outstandingHTML}=result;
    reportCache.set(cacheKey,{headers,rows,summary,summaryMetrics,balanceExportSummary,outstandingHTML:outstandingHTML||""});
@@ -483,6 +487,7 @@ async function init(){
  reportLoading(true);
  try{
   read(); // Load local state first, no VAHAN sync
+  if(VaultMasters.automotiveEnabled?.())$("module").add(new Option("Unclosed customer accounts report","unclosed-customers"));
   const requested=new URLSearchParams(location.search).get("module");
   if(requested&&[...$("module").options].some(o=>o.value===requested))$("module").value=requested;
   const lookup=new URLSearchParams(location.search).get("query");if(lookup)$("query").value=lookup.slice(0,100);
@@ -495,7 +500,7 @@ async function init(){
   $("cancelClosing").onclick=()=>$("closingDialog").close();
   $("closingForm").onsubmit=saveClosing;$("runRecurring").onclick=()=>review("run");
   refreshSelectors();
-  if(specialReport($("module").value)){void selectReport();}else render();
+  if(specialReport($("module").value)||$("module").value==="unclosed-customers"){void selectReport();}else render();
   // Defer VAHAN sync until after initial render (FIX 3)
   VaultMasters.refreshVahan(false).catch(()=>{});
  }finally{if(!currentAbortController)reportLoading(false);}
