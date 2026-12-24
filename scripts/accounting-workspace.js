@@ -49,8 +49,9 @@ const settings=()=>JSON.parse(VaultCloud.storage.getItem("vaultSettings")||"{}")
 const read=()=>{const saved=settings().accountingBook?.value||E.empty();const branches=VaultMasters.linkedBranchCentres();book={...saved,centres:[...new Set([...saved.centres,...branches.map(b=>b.value)])]};masters=VaultMasters.read();data=Object.fromEntries(JSON.parse(VaultCloud.storage.getItem("ledgers")||"[]").map(n=>[n,null]));legacy=null;invalidateReports();};
 const ledgerData=()=>Object.fromEntries(Object.keys(data).map(n=>[n,JSON.parse(VaultCloud.storage.getItem(n)||"[]")]));
 const ensureLegacy=()=>{if(!legacy)legacy=E.legacyPostings(ledgerData(),masters);return legacy;};
-const centreLabel=value=>VaultMasters.linkedBranchCentres().find(b=>b.value===value)?.label||value;
-const centreOptions=()=>book.centres.map(c=>option(c,centreLabel(c))).join("");
+const centreLabel=value=>VaultMasters.branchLabel(value);
+const selectableCentres=()=>[...new Set([...book.centres.filter(c=>!String(c).startsWith("VAHAN:")),...VaultMasters.linkedBranchCentres().map(b=>b.value)])];
+const centreOptions=()=>selectableCentres().map(c=>option(c,centreLabel(c))).join("");
 const defaultCentre=()=>book.centres.includes("HO")?"HO":book.centres[0]||"";
 const all=()=>[...ensureLegacy().journals,...book.journals];
 const option=(value,label=value)=>'<option value="'+esc(value)+'">'+esc(label)+'</option>';
@@ -426,7 +427,7 @@ async function save(event){event.preventDefault();if(busy||(!VaultCloud.can("acc
  VaultCloud.storage.setItem("vaultSettings",JSON.stringify(s));if(!await VaultCloud.flush()){book=next;invalidateReports();$("entryDialog").close();refreshSelectors();render();await VaultDialog.notice({title:"Cloud save pending",message:"Resolve the cloud save error before entering more records."});return;}
  book=next;invalidateReports();$("entryDialog").close();refreshSelectors();render();await VaultDialog.notice({title:"Entry saved",message:"Accounting record successfully saved.",variant:"success"});
  }catch(e){$("formError").textContent=e.message;}finally{busy=false;stopLoading();}}
-function refreshSelectors(){for(const [id,values] of [["fy",book.years.map(y=>[y,y+"-"+(y+1)])],["centre",book.centres.map(c=>[c,centreLabel(c)])]]){const el=$(id),old=el.value;el.innerHTML=option("",id==="fy"?"All years":"All centres")+values.map(([v,l])=>option(v,l)).join("");el.value=old;}}
+function refreshSelectors(){for(const [id,values] of [["fy",book.years.map(y=>[y,y+"-"+(y+1)])],["centre",selectableCentres().map(c=>[c,centreLabel(c)])]]){const el=$(id),old=el.value;el.innerHTML=option("",id==="fy"?"All years":"All centres")+values.map(([v,l])=>option(v,l)).join("");el.value=old;}}
 function exportCSV(){const safe=v=>'"'+String(v??"").replace(/^[=+\-@\t\r]/,"'$&").replaceAll('"','""')+'"';const csv=[...(balanceExportSummary.length?[["Balance sheet summary","Amount (₹)","Status"],...balanceExportSummary,[]]:[]),["Sl.No",...headers],...(VaultPreview.exportRows($("results"))||[]).map((r,i)=>[i+1,...Array.from(r.cells).slice(1,-1).map(c=>c.textContent)]),...(VaultPreview.footerRows($("results"))||[]).map(r=>Array.from(r.cells).filter(c=>!c.hasAttribute("data-export-ignore")).map(c=>c.textContent.trim()))].map(r=>r.map(safe).join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="VaultSphere-"+$("module").value+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function reverseVoucher(j){if(!VaultCloud.can("accounting"))return;if(!await VaultDialog.confirm({title:"Reverse voucher?",message:"Post an equal and opposite journal without deleting the original?",confirmLabel:"Reverse",variant:"danger"}))return;const next=structuredClone(book);next.journals.push({id:id(),kind:"reversal",link:j.id,date:today(),description:"Reversal: "+j.description.slice(0,280),party:j.party,centre:j.centre,reference:j.id,author:VaultCloud.username+(VaultCloud.isOwner?"-admin":"-sub-user"),createdAt:new Date().toISOString(),lines:j.lines.map(l=>({...l,debit:l.credit,credit:l.debit}))});if(!E.validateBook(next))return VaultDialog.notice({title:"Invalid reversal",message:"This voucher cannot be reversed."});const s=settings();s.accountingBook={value:next};VaultCloud.storage.setItem("vaultSettings",JSON.stringify(s));if(await VaultCloud.flush()){book=next;invalidateReports();render();}else await VaultDialog.notice({title:"Cloud save pending",message:"Resolve the cloud save error before continuing."});}
 async function review(action,id){if(!VaultCloud.can("accounting"))return;if(!await VaultDialog.confirm({title:action==="run"?"Generate due requests?":action+" entry?",message:"This updates the server-managed workflow.",confirmLabel:"Continue"}))return;try{workflow=await VaultCloud.workflowAction({action,id});read();workflowLoaded=true;render();}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}}
@@ -502,7 +503,7 @@ async function init(){
   refreshSelectors();
   if(specialReport($("module").value)||$("module").value==="unclosed-customers"){void selectReport();}else render();
   // Defer VAHAN sync until after initial render (FIX 3)
-  VaultMasters.refreshVahan(false).catch(()=>{});
+  VaultMasters.refreshVahan(false).then(()=>{read();refreshSelectors();if(!busy)void selectReport(true);}).catch(()=>{});
  }finally{if(!currentAbortController)reportLoading(false);}
  let queryDebounceTimer=null;
  const changeReport=()=>{clearTimeout(queryDebounceTimer);void selectReport();};
