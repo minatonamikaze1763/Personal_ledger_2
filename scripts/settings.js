@@ -315,6 +315,15 @@ async function initVahanLink() {
   const status = document.getElementById("vahanLinkStatus");
   const disconnect = document.getElementById("vahanLinkDisconnect");
   if (!form || !status) return;
+  const section = document.getElementById("vahanWorkspaceSettings");
+  // Temporarily suspend new self-service links without disconnecting existing dealerships.
+  if (section?.dataset.ndcLinkingDisabled === "true") {
+    section.hidden = true;
+    form.hidden = true;
+    form.querySelectorAll("input,button").forEach(control => { control.disabled = true; });
+    if (disconnect) { disconnect.hidden = true; disconnect.disabled = true; }
+    return;
+  }
   const show = async () => {
     try {
       const link = await VaultCloud.vahanWorkspace();
