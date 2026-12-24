@@ -37,6 +37,13 @@
     // Keep desktop navigation on one line; collapse to a menu when the actual available width is insufficient.
     const style=document.createElement("style");
     style.textContent=`
+.vault-shell:not(.nav-compact) .vault-shell-inner{grid-template-columns:auto minmax(0,1fr) auto;padding:10px var(--workspace-gutter);gap:12px}
+.vault-shell:not(.nav-compact) .vault-navigation{display:block;grid-column:2;grid-row:1;min-width:0}
+.vault-shell:not(.nav-compact) .vault-shell-actions{grid-column:3;grid-row:1}
+.vault-shell:not(.nav-compact) .hamburger{display:none}
+.vault-shell:not(.nav-compact) .nav-links{display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:3px}
+.vault-shell:not(.nav-compact) .nav-links li{flex:none}
+.vault-shell:not(.nav-compact) .nav-links a{padding:9px 8px;gap:5px;white-space:nowrap}
 .vault-shell .nav-links{flex-wrap:nowrap}
 .vault-shell.nav-compact .vault-shell-inner{grid-template-columns:minmax(0,1fr) auto;padding-bottom:10px}
 .vault-shell.nav-compact .vault-shell-actions{grid-column:2;grid-row:1}
@@ -53,8 +60,8 @@
       const wasOpen=nav.classList.contains("is-open");
       nav.classList.remove("is-open");
       shell.classList.remove("nav-compact");
-      if(list&&nav.clientWidth>0&&list.scrollWidth>nav.clientWidth+1)shell.classList.add("nav-compact");
-      setOpen(wasOpen&&(shell.classList.contains("nav-compact")||window.matchMedia("(max-width:700px)").matches));
+      if(list&&(nav.clientWidth<=0||list.scrollWidth>nav.clientWidth+1))shell.classList.add("nav-compact");
+      setOpen(wasOpen&&shell.classList.contains("nav-compact"));
     };
     const scheduleFit=()=>requestAnimationFrame(fit);
     window.addEventListener("resize",scheduleFit);
