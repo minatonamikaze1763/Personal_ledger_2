@@ -286,11 +286,16 @@
         if (Array.isArray(entries)) value = JSON.stringify(normalizeEntries(entries));
       }
       if (state[key] === value) return;
-      state[key] = value; if (access.isOwner || !["currentLedgerKey","lastSelectedAccount"].includes(key)) schedule();
+      state[key] = value;
+      // Ledger/account selection is view-only; never save financial data for navigation.
+      if (!["currentLedgerKey", "lastSelectedAccount"].includes(key)) schedule();
     },
     removeItem(key) {
       if (!ready) throw new Error("Vault data is not loaded. Sign in first.");
-      if (Object.hasOwn(state, key)) { delete state[key]; schedule(); }
+      if (Object.hasOwn(state, key)) {
+        delete state[key];
+        if (!["currentLedgerKey", "lastSelectedAccount"].includes(String(key))) schedule();
+      }
     }
   };
   window.addEventListener("beforeunload", event => {
