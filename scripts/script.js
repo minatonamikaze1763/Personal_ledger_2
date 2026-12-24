@@ -1557,6 +1557,10 @@ function showLowBalancePlan(balance) {
 
 
 
+document.addEventListener("vault-customer-master-refreshed",()=>{
+  if(!window.VaultCloud?.ready||!document.getElementById("account"))return;
+  try{buildAccountSelector(document.getElementById("account").value);}catch(e){console.warn("Customer account list refresh:",e.message);}
+});
 document.addEventListener("vault-ready", async function() {
   const startTime = performance.now();
   Object.assign(settings, loadSettingsValues());
