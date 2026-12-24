@@ -310,7 +310,45 @@ function initProfileSettings() {
   });
 }
 
+async function initVahanLink() {
+  const form = document.getElementById("vahanLinkForm");
+  const status = document.getElementById("vahanLinkStatus");
+  const disconnect = document.getElementById("vahanLinkDisconnect");
+  if (!form || !status) return;
+  const show = async () => {
+    try {
+      const link = await VaultCloud.vahanWorkspace();
+      form.hidden = link.connected || !VaultCloud.isOwner;
+      disconnect.hidden = !link.connected || !VaultCloud.isOwner;
+      disconnect.disabled = !link.connected || new Date() < new Date(link.unlockOn + "T00:00:00+05:30");
+      status.textContent = link.connected
+        ? "Connected to " + link.username + ". " + (link.customers || []).length + " customers synchronized. Unlink available from " + link.unlockOn + ". Contact NDC Support for manual unlinking before that date."
+        : VaultCloud.isOwner ? "Not linked. Use your dealership admin credentials to connect." : "Only the VaultSphere owner can link a dealership.";
+    } catch (e) { status.textContent = "Unable to load VAHAN connection: " + e.message; }
+  };
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const formEl = event.target;
+    const data = new FormData(formEl);
+    VaultCloud.setFormLoading(formEl, true);
+    status.textContent = "Verifying VAHAN dealership admin credentials…";
+    try {
+      await VaultCloud.connectVahanWorkspace({username: data.get("username"), password: data.get("password")});
+      formEl.reset();
+      status.textContent = "Connected successfully.";
+      await show();
+    } catch (e) { status.textContent = e.message; }
+    finally { VaultCloud.setFormLoading(formEl, false); }
+  });
+  disconnect.addEventListener("click", async () => {
+    if (!await VaultDialog.confirm({title:"Unlink VAHAN workspace?",message:"Once unlinked, connected customer and finance accounts will no longer appear as active imported masters.",confirmLabel:"Unlink"})) return;
+    try { await VaultCloud.disconnectVahanWorkspace(); await show(); }
+    catch (e) { status.textContent = e.message; }
+  });
+  await show();
+}
 document.addEventListener("vault-ready", () => {
+  void initVahanLink();
   addLedgers(); loadSettings(); buildSettingsForm(); initProfileSettings();
   if (!VaultCloud.can("settings")) {
     document.getElementById("profileFields").disabled = true;
