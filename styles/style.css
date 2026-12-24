@@ -665,3 +665,20 @@ th.transaction-id { white-space:nowrap; }
 .vault-metric-no-heading{position:relative}
 .vault-metric-no-heading>.vault-metric-actions{margin:0 0 4px}
 .overview-grid .vault-metric-heading{margin-bottom:4px}
+
+/* Read-only Cloud Workspace advance booking register in VaultSphere. */
+.vault-bookings{margin:24px 0;padding:20px;border:1px solid #50452f;border-radius:14px;background:#171717;color:#eee;}
+.vault-bookings-heading{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;}
+.vault-bookings-heading h2{margin:4px 0 0;font-size:19px;}
+.vault-bookings-heading small{color:#d7b357;font-weight:700;letter-spacing:.06em;}
+.vault-bookings-heading input{min-width:min(100%,310px);max-width:100%;padding:10px 12px;border:1px solid #5d523a;border-radius:8px;background:#242424;color:#fff;}
+.vault-bookings-status{color:#b8b8b8;font-size:12px;margin:12px 0;}
+.vault-bookings-scroll{overflow:auto;max-width:100%;}
+.vault-bookings-table{width:100%;min-width:690px;border-collapse:collapse;font-size:12px;}
+.vault-bookings-table th,.vault-bookings-table td{padding:10px;text-align:left;border-bottom:1px solid #393939;white-space:nowrap;}
+.vault-bookings-table th{color:#d3b86d;font-weight:700;}
+.vault-bookings-table td button{min-height:34px;padding:6px 13px;border:1px solid #826d38;border-radius:7px;background:#30291e;color:#edcf7e;cursor:pointer;}
+.vault-bookings-footer{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:12px;}
+.vault-bookings-footer button{padding:7px 12px;border:1px solid #5a513b;border-radius:7px;background:#262626;color:#eac971;}
+.vault-bookings-footer button:disabled{opacity:.4;}
+@media(max-width:600px){.vault-bookings{padding:12px}.vault-bookings-heading input{width:100%;}}
