@@ -23,7 +23,7 @@
   const unique=names=>[...new Map(names.filter(Boolean).map(n=>[key(n),n])).values()];
   const importedGroups = () => [...((vahan.connected||automotiveEnabled()) ? [
     { name: "Customers", accounts: unique([...(vahan.connected?vahan.customers.map(c=>c.id+" - "+c.name):[]),
-      ...(automotiveEnabled()?automotiveCustomers.map(c=>c.accountLabel):[])]) },
+      ...(automotiveEnabled()?automotiveCustomers.map(c=>c.code+" - "+c.name):[])]) },
     ...(vahan.connected?[{ name: "Finance", accounts: unique([...vahan.finance,...vahan.masters.filter(m=>m.kind==="finance"&&m.active).map(m=>m.name)]) },
     { name: "Vehicle models", accounts:unique(vahan.masters.filter(m=>m.kind==="vehicle"&&m.active).map(vehicleLabel)) },
     { name: "Payment ledgers", accounts:unique(vahan.masters.filter(m=>m.kind==="payment"&&m.active).map(m=>m.name)) },
@@ -244,8 +244,12 @@
       const optgroup = document.createElement("optgroup");
       optgroup.label = group.name;
       group.accounts.slice().sort((a, b) => a.localeCompare(b, "en-IN")).forEach(account => {
-        optgroup.append(new Option(account, account));
-        if (account === historical) hasHistorical = true;
+        // Preserve the original immutable account value for historical transactions;
+        // show the latest customer name after a directory edit.
+        const customer=automotiveCustomers.find(c=>account.startsWith(c.code+" - "));
+        const storedValue=customer?.accountLabel||account;
+        optgroup.append(new Option(account, storedValue));
+        if (storedValue === historical) hasHistorical = true;
       });
       select.append(optgroup);
     });
