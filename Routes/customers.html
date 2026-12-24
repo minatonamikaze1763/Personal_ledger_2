@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <script src="../scripts/cloud.js?v=20261224-automotive" defer></script>
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customers | VaultSphere</title>
+  <meta name="description" content="Manage automotive customers, account identities and optional addresses in VaultSphere." />
+  <meta name="author" content="Next Dimension Customs" />
+  <meta name="theme-color" content="#080808" />
+  <meta name="robots" content="noindex, follow" />
+  <link rel="canonical" href="https://vaultsphere.nextdimensioncustoms.in/Routes/accounts.html" />
+  <meta property="og:site_name" content="VaultSphere" />
+  <meta property="og:title" content="Accounts | VaultSphere" />
+  <meta property="og:description" content="Review ledger accounts, categorized transactions and account balances in VaultSphere." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://vaultsphere.nextdimensioncustoms.in/Routes/accounts.html" />
+  <meta property="og:image" content="https://vaultsphere.nextdimensioncustoms.in/logo.png" />
+  <meta property="og:image:alt" content="VaultSphere logo" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Accounts | VaultSphere" />
+  <meta name="twitter:description" content="Review ledger accounts, categorized transactions and account balances in VaultSphere." />
+  <meta name="twitter:image" content="https://vaultsphere.nextdimensioncustoms.in/logo.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="../logo.png?v=20261207-vaultsphere" />
+  <link rel="apple-touch-icon" href="../logo.png?v=20261207-vaultsphere" />
+  <link rel="stylesheet" href="../styles/style.css?v=20261222-inline-png" />
+  <link rel="stylesheet" href="../styles/reports.css?v=20261207-preview" />
+  <link rel="stylesheet" href="../styles/customers.css?v=20261224-automotive" />
+
+  <!-- Font Awesome for Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <script src="../scripts/ledger-view.js?v=20261216-projected-bank-ledgers"></script>
+  <script src="../scripts/account-masters.js?v=20261224-automotive"></script>
+  <script src="../scripts/report-preview.js?v=20261222-filter-toggle"></script>
+  <script src="../scripts/report-downloads.js?v=20261222-section-png"></script>
+  <script src="../scripts/dialogs.js?v=20261207-receipt2"></script>
+  <script src="../vendor/qrcode-generator.js?v=20261207-receipt2"></script>
+  <script src="../vendor/receipt-fonts.js?v=20261207-receipt2"></script>
+  <script src="../scripts/transaction-receipt.js?v=20261208-compact-a4"></script>
+</head>
+
+<body data-vault-layout="customers">
+<header class="vault-shell">
+  <a class="skip-link" href="#workspace">Skip to content</a>
+  <div class="vault-shell-inner">
+    <a class="vault-brand" href="../index.html" aria-label="VaultSphere home">
+      <span class="vault-brand-mark" aria-hidden="true"><img src="../logo.png?v=0a9af5732321" alt="" width="38" height="38"></span>
+      <span class="vault-brand-copy"><strong>VaultSphere</strong><small>NEXT DIMENSION CUSTOMS</small></span>
+    </a>
+    <div class="vault-shell-actions">
+      <span class="vault-cloud-label">NDC Cloud</span>
+      <button type="button" class="sign-out" onclick="VaultCloud.logout()"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Sign out</button>
+      <button type="button" id="hamburger" class="hamburger" aria-label="Open navigation" aria-expanded="false" aria-controls="vaultNavigation"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+    </div>
+    <nav id="vaultNavigation" class="vault-navigation" aria-label="Main navigation">
+      <ul class="nav-links" id="navLinks"><li><a href="../index.html"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Home</span></a></li><li><a href="accounts.html" class="active" aria-current="page"><i class="fa-solid fa-address-book" aria-hidden="true"></i><span>Accounts</span></a></li><li><a href="masters.html"><i class="fa-solid fa-sitemap" aria-hidden="true"></i><span>Masters</span></a></li><li><a href="transfer.html"><i class="fa-solid fa-right-left" aria-hidden="true"></i><span>Transfers</span></a></li><li><a href="reports.html"><i class="fa-solid fa-chart-column" aria-hidden="true"></i><span>Reports</span></a></li><li><a href="settings.html"><i class="fa-solid fa-gear" aria-hidden="true"></i><span>Settings</span></a></li><li><a href="docs.html"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Help</span></a></li></ul>
+    </nav>
+  </div>
+</header>
+<main class="vault-main automotive-page" id="workspace" tabindex="-1">
+  <header class="page-header"><div>
+    <p class="page-eyebrow">AUTOMOTIVE INDUSTRY · CUSTOMER MASTER</p>
+    <h1><i class="fa-solid fa-users" aria-hidden="true"></i> Customers</h1>
+    <p>Register customers under the system-protected Customers master. Their permanent customer account can be used for Home-page payment and return transactions.</p>
+  </div></header>
+  <div id="customerAccessMessage" class="customer-status" role="status" aria-live="polite">Loading customer records…</div>
+  <section class="customer-editor" id="customerEditor" hidden>
+    <div class="customer-heading"><div><p class="page-eyebrow">CUSTOMER INFORMATION</p><h2 id="customerEditorTitle">Create new customer</h2><p>Only customer name is required. All address fields are optional.</p></div>
+      <span class="customer-master-chip"><i class="fa-solid fa-lock" aria-hidden="true"></i> Customers · Protected master</span></div>
+    <form id="automotiveCustomerForm">
+      <div class="customer-form-grid">
+        <label>Customer name <span aria-label="required">*</span><input name="name" required maxlength="120" autocomplete="name" placeholder="Customer full name"></label>
+        <label>Mobile number <input name="phone" inputmode="tel" maxlength="24" placeholder="Optional mobile"></label>
+        <label>Email <input name="email" type="email" maxlength="120" placeholder="Optional email"></label>
+        <label>GSTIN <input name="gstin" maxlength="15" placeholder="Optional GST number"></label>
+        <label>Vehicle model <input name="model" maxlength="80" placeholder="Vehicle model"></label>
+        <label>Variant <input name="variant" maxlength="80" placeholder="Vehicle variant"></label>
+        <label>Chassis number <input name="chassisNumber" maxlength="60" placeholder="Optional chassis"></label>
+        <label>Notes <input name="notes" maxlength="500" placeholder="Optional notes"></label>
+      </div>
+      <div class="customer-form-divider"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><strong>Address details</strong><span>All optional</span></div>
+      <div class="customer-form-grid">
+        <label>House / door number <input name="doorNumber" maxlength="100" placeholder="House number"></label>
+        <label>Street <input name="street" maxlength="100" placeholder="Street"></label>
+        <label>Area / locality <input name="area" maxlength="100" placeholder="Area"></label>
+        <label>Landmark <input name="landmark" maxlength="100" placeholder="Landmark"></label>
+        <label>Village <input name="village" maxlength="100" placeholder="Village"></label>
+        <label>City / town <input name="city" maxlength="100" placeholder="City"></label>
+        <label>District <input name="district" maxlength="100" placeholder="District"></label>
+        <label>State <input name="state" maxlength="100" placeholder="State"></label>
+        <label>PIN / postal code <input name="pincode" maxlength="12" placeholder="PIN"></label>
+        <label>Country <input name="country" maxlength="100" placeholder="Country"></label>
+      </div>
+      <div class="customer-form-actions">
+        <button type="submit" class="primary" id="saveAutomotiveCustomer"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Save customer</button>
+        <button type="button" id="resetAutomotiveCustomer" class="report-btn">Clear form</button>
+        <p id="customerFormStatus" role="status" aria-live="polite"></p>
+      </div>
+    </form>
+  </section>
+  <section class="report-table-section" id="customerRegister" hidden>
+    <div class="section-header"><div><p class="page-eyebrow">CUSTOMERS MASTER</p><h2>Registered customers <span id="automotiveCustomerCount">0</span></h2><p>Permanent customer accounts · Global search, column filters and pagination</p></div></div>
+    <div class="customer-date-toolbar">
+      <label>Created from <input id="customerCreatedFrom" type="date"></label>
+      <label>Created to <input id="customerCreatedTo" type="date"></label>
+      <button class="report-btn" id="customerClearDates" type="button">Clear dates</button>
+    </div>
+    <div class="table-scroll">
+      <table id="automotiveCustomersTable" class="report-table">
+        <thead><tr><th data-preview-number>No.</th><th>Customer ID</th><th>Customer name</th><th>Mobile</th><th>Email</th><th>GSTIN</th><th>Model</th><th>Variant</th><th>Chassis</th><th>City</th><th>District</th><th>State</th><th>PIN</th><th>Created date</th><th data-export-ignore>Actions</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+<script src="../scripts/accounts.js?v=20261216-unified-ledgers"></script>
+  <script src="../scripts/navigation.js?v=20261224-automotive" defer></script>
+</body>
+
+</html>
