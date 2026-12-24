@@ -3,15 +3,38 @@
   "use strict";
   const KEY = "accountMasters";
   const MAX_GROUPS = 50, MAX_ACCOUNTS = 500, MAX_NAME = 100;
-  let vahan = { connected: false, customers: [], finance: [], branches: [] };
+  let vahan = { connected: false, customers: [], finance: [], branches: [], masters: [], accounts: [], bookingCount:0 };
+  const vehicleLabel=m=>[m.model||m.name,m.variant].filter(Boolean).join(" · ");
+  const unique=names=>[...new Map(names.filter(Boolean).map(n=>[key(n),n])).values()];
   const importedGroups = () => [...(vahan.connected ? [
     { name: "Customers", accounts: vahan.customers.map(c => c.id + " - " + c.name) },
-    { name: "Finance", accounts: vahan.finance.slice() },
+    { name: "Finance", accounts: unique([...vahan.finance,...vahan.masters.filter(m=>m.kind==="finance"&&m.active).map(m=>m.name)]) },
+    { name: "Vehicle models", accounts:unique(vahan.masters.filter(m=>m.kind==="vehicle"&&m.active).map(vehicleLabel)) },
+    { name: "Payment ledgers", accounts:unique(vahan.masters.filter(m=>m.kind==="payment"&&m.active).map(m=>m.name)) },
+    { name: "Cloud accounting", accounts:unique(vahan.accounts.filter(m=>m.active).map(m=>m.name)) }
      ] : []), {name:"Branches",accounts:linkedBranchCentres().map(b=>b.label)}];
-  function isImportedMaster(name) { return ["customers", "finance", "branches"].includes(key(name)); }
+  function isImportedMaster(name) { return ["customers","finance","vehicle models","payment ledgers","cloud accounting","branches"].includes(key(name)); }
+  function sharedRecord(group,label){
+    if(!vahan.connected)return null;
+    const k=key(group);
+    if(k==="branches"){
+      const branch=vahan.branches.find(b=>key(b.name)===key(label)&&key(label)!=="ho");
+      return branch?{...branch,kind:"branch"}:null;
+    }
+    const kind={"finance":"finance","vehicle models":"vehicle","payment ledgers":"payment"}[k];
+    if(!kind)return null;
+    return vahan.masters.find(m=>m.kind===kind&&(kind==="vehicle"?key(vehicleLabel(m))===key(label):key(m.name)===key(label)))||null;
+  }
+  async function mutateShared(payload){
+    if(!VaultCloud.can("masters"))throw Error("Masters permission required.");
+    if(!vahan.connected)throw Error("Connect VAHAN Cloud Workspace first.");
+    const result=await VaultCloud.changeVahanMaster(payload);
+    await refreshVahan(true);
+    return result.master;
+  }
   function isImportedAccount(name) { return importedGroups().some(g => g.accounts.some(a => key(a) === key(name))); }
   function imported() { return importedGroups(); }
-  async function addBranch(raw){if(!VaultCloud.can("masters"))throw Error("Masters permission required.");const name=nameOf(raw);if(linkedBranchCentres().some(b=>key(b.label)===key(name)||key(b.value)===key(name)))throw Error("Branch already exists.");const saved=getSettings();saved.localBranches={value:[...(saved.localBranches?.value||[]),name]};VaultCloud.storage.setItem("vaultSettings",JSON.stringify(saved));if(!await VaultCloud.flush())throw Error("Branch save pending.");}
+  async function addBranch(raw){if(!VaultCloud.can("masters"))throw Error("Masters permission required.");const name=nameOf(raw);if(vahan.connected){await mutateShared({kind:"branch",action:"create",name});return;}if(linkedBranchCentres().some(b=>key(b.label)===key(name)||key(b.value)===key(name)))throw Error("Branch already exists.");const saved=getSettings();saved.localBranches={value:[...(saved.localBranches?.value||[]),name]};VaultCloud.storage.setItem("vaultSettings",JSON.stringify(saved));if(!await VaultCloud.flush())throw Error("Branch save pending.");}
   function branchLabel(value){
     if(!value||value==="HO")return "HO";
     const options=linkedBranchCentres();
@@ -41,6 +64,8 @@
       vahan = await VaultCloud.vahanWorkspace();
       if (!Array.isArray(vahan.customers)) vahan.customers = [];
       if (!Array.isArray(vahan.finance)) vahan.finance = [];
+      vahan.masters=Array.isArray(vahan.masters)?vahan.masters:[];
+      vahan.accounts=Array.isArray(vahan.accounts)?vahan.accounts:[];
       vahan.branches = Array.isArray(vahan.branches) ? vahan.branches.filter(b => b && typeof b.id === "string" && /^[a-f0-9]{24}$/i.test(b.id) && typeof b.name === "string" && b.name.trim()).map(b => ({ id: b.id, name: b.name.trim().slice(0, 80) })) : [];
       document.dispatchEvent(new CustomEvent("vault-vahan-refreshed"));
     } catch (e) { console.warn("VAHAN master synchronization unavailable:", e.message); }
@@ -233,5 +258,5 @@
     });
     return counts;
   }
-  window.VaultMasters = { addBranch, branchLabel, customerCentre, refreshVahan, imported, linkedCustomers, linkedBranches, linkedBranchCentres, isImportedMaster, isImportedAccount, filterOptions, read, save, defaults, validate, addMaster, addAccount, removeMaster, removeAccount, renameAccount, saveRenamedAccount, isActive, isSystem, isSystemGenerated, isSystemMaster, populate, usage, key };
+  window.VaultMasters = { addBranch, branchLabel, customerCentre, refreshVahan, mutateShared, sharedRecord, isLinked:()=>vahan.connected, sharedData:()=>vahan, imported, linkedCustomers, linkedBranches, linkedBranchCentres, isImportedMaster, isImportedAccount, filterOptions, read, save, defaults, validate, addMaster, addAccount, removeMaster, removeAccount, renameAccount, saveRenamedAccount, isActive, isSystem, isSystemGenerated, isSystemMaster, populate, usage, key };
 })();
