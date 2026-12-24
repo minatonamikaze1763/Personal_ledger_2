@@ -1,5 +1,5 @@
 "use strict";
-document.addEventListener("vault-ready", async () => {
+async function initializeCustomers() {
   const $=id=>document.getElementById(id),form=$("automotiveCustomerForm");
   const status=$("customerAccessMessage"),editor=$("customerEditor"),register=$("customerRegister");
   if(!form||!register||!window.VaultMasters?.automotiveEnabled)return;
@@ -82,4 +82,6 @@ document.addEventListener("vault-ready", async () => {
   try{await load();}catch(error){
     status.textContent="Customer register unavailable: "+(error.message||"Refresh and retry.");
   }
-});
+}
+const startCustomers=()=>initializeCustomers().catch(error=>{const status=document.getElementById("customerAccessMessage");if(status)status.textContent="Unable to initialize Customers: "+error.message;console.error("Customers initialization failed",error);});
+if(window.VaultCloud?.ready)startCustomers();else document.addEventListener("vault-ready",startCustomers,{once:true});
