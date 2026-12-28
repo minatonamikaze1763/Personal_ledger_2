@@ -195,18 +195,26 @@ async function deleteDue(row){
  }
  if(failure)await VaultDialog.notice({title:committed?"Deletion completed; refresh needed":"Deletion failed",message:failure.message});
 }
-function balanceColumns(entries){
- const left=entries.filter(r=>r.cells[0]==="Assets");
- const right=["Liabilities","Equity"].flatMap(group=>entries.filter(r=>r.cells[0]===group));
- return Array.from({length:Math.max(left.length,right.length)},(_,i)=>({cells:[
-  left[i]?.cells[1]??"",left[i]?.cells[2]??"",
-  right[i]?right[i].cells[0]+" · "+right[i].cells[1]:"",right[i]?.cells[2]??""
- ]}));
+function drawStackedBalance(){
+ const table=$("results"), wrapper=table.parentElement;
+ let root=$("stackedBalance");
+ if(!root){root=document.createElement("div");root.id="stackedBalance";wrapper.after(root);}
+ const active=$("module").value==="balance"&&headers.length===3&&headers[0]==="Master";
+ $("reportSection").classList.toggle("stacked-balance-active",active);
+ root.hidden=!active;
+ root.replaceChildren();
+ if(!active)return;
+ for(const group of ["Assets","Liabilities","Equity"]){
+  const entries=rows.filter(r=>r.cells[0]===group);
+  const section=document.createElement("section");
+  section.className="balance-group";
+  const total=entries.reduce((sum,r)=>sum+Math.round(Number(String(r.cells[2]).replaceAll(",",""))*100),0);
+  section.innerHTML='<h3>'+esc(group)+'</h3><table class="report-table"><thead><tr><th>Account</th><th>Amount (₹)</th></tr></thead><tbody>'+entries.map(r=>'<tr><td>'+esc(r.cells[1])+'</td><td>'+esc(r.cells[2])+'</td></tr>').join("")+'</tbody><tfoot><tr><th scope="row">Total '+esc(group.toLowerCase())+'</th><td>'+esc(fmt(total))+'</td></tr></tfoot></table>';
+  root.append(section);
+ }
 }
-function draw(){const paired=$("module").value==="balance"&&headers.length===3&&headers[0]==="Master";
- const displayHeaders=paired?["Assets","Assets amount (₹)","Liabilities & Equity","Liabilities & Equity amount (₹)"]:headers;
- const displayRows=paired?balanceColumns(rows):rows;
- $("results").classList.toggle("balance-sheet-table",paired);
+function draw(){const displayHeaders=headers,displayRows=rows;
+ $("results").classList.remove("balance-sheet-table");
  $("results").tHead.innerHTML="<tr><th>Sl.No</th>"+displayHeaders.map(h=>"<th>"+esc(h)+"</th>").join("")+"<th data-export-ignore>Actions</th></tr>";const preview=VaultPreview.mount($("results"),{search:false});const body=$("results").tBodies[0];body.innerHTML="";displayRows.forEach((r,i)=>{const tr=document.createElement("tr");tr.innerHTML="<td data-preview-number>"+(i+1)+"</td>"+r.cells.map(c=>"<td>"+esc(c)+"</td>").join("")+"<td class=\"actions\"></td>";displayHeaders.forEach((heading,index)=>{
  const value=Number(String(r.cells[index]??"").replaceAll(",",""));
  const td=tr.cells[index+1];
@@ -218,7 +226,7 @@ function draw(){const paired=$("module").value==="balance"&&headers.length===3&&
  if(canDeleteDue(r)){const b=document.createElement("button");b.type="button";b.className="report-btn delete-btn";b.textContent="Delete";b.onclick=()=>deleteDue(r);cell.append(b);}
  if(r.schedule&&VaultCloud.can("accounting")){const b=document.createElement("button");b.className="report-btn";b.textContent=r.schedule.active?"Pause":"Resume";b.onclick=()=>review(r.schedule.active?"pause":"resume",r.schedule.id);cell.append(b);}
  for(const proof of r.attachments||[]){const b=document.createElement("button");b.className="report-btn";b.textContent=proof.kind;b.onclick=()=>{const a=document.createElement("a");a.href=proof.data;a.download=proof.name;a.click();};cell.append(b);}
- if(r.proof){const b=document.createElement("button");b.className="report-btn";b.textContent="Download proof";b.onclick=()=>{const a=document.createElement("a");a.href=r.proof.data;a.download=r.proof.name;a.click();};cell.append(b);}body.append(tr);});preview.capture();}
+ if(r.proof){const b=document.createElement("button");b.className="report-btn";b.textContent="Download proof";b.onclick=()=>{const a=document.createElement("a");a.href=r.proof.data;a.download=r.proof.name;a.click();};cell.append(b);}body.append(tr);});preview.capture();drawStackedBalance();}
 const field=(name,label,html)=>'<label>'+esc(label)+html.replace("NAME","id=\""+name+"\" name=\""+name+"\"")+'</label>';
 const input=(name,label,type="text",extra="")=>field(name,label,'<input NAME type="'+type+'" '+extra+'>');
 const select=(name,label,opts)=>field(name,label,'<select NAME required>'+opts+'</select>');
