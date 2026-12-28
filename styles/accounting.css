@@ -52,3 +52,11 @@
 .finance-allocation input,.finance-allocation select,.finance-allocation>.finance-remove{height:44px;min-height:44px;margin:0;box-sizing:border-box}
 .finance-allocation>.finance-remove{align-self:end;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:0 14px}
 @media(max-width:680px){.finance-allocation>.finance-remove{grid-column:1/-1;justify-self:end;width:auto}}
+
+/* Side-by-side balance sheet particulars and amounts. */
+#results.balance-sheet-table { width:100%; table-layout:fixed; min-width:680px; }
+#results.balance-sheet-table :is(th,td):nth-child(1) { width:6%; }
+#results.balance-sheet-table :is(th,td):nth-child(2), #results.balance-sheet-table :is(th,td):nth-child(4) { width:30%; white-space:normal; overflow-wrap:anywhere; }
+#results.balance-sheet-table :is(th,td):nth-child(3), #results.balance-sheet-table :is(th,td):nth-child(5) { width:17%; text-align:right; font-variant-numeric:tabular-nums; }
+#results.balance-sheet-table :is(th,td):nth-child(4) { border-left:1px solid currentColor; }
+#results.balance-sheet-table :is(th,td):nth-child(6) { display:none; }
