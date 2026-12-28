@@ -682,3 +682,8 @@ th.transaction-id { white-space:nowrap; }
 .vault-bookings-footer button{padding:7px 12px;border:1px solid #5a513b;border-radius:7px;background:#262626;color:#eac971;}
 .vault-bookings-footer button:disabled{opacity:.4;}
 @media(max-width:600px){.vault-bookings{padding:12px}.vault-bookings-heading input{width:100%;}}
+
+/* Align global report totals with the numeric values above them. */
+.workspace-preview-table tfoot tr.preview-totals-row td.preview-total-cell:has(> .preview-total-number){text-align:right;}
+.workspace-preview-table tfoot tr.preview-totals-row td.preview-total-cell > .preview-total-number{display:block;text-align:right;margin:0;white-space:nowrap;}
+.workspace-preview-table tfoot tr.preview-totals-row td.preview-total-cell > .preview-total-heading{margin:0;text-align:left;}
