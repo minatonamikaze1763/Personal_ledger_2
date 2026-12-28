@@ -202,15 +202,21 @@ function drawStackedBalance(){
  const active=$("module").value==="balance"&&headers.length===3&&headers[0]==="Master";
  $("reportSection").classList.toggle("stacked-balance-active",active);
  root.hidden=!active;
- root.replaceChildren();
  if(!active)return;
  for(const group of ["Assets","Liabilities","Equity"]){
   const entries=rows.filter(r=>r.cells[0]===group);
-  const section=document.createElement("section");
-  section.className="balance-group";
-  const total=entries.reduce((sum,r)=>sum+Math.round(Number(String(r.cells[2]).replaceAll(",",""))*100),0);
-  section.innerHTML='<h3>'+esc(group)+'</h3><table class="report-table"><thead><tr><th>Account</th><th>Amount (₹)</th></tr></thead><tbody>'+entries.map(r=>'<tr><td>'+esc(r.cells[1])+'</td><td>'+esc(r.cells[2])+'</td></tr>').join("")+'</tbody><tfoot><tr><th scope="row">Total '+esc(group.toLowerCase())+'</th><td>'+esc(fmt(total))+'</td></tr></tfoot></table>';
-  root.append(section);
+  const id="balanceGroup"+group;
+  let groupTable=$(id);
+  if(!groupTable){
+   const section=document.createElement("section");
+   section.className="balance-group";
+   section.innerHTML='<h3>'+esc(group)+'</h3><div class="table-scroll"><table id="'+id+'" class="report-table"><thead><tr><th>Sl.No</th><th>Account</th><th>Amount (₹)</th></tr></thead><tbody></tbody></table></div>';
+   root.append(section);
+   groupTable=$(id);
+  }
+  const preview=VaultPreview.mount(groupTable,{search:true});
+  groupTable.tBodies[0].innerHTML=entries.map((r,i)=>'<tr><td data-preview-number>'+ (i+1)+'</td><td>'+esc(r.cells[1])+'</td><td>'+esc(r.cells[2])+'</td></tr>').join("");
+  preview.capture();
  }
 }
 function draw(){const displayHeaders=headers,displayRows=rows;
