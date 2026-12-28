@@ -54,15 +54,10 @@
 @media(max-width:680px){.finance-allocation>.finance-remove{grid-column:1/-1;justify-self:end;width:auto}}
 
 
-/* Stacked financial statement: keep the original report table available for exports. */
-#reportSection.stacked-balance-active .table-scroll:has(#results),
-#reportSection.stacked-balance-active .preview-pagination,
-#reportSection.stacked-balance-active .preview-heading span,
-#reportSection.stacked-balance-active .preview-toolbar > button {display:none;}
-#stackedBalance:not([hidden]){display:grid;gap:18px;width:100%;min-width:0;}
-#stackedBalance .balance-group{min-width:0;border:1px solid rgba(200,170,90,.4);border-radius:10px;overflow:hidden;}
-#stackedBalance h3{margin:0;padding:14px 16px;color:#d8b65c;}
-#stackedBalance table{width:100%;min-width:0;table-layout:fixed;}
-#stackedBalance :is(th,td){white-space:normal;overflow-wrap:anywhere;padding:12px;}
-#stackedBalance :is(th,td):last-child{width:32%;text-align:right;font-variant-numeric:tabular-nums;}
-#stackedBalance tfoot{border-top:2px solid #b99850;font-weight:bold;}
+/* Use the shared report preview styles and controls for each balance group. */
+#reportSection.stacked-balance-active > .table-scroll:has(#results),
+#reportSection.stacked-balance-active > .preview-pagination,
+#reportSection.stacked-balance-active > .preview-toolbar {display:none;}
+#stackedBalance:not([hidden]){display:grid;gap:24px;min-width:0;}
+#stackedBalance .balance-group{min-width:0;}
+#stackedBalance h3{margin:0 0 10px;color:var(--accent,#d8b65c);}
