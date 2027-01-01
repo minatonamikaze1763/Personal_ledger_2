@@ -35,6 +35,16 @@ jobs:
             if curl --fail --location --silent --show-error --max-time 15 --header 'Cache-Control: no-cache' "$url?release=20270101-monthly" -o live.html &&
                grep -q 'data-build="vaultsphere-live-monthly-20270101"' live.html; then
               echo 'Published VaultSphere HTML contains monthly Profit and Loss.'
+              base='https://vaultsphere.nextdimensioncustoms.in'
+              curl --fail --location --silent --show-error --max-time 20 "$base/scripts/profit-monthly.js?v=20270101-live-monthly1" -o /tmp/profit-monthly.js
+              curl --fail --location --silent --show-error --max-time 20 "$base/scripts/accounting-workspace.js?v=20270101-live-monthly1" -o /tmp/accounting-workspace.js
+              curl --fail --location --silent --show-error --max-time 20 "$base/styles/accounting.css?v=20270101-live-monthly1" -o /tmp/accounting.css
+              grep -q 'monthKeys' /tmp/profit-monthly.js
+              grep -q 'refreshFallbackMonths' /tmp/accounting-workspace.js
+              grep -q 'vault-profit-monthly' /tmp/accounting.css
+              node --check /tmp/profit-monthly.js
+              node --check /tmp/accounting-workspace.js
+              echo 'Published JS and CSS assets contain the new monthly feature and parse correctly.'
               exit 0
             fi
             echo "Published site is not yet serving this update (attempt $attempt)."
