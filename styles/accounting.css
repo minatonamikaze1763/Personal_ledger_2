@@ -61,3 +61,27 @@
 #stackedBalance:not([hidden]){display:grid;gap:24px;min-width:0;}
 #stackedBalance .balance-group{min-width:0;}
 #stackedBalance h3{margin:0 0 10px;color:var(--accent,#d8b65c);}
+
+/* Financial-year Profit & Loss monthly bars and accessible table. */
+.vault-profit-monthly{margin:14px 0 20px;padding:20px;border:1px solid var(--line-strong,#4c4130);border-radius:14px;background:var(--panel,#151515)}
+.vault-profit-monthly[hidden]{display:none}
+.vault-profit-monthly-head{display:flex;align-items:flex-start;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.vault-profit-monthly-head h2{margin:5px 0 4px}.vault-profit-monthly-head p{color:var(--muted,#aaa69c);margin:5px 0}
+.vault-profit-monthly-head label{display:flex;flex-direction:column;gap:6px;min-width:150px;color:var(--text,#fff)}
+.vault-profit-monthly-head select{min-height:44px}
+.vault-profit-monthly-chart{height:320px;min-width:0;position:relative;margin:18px 0 12px}
+.vault-profit-monthly-table{max-height:325px;overflow:auto}
+.vault-profit-monthly-table th,.vault-profit-monthly-table td{font-variant-numeric:tabular-nums}
+.vault-profit-monthly-table th:not(:first-child),.vault-profit-monthly-table td:not(:first-child){text-align:right}
+.vault-profit-monthly-table tfoot td{font-weight:700;border-top:1px solid var(--line-strong,#514735)}
+@media(max-width:680px){.vault-profit-monthly{padding:12px}.vault-profit-monthly-chart{height:260px}.vault-profit-monthly-head label{width:100%}.vault-profit-monthly-table{font-size:.82rem}}
+
+/* Month-specific P&L repeats existing metric card and account table styling. */
+.vault-profit-month-detail{border-top:1px solid var(--line-strong,#4c4130);margin-top:24px;padding-top:22px;min-width:0}
+.vault-profit-month-detail .accounting-summary{margin:14px 0}
+.vault-profit-month-accounts-heading{font-size:1.02rem;color:var(--text,#f8f5ee);margin:22px 0 12px}
+.vault-profit-month-detail .table-scroll{max-height:390px;overflow:auto}
+.vault-profit-month-detail .report-table{min-width:380px}
+.vault-profit-month-detail #profitMonthDetailStatus{min-height:22px;color:var(--muted,#aaa69c)}
+.vault-profit-month-detail[aria-busy="true"] #profitMonthDetailStatus{color:var(--gold2,#d8b66e)}
+@media(max-width:680px){.vault-profit-month-detail{margin-top:18px;padding-top:18px}.vault-profit-month-detail .report-table{font-size:.82rem}}

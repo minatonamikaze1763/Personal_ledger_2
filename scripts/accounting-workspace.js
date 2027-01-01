@@ -4,6 +4,67 @@ const E=VaultAccounting,$=id=>document.getElementById(id),esc=VaultCloud.escape,
 let balanceExportSummary=[];
 let workflow={requests:[],schedules:[]},audit=[],book,legacy,data,masters,rows=[],headers=[],page=0,kind,selected=null,busy=false;
 const reportCache=new Map();let workflowLoaded=false,auditLoaded=false;
+let monthlyChart=null;
+let monthDetailCounter=0,monthDetailController=null;
+function cancelMonthDetail(){
+ monthDetailCounter++;monthDetailController?.abort();monthDetailController=null;
+}
+function drawMonthAccounts(report){
+ // Reuse the exact existing Profit & Loss metrics and account column layout.
+ $("profitMonthDetailSummary").innerHTML=metricCards(report.summaryMetrics||[]);
+ const table=$("profitMonthDetailAccounts");
+ table.tHead.replaceChildren();table.tBodies[0].replaceChildren();
+ const head=table.tHead.insertRow();
+ for(const label of report.headers||[]){const cell=document.createElement("th");cell.textContent=label;head.append(cell);}
+ for(const row of report.rows||[]){
+  const tr=table.tBodies[0].insertRow();
+  for(const value of row.cells||[])tr.insertCell().textContent=String(value??"");
+ }
+ if(!(report.rows||[]).length){
+  const tr=table.tBodies[0].insertRow(),cell=tr.insertCell();
+  cell.colSpan=Math.max(1,(report.headers||[]).length);
+  cell.textContent="No income or expense accounts for this month.";
+ }
+}
+async function loadMonthDetail(){
+ cancelMonthDetail();
+ const request=monthDetailCounter,month=$("profitChartMonth").value,status=$("profitMonthDetailStatus");
+ $("profitMonthDetailSummary").replaceChildren();
+ $("profitMonthDetailAccounts").tHead.replaceChildren();$("profitMonthDetailAccounts").tBodies[0].replaceChildren();
+ if($("module").value!=="profit"||!month)return;
+ let dates;
+ try{dates=VaultProfitMonthly.monthRange(month);}catch(error){status.textContent=error.message;return;}
+ const centre=$("centre").value,controller=new AbortController();
+ monthDetailController=controller;
+ $("profitMonthDetail").setAttribute("aria-busy","true");
+ status.textContent="Loading Profit & Loss for "+VaultProfitMonthly.label(month)+"…";
+ try{
+  const report=await VaultCloud.fetchReport("profit",{...dates,centre,query:""},{signal:controller.signal});
+  if(request!==monthDetailCounter||$("module").value!=="profit"||
+     $("profitChartMonth").value!==month||$("centre").value!==centre)return;
+  drawMonthAccounts(report);
+  status.textContent="Profit & Loss · "+VaultProfitMonthly.label(month)+" · "+dates.from+" to "+dates.to;
+ }catch(error){
+  if(error.name==="AbortError"||request!==monthDetailCounter)return;
+  status.textContent="Monthly Profit & Loss unavailable: "+error.message;
+ }finally{
+  if(request===monthDetailCounter){monthDetailController=null;$("profitMonthDetail").setAttribute("aria-busy","false");}
+ }
+}
+function showMonthOptions(months){
+ const selector=$("profitChartMonth"),previous=selector.value;
+ selector.replaceChildren();
+ if(!Array.isArray(months)){selector.disabled=true;return;}
+ for(const item of months){
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(item.month)))continue;
+  selector.add(new Option(VaultProfitMonthly.label(item.month),item.month));
+ }
+ selector.disabled=!selector.options.length;
+ selector.value=Array.from(selector.options).some(o=>o.value===previous)?previous:(selector.options[selector.options.length-1]?.value||"");
+ void loadMonthDetail();
+}
+
+
 const invalidateReports=()=>reportCache.clear();
 // Request lifecycle management for FIX 7
 let currentRequestId = 0;
@@ -87,8 +148,11 @@ function render(requestId){
  else if(!checkRequest(requestId))return;
  const {from,to,centre}=filters(), inRange=j=>(!from||j.date>=from)&&(!to||j.date<=to)&&(!centre||j.centre===centre);
  const module=$("module").value;updateReportControls(module);
+ $("profitMonthlySection").hidden=module!=="profit";
+ monthlyChart?.setVisible(module==="profit");
+ if(module!=="profit")cancelMonthDetail();
  const query=$("query").value.trim().toLowerCase();
- const cacheKey=JSON.stringify([module,from,to,centre,query]);
+ const cacheKey=reportKey(module,from,to,centre,query)+(module==="profit"&&monthlyChart?"|chartFY:"+monthlyChart.year():"");
  const filterRows=entries=>query?entries.filter(r=>r.cells.some(c=>String(c).toLowerCase().includes(query))):entries.slice();
  const legacyMessage=()=>legacy?
   "Historical entries are projected from existing classifications; "+legacy.unclassified+" unclassified entries use a historical equity clearing account. Review opening balances and transfer clearing before relying on financial statements. Bank and cash postings from accounting vouchers also appear in ledger reporting as read-only projections.":
@@ -101,6 +165,11 @@ function render(requestId){
    balanceExportSummary=cached.balanceExportSummary;
    $("outstandingCards").innerHTML=cached.outstandingHTML;
    renderSummary(cached.summary,cached.summaryMetrics,rows.length);
+   if(module==="profit"){
+    showMonthOptions(cached.monthlyProfitLoss||[]);
+    try{monthlyChart?.draw(cached.monthlyProfitLoss||[],monthlyChart.year());}
+    catch(error){$("profitMonthlyStatus").textContent="Chart unavailable: "+error.message;}
+   }
    draw();return;
  }
  const set=(h,r)=>{headers=h;rows=r;};
@@ -457,6 +526,33 @@ function refreshSelectors(){for(const [id,values] of [["fy",book.years.map(y=>[y
 function exportCSV(){const safe=v=>'"'+String(v??"").replace(/^[=+\-@\t\r]/,"'$&").replaceAll('"','""')+'"';const csv=[...(balanceExportSummary.length?[["Balance sheet summary","Amount (₹)","Status"],...balanceExportSummary,[]]:[]),["Sl.No",...Array.from($("results").tHead.rows[0].cells).slice(1,-1).map(c=>c.textContent)],...(VaultPreview.exportRows($("results"))||[]).map((r,i)=>[i+1,...Array.from(r.cells).slice(1,-1).map(c=>c.textContent)]),...(VaultPreview.footerRows($("results"))||[]).map(r=>Array.from(r.cells).filter(c=>!c.hasAttribute("data-export-ignore")).map(c=>c.textContent.trim()))].map(r=>r.map(safe).join(",")).join("\r\n");const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="VaultSphere-"+$("module").value+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 async function reverseVoucher(j){if(!VaultCloud.can("accounting"))return;if(!await VaultDialog.confirm({title:"Reverse voucher?",message:"Post an equal and opposite journal without deleting the original?",confirmLabel:"Reverse",variant:"danger"}))return;const next=structuredClone(book);next.journals.push({id:id(),kind:"reversal",link:j.id,date:today(),description:"Reversal: "+j.description.slice(0,280),party:j.party,centre:j.centre,reference:j.id,author:VaultCloud.username+(VaultCloud.isOwner?"-admin":"-sub-user"),createdAt:new Date().toISOString(),lines:j.lines.map(l=>({...l,debit:l.credit,credit:l.debit}))});if(!E.validateBook(next))return VaultDialog.notice({title:"Invalid reversal",message:"This voucher cannot be reversed."});const s=settings();s.accountingBook={value:next};VaultCloud.storage.setItem("vaultSettings",JSON.stringify(s));if(await VaultCloud.flush()){book=next;invalidateReports();render();}else await VaultDialog.notice({title:"Cloud save pending",message:"Resolve the cloud save error before continuing."});}
 async function review(action,id){if(!VaultCloud.can("accounting"))return;if(!await VaultDialog.confirm({title:action==="run"?"Generate due requests?":action+" entry?",message:"This updates the server-managed workflow.",confirmLabel:"Continue"}))return;try{workflow=await VaultCloud.workflowAction({action,id});read();workflowLoaded=true;render();}catch(e){await VaultDialog.notice({title:"Workflow unavailable",message:e.message});}}
+
+/** Backward compatibility when the deployed API has not yet added monthlyProfitLoss. */
+async function refreshFallbackMonths(cacheKey,requestId,signal,centre){
+ const status=$("profitMonthlyStatus");
+ status.textContent="Loading monthly figures from Profit & Loss reports…";
+ const year=monthlyChart.year(),months=VaultProfitMonthly.monthKeys(year,today()),values=[];
+ try{
+  for(const month of months){
+   if(!checkRequest(requestId)||signal.aborted)return;
+   const dates=VaultProfitMonthly.monthRange(month);
+   const report=await VaultCloud.fetchReport("profit",{...dates,centre,query:""},{signal});
+   const metrics=report.summaryMetrics||[];
+   const find=label=>metrics.find(x=>x.label===label)?.amount;
+   const income=find("Total income"),expenses=find("Total expenses"),netProfit=find("Net profit / loss");
+   if(![income,expenses,netProfit].every(Number.isSafeInteger))
+    throw Error("Monthly report did not supply all financial totals.");
+   values.push({month,income,expenses,netProfit});
+  }
+  if(!checkRequest(requestId)||$("module").value!=="profit"||monthlyChart.year()!==year)return;
+  const cached=reportCache.get(cacheKey);if(cached)cached.monthlyProfitLoss=values;
+  showMonthOptions(values);monthlyChart.draw(values,year);
+ }catch(error){
+  if(error.name==="AbortError"||!checkRequest(requestId))return;
+  status.textContent="Unable to load monthly figures: "+error.message;
+ }
+}
+
 const specialReport = module => ["approvals","recurring","audit"].includes(module);
 function reportKey(module, from, to, centre, query){
  return JSON.stringify([module,from,to,centre,query.trim().toLowerCase()]);
@@ -464,9 +560,11 @@ function reportKey(module, from, to, centre, query){
 async function selectReport(force=false){
  if(busy)return;
  const module=$("module").value,{from,to,centre}=filters(),query=$("query").value;
- const cacheKey=reportKey(module,from,to,centre,query);
+ const cacheKey=reportKey(module,from,to,centre,query)+(module==="profit"&&monthlyChart?"|chartFY:"+monthlyChart.year():"");
  // Start a new generation even when the next report is already cached.
  const {requestId,signal}=startRequest();
+ cancelMonthDetail();
+ $("profitMonthlySection").hidden=module!=="profit";
  updateReportControls(module);
  reportLoading(true);
  $("summary").textContent="";
@@ -488,15 +586,17 @@ async function selectReport(force=false){
      const data=await VaultCloud.automotiveOutstanding();
      const records=(data.rows||[]).filter(r=>{const d=String(r.lastTransactionAt||"").slice(0,10);return(!from||d>=from)&&(!to||d<=to);});
      return {headers:["Customer ID","Customer","Mobile","Received (₹)","Returned (₹)","Unclosed balance (₹)","Transactions","Ledgers","Last activity"],rows:records.map(r=>({cells:[r.code,r.name,r.phone||"—",fmt(r.received),fmt(r.returned),fmt(r.outstanding),r.transactionCount,(r.ledgers||[]).join(", "),r.lastTransactionAt]})),summary:"Lifetime Home transaction balances; dates filter last activity only. Branch does not apply.",summaryMetrics:[],balanceExportSummary:[]};
-   })():await VaultCloud.fetchReport(module,{from,to,centre,query:query.trim()},{signal});
+   })():await VaultCloud.fetchReport(module,{from,to,centre,query:query.trim(),...(module==="profit"&&monthlyChart?{chartFY:String(monthlyChart.year())}:{})},{signal});
    if(!checkRequest(requestId))return;
-   const {headers,rows,summary,summaryMetrics,balanceExportSummary,outstandingHTML}=result;
-   reportCache.set(cacheKey,{headers,rows,summary,summaryMetrics,balanceExportSummary,outstandingHTML:outstandingHTML||""});
+   const {headers,rows,summary,summaryMetrics,balanceExportSummary,outstandingHTML,monthlyProfitLoss}=result;
+   reportCache.set(cacheKey,{headers,rows,summary,summaryMetrics,balanceExportSummary,outstandingHTML:outstandingHTML||"",monthlyProfitLoss:Array.isArray(monthlyProfitLoss)?monthlyProfitLoss:[]});
    render(requestId);
+   if(module==="profit"&&!Array.isArray(monthlyProfitLoss))void refreshFallbackMonths(cacheKey,requestId,signal,centre);
  }catch(e){
    if(e.name==="AbortError"||!checkRequest(requestId))return;
    // Do not display the previous module's balances or allow exporting them as the new report.
    headers=[];rows=[];balanceExportSummary=[];draw();
+   if(module==="profit"){showMonthOptions(null);$("profitMonthlyStatus").textContent="Report unavailable: "+e.message;}
    $("summary").textContent="Report unavailable: "+e.message;
    reportLoading(false);
    await VaultDialog.notice({title:"Report unavailable",message:e.message});
@@ -527,7 +627,10 @@ async function init(){
   $("cancelClosing").onclick=()=>$("closingDialog").close();
   $("closingForm").onsubmit=saveClosing;$("runRecurring").onclick=()=>review("run");
   refreshSelectors();
-  if(specialReport($("module").value)||$("module").value==="unclosed-customers"){void selectReport();}else render();
+  monthlyChart=VaultProfitMonthly.mount({section:$("profitMonthlySection"),yearSelect:$("profitChartFY"),caption:$("profitMonthlyCaption"),status:$("profitMonthlyStatus"),canvas:$("profitMonthlyChart"),table:$("profitMonthlyTable"),now:today(),formatMoney:fmt,years:book.years});
+  $("profitChartFY").addEventListener("change",()=>{if($("module").value==="profit")void selectReport();});
+  $("profitChartMonth").addEventListener("change",()=>void loadMonthDetail());
+  if(specialReport($("module").value)||["unclosed-customers","profit"].includes($("module").value)){void selectReport();}else render();
   // Defer VAHAN sync until after initial render (FIX 3)
   VaultMasters.refreshVahan(false).then(()=>{read();refreshSelectors();if(!busy)void selectReport(true);}).catch(()=>{});
  }finally{if(!currentAbortController)reportLoading(false);}
