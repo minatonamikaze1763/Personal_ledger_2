@@ -531,7 +531,7 @@
     const applyFilters = () => { page = 1; refilter(); render(); };
     clear.addEventListener("click", () => { input.value = ""; columnFilters.clear(); closeColumnFilter(); applyFilters(); });
     const api = {
-      capture({ preservePage = false } = {}) { prepareHeaders(); cache = Array.from(body.rows).filter(row => !row.querySelector(".preview-empty"));sourceOrder.clear();cache.forEach((row,i)=>sourceOrder.set(row,i)); if (!preservePage) page = 1; refilter(); render(); },
+      capture({ preservePage = false, resetFilters = false } = {}) { if(resetFilters){input.value="";columnFilters.clear();sortIndex=-1;sortDirection=1;closeColumnFilter();} prepareHeaders(); cache = Array.from(body.rows).filter(row => !row.querySelector(".preview-empty"));sourceOrder.clear();cache.forEach((row,i)=>sourceOrder.set(row,i)); if (!preservePage) page = 1; refilter(); render(); },
       exportRows() { refilter(); return matched.slice(); }
     };
     previews.set(table, api);

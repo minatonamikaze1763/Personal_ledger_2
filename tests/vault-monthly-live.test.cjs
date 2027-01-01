@@ -11,8 +11,8 @@ test("monthly chart and detail exist beneath the existing account table, retaini
  assert.ok(html.indexOf('id="profitMonthDetail"')>html.indexOf('id="profitMonthlyChart"'));
  for(const id of ["profitChartFY","profitMonthlyChart","profitMonthlyTable","profitChartMonth","profitMonthDetailSummary","profitMonthDetailAccounts"])
   assert.ok(html.includes('id="'+id+'"'),id);
- assert.match(html,/scripts\/profit-monthly\.js\?v=20270101-mobile-spacing2/);
- assert.match(html,/scripts\/accounting-workspace\.js\?v=20270101-mobile-spacing2/);
+ assert.match(html,/scripts\/profit-monthly\.js\?v=20270101-global-tables3/);
+ assert.match(html,/scripts\/accounting-workspace\.js\?v=20270101-global-tables3/);
  assert.match(html,/scripts\/navigation\.js\?v=20261224-priority-more/);
  assert.match(html,/data-build="vaultsphere-live-monthly-20270101"/);
 });
@@ -41,3 +41,5 @@ test("chart supports native canvas when Chart.js is absent and CSS controls hidd
 });
 
 test("monthly selectors have bounded touch-friendly heights and chart fits its wrapper",()=>{const css=file("styles/accounting.css"),js=file("scripts/profit-monthly.js");assert.match(css,/select\.report-dropdown\{flex:0 0 44px;height:44px;min-height:44px;max-height:44px/);assert.ok(js.includes("height=canvas.parentElement.clientHeight||250"));assert.ok(css.includes("max-height:100%"));});
+
+test("both monthly tables use the shared preview and reset filters on period changes",()=>{assert.ok(file("scripts/profit-monthly.js").includes("VaultPreview?.mount(table,{search:true})"));assert.ok(file("scripts/accounting-workspace.js").includes("VaultPreview.mount(table,{search:true})"));assert.ok(file("scripts/report-preview.js").includes("resetFilters = false"));});

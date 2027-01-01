@@ -36,9 +36,9 @@ jobs:
                grep -q 'data-build="vaultsphere-live-monthly-20270101"' live.html; then
               echo 'Published VaultSphere HTML contains monthly Profit and Loss.'
               base='https://vaultsphere.nextdimensioncustoms.in'
-              curl --fail --location --silent --show-error --max-time 20 "$base/scripts/profit-monthly.js?v=20270101-mobile-spacing2" -o /tmp/profit-monthly.js
-              curl --fail --location --silent --show-error --max-time 20 "$base/scripts/accounting-workspace.js?v=20270101-mobile-spacing2" -o /tmp/accounting-workspace.js
-              curl --fail --location --silent --show-error --max-time 20 "$base/styles/accounting.css?v=20270101-mobile-spacing2" -o /tmp/accounting.css
+              curl --fail --location --silent --show-error --max-time 20 "$base/scripts/profit-monthly.js?v=20270101-global-tables3" -o /tmp/profit-monthly.js
+              curl --fail --location --silent --show-error --max-time 20 "$base/scripts/accounting-workspace.js?v=20270101-global-tables3" -o /tmp/accounting-workspace.js
+              curl --fail --location --silent --show-error --max-time 20 "$base/styles/accounting.css?v=20270101-global-tables3" -o /tmp/accounting.css
               grep -q 'monthKeys' /tmp/profit-monthly.js
               grep -q 'refreshFallbackMonths' /tmp/accounting-workspace.js
               grep -q 'vault-profit-monthly' /tmp/accounting.css

@@ -43,19 +43,21 @@
   const setVisible=visible=>{section.hidden=!visible;if(!visible){if(chart)chart.destroy();chart=null;status.textContent="";}};
   const draw=(rows,fy)=>{
    if(chart)chart.destroy();chart=null;
+   const preview=globalThis.VaultPreview?.mount(table,{search:true});
    table.tBodies[0].replaceChildren();table.tFoot.replaceChildren();
-   if(!isValid(rows)){status.textContent="Monthly P&L data unavailable. Refresh the report.";return;}
+   if(!isValid(rows)){preview?.capture({resetFilters:true});status.textContent="Monthly P&L data unavailable. Refresh the report.";return;}
    let income=0,expenses=0,net=0;
    for(const r of rows){
     const tr=document.createElement("tr");
+    tr.insertCell().setAttribute("data-preview-number","");
     for(const value of [label(r.month),formatMoney(r.income),formatMoney(r.expenses),formatMoney(r.netProfit)]){
      const cell=document.createElement("td");cell.textContent=value;tr.append(cell);
     }
     if(r.netProfit<0)tr.lastChild.classList.add("accounting-negative");
     table.tBodies[0].append(tr);income+=r.income;expenses+=r.expenses;net+=r.netProfit;
    }
-   const foot=table.tFoot.insertRow();
-   for(const value of ["Total",formatMoney(income),formatMoney(expenses),formatMoney(net)])foot.insertCell().textContent=value;
+   if(preview)preview.capture({resetFilters:true});
+   else {const foot=table.tFoot.insertRow();for(const value of ["Total","—",formatMoney(income),formatMoney(expenses),formatMoney(net)])foot.insertCell().textContent=value;}
    caption.textContent="FY "+fy+"–"+String(fy+1).slice(-2)+" · "+rows.length+" month(s) · Classified Profit & Loss postings, including reversals.";
    if(!rows.length){status.textContent="No months in this period.";return;}
    if(typeof globalThis.Chart!=="function"){drawCanvas(canvas,rows);status.textContent="";return;}

@@ -15,22 +15,24 @@ function drawMonthAccounts(report){
  const table=$("profitMonthDetailAccounts");
  table.tHead.replaceChildren();table.tBodies[0].replaceChildren();
  const head=table.tHead.insertRow();
+ const number=document.createElement("th");number.textContent="Sl.No";head.append(number);
  for(const label of report.headers||[]){const cell=document.createElement("th");cell.textContent=label;head.append(cell);}
+ const preview=VaultPreview.mount(table,{search:true});
+ table.tBodies[0].replaceChildren();
  for(const row of report.rows||[]){
   const tr=table.tBodies[0].insertRow();
+  tr.insertCell().setAttribute("data-preview-number","");
   for(const value of row.cells||[])tr.insertCell().textContent=String(value??"");
  }
- if(!(report.rows||[]).length){
-  const tr=table.tBodies[0].insertRow(),cell=tr.insertCell();
-  cell.colSpan=Math.max(1,(report.headers||[]).length);
-  cell.textContent="No income or expense accounts for this month.";
- }
+ preview.capture({resetFilters:true});
 }
 async function loadMonthDetail(){
  cancelMonthDetail();
  const request=monthDetailCounter,month=$("profitChartMonth").value,status=$("profitMonthDetailStatus");
  $("profitMonthDetailSummary").replaceChildren();
- $("profitMonthDetailAccounts").tHead.replaceChildren();$("profitMonthDetailAccounts").tBodies[0].replaceChildren();
+ const accounts=$("profitMonthDetailAccounts");
+ accounts.tBodies[0].replaceChildren();accounts.tFoot?.replaceChildren();
+ if(accounts.classList.contains("workspace-preview-table"))VaultPreview.mount(accounts).capture({resetFilters:true});
  if($("module").value!=="profit"||!month)return;
  let dates;
  try{dates=VaultProfitMonthly.monthRange(month);}catch(error){status.textContent=error.message;return;}

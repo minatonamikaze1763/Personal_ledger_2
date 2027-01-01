@@ -111,3 +111,8 @@
  .vault-profit-month-detail .accounting-metric-badge{grid-column:1/-1;justify-self:start;font-size:.72rem;padding:3px 8px}
  .vault-profit-month-accounts-heading{margin:16px 0 8px}
 }
+
+/* Shared preview controls for both monthly P&L tables. */
+.vault-profit-monthly .preview-toolbar,.vault-profit-monthly .preview-pagination{margin:10px 0;min-width:0}
+.vault-profit-monthly-table,.vault-profit-month-detail .table-scroll{max-height:none}
+.vault-profit-monthly-table .report-table{min-width:480px}
