@@ -1,0 +1,44 @@
+name: VaultSphere production monthly Profit and Loss
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Routes/accounting.html'
+      - 'scripts/accounting-workspace.js'
+      - 'scripts/profit-monthly.js'
+      - 'styles/accounting.css'
+      - 'tests/vault-monthly-live.test.cjs'
+      - 'tests/report-request-lifecycle.test.cjs'
+      - '.github/workflows/vault-monthly-live.yml'
+  workflow_dispatch:
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check production JavaScript syntax
+        run: |
+          node --check scripts/accounting-workspace.js
+          node --check scripts/profit-monthly.js
+      - name: Test live repository integration and existing report lifecycle
+        run: node --test tests/vault-monthly-live.test.cjs tests/report-request-lifecycle.test.cjs tests/report-preview.test.cjs
+  published-site:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check deployed public HTML includes the monthly section
+        run: |
+          url='https://vaultsphere.nextdimensioncustoms.in/Routes/accounting.html'
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if curl --fail --location --silent --show-error --max-time 15 --header 'Cache-Control: no-cache' "$url?release=20270101-monthly" -o live.html &&
+               grep -q 'data-build="vaultsphere-live-monthly-20270101"' live.html; then
+              echo 'Published VaultSphere HTML contains monthly Profit and Loss.'
+              exit 0
+            fi
+            echo "Published site is not yet serving this update (attempt $attempt)."
+            sleep 10
+          done
+          echo '::error::Production VaultSphere HTML does not contain the monthly feature marker.'
+          exit 1

@@ -29,9 +29,9 @@ test("workspace automatically retries transient reads and stops on auth failure"
  assert.equal(delays.length,2);
 });
 function reportHarness(){
- const nodes={module:{value:"journal"},query:{value:""},summary:{},outstandingCards:{},refresh:{}};
+ const nodes={module:{value:"journal"},query:{value:""},summary:{},outstandingCards:{},refresh:{},profitMonthlySection:{hidden:true}};
  const active=[],requests=[],renders=[],notices=[];
- const ctx=vm.createContext({AbortController,busy:false,reportCache:new Map(),workflowLoaded:false,auditLoaded:false,headers:[],rows:[],balanceExportSummary:[],$:id=>nodes[id],filters:()=>({from:"",to:"",centre:""}),updateReportControls(){},reportLoading:v=>active.push(v),draw(){},render:id=>renders.push([nodes.module.value,id]),invalidateReports(){},VaultDialog:{notice:async v=>notices.push(v)},VaultCloud:{fetchReport:(module,filters,{signal})=>new Promise((resolve,reject)=>requests.push({module,signal,resolve,reject})),audit:({signal})=>new Promise(resolve=>requests.push({module:"audit",signal,resolve})),workflow:async()=>({requests:[],schedules:[]})}});
+ const ctx=vm.createContext({AbortController,busy:false,monthlyChart:null,cancelMonthDetail(){},reportCache:new Map(),workflowLoaded:false,auditLoaded:false,headers:[],rows:[],balanceExportSummary:[],$:id=>nodes[id],filters:()=>({from:"",to:"",centre:""}),updateReportControls(){},reportLoading:v=>active.push(v),draw(){},render:id=>renders.push([nodes.module.value,id]),invalidateReports(){},VaultDialog:{notice:async v=>notices.push(v)},VaultCloud:{fetchReport:(module,filters,{signal})=>new Promise((resolve,reject)=>requests.push({module,signal,resolve,reject})),audit:({signal})=>new Promise(resolve=>requests.push({module:"audit",signal,resolve})),workflow:async()=>({requests:[],schedules:[]})}});
  vm.runInContext(section(accounting,"let currentRequestId =","const metric=")+section(accounting,"const specialReport =","async function init()"),ctx);
  return {ctx,nodes,active,requests,renders,notices};
 }
