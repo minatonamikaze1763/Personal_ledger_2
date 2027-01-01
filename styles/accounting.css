@@ -85,3 +85,29 @@
 .vault-profit-month-detail #profitMonthDetailStatus{min-height:22px;color:var(--muted,#aaa69c)}
 .vault-profit-month-detail[aria-busy="true"] #profitMonthDetailStatus{color:var(--gold2,#d8b66e)}
 @media(max-width:680px){.vault-profit-month-detail{margin-top:18px;padding-top:18px}.vault-profit-month-detail .report-table{font-size:.82rem}}
+
+/* Compact monthly report controls: override inherited report dropdown flex sizing. */
+.accounting-page .vault-profit-monthly .vault-profit-monthly-head{align-items:flex-start;gap:12px;margin-bottom:12px}
+.accounting-page .vault-profit-monthly .vault-profit-monthly-head>label{display:flex;flex:0 1 190px;align-self:flex-start;min-height:0;height:auto;margin:0;gap:6px}
+.accounting-page .vault-profit-monthly .vault-profit-monthly-head>label>select.report-dropdown{flex:0 0 44px;height:44px;min-height:44px;max-height:44px;width:100%;box-sizing:border-box;margin:0;padding:8px 12px;font-size:16px}
+.vault-profit-monthly #profitMonthlyStatus:empty{display:none}
+.vault-profit-monthly-chart{height:300px;margin:12px 0 18px}
+.vault-profit-monthly-chart canvas{display:block;width:100%;max-width:100%;max-height:100%}
+.vault-profit-monthly-table{margin-top:8px}
+.vault-profit-monthly-table .report-table{min-width:340px}
+.vault-profit-monthly-table th,.vault-profit-monthly-table td{white-space:nowrap;padding:10px 8px}
+.vault-profit-month-detail #profitMonthDetailStatus{margin:10px 0;line-height:1.45}
+@media(max-width:680px){
+ .accounting-page .vault-profit-monthly .vault-profit-monthly-head{flex-direction:column;gap:12px}
+ .accounting-page .vault-profit-monthly .vault-profit-monthly-head>label{flex:0 0 auto;width:100%;min-width:0}
+ .vault-profit-monthly-chart{height:250px;margin:10px 0 18px}
+ .vault-profit-monthly-table .report-table{font-size:12px}
+ .vault-profit-monthly-table th,.vault-profit-monthly-table td{padding:9px 6px}
+ .vault-profit-month-detail .accounting-metrics{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+ .vault-profit-month-detail .accounting-metric{min-height:0;padding:10px 12px;gap:6px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+ .vault-profit-month-detail .accounting-metric-top{gap:8px;font-size:.85rem}
+ .vault-profit-month-detail .accounting-metric-icon{width:30px;height:30px;min-width:30px}
+ .vault-profit-month-detail .accounting-metric-value{font-size:1.1rem;white-space:nowrap;text-align:right}
+ .vault-profit-month-detail .accounting-metric-badge{grid-column:1/-1;justify-self:start;font-size:.72rem;padding:3px 8px}
+ .vault-profit-month-accounts-heading{margin:16px 0 8px}
+}

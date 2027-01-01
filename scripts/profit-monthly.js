@@ -22,15 +22,15 @@
   return {from:month+"-01",to:month+"-"+String(last).padStart(2,"0")};
  };
  function drawCanvas(canvas,rows){
- const width=Math.max(300,canvas.parentElement.clientWidth||300),height=300,dpr=globalThis.devicePixelRatio||1;
+ const width=Math.max(1,canvas.parentElement.clientWidth||300),height=canvas.parentElement.clientHeight||250,dpr=globalThis.devicePixelRatio||1;
  canvas.width=width*dpr;canvas.height=height*dpr;canvas.style.width="100%";canvas.style.height=height+"px";
  const ctx=canvas.getContext("2d");if(!ctx)return;ctx.scale(dpr,dpr);
- const values=rows.flatMap(r=>[r.income,r.expenses,r.netProfit]),max=Math.max(1,...values),min=Math.min(0,...values),top=38,bottom=height-42,left=56,plot=width-left-8;
+ const values=rows.flatMap(r=>[r.income,r.expenses,r.netProfit]),max=Math.max(1,...values),min=Math.min(0,...values),top=38,bottom=height-30,left=58,plot=width-left-8;
  const y=v=>top+(max-v)/(max-min)*(bottom-top),zero=y(0),step=plot/rows.length,bw=Math.max(1,step/4);
  const colors=["#51b98b","#e58a76","#d7b268"];
  ctx.font="10px sans-serif";ctx.fillStyle="#b6b0a5";ctx.fillText("₹"+(max/100).toLocaleString("en-IN"),0,top);ctx.fillText("0",35,zero);if(min<0)ctx.fillText("₹"+(min/100).toLocaleString("en-IN"),0,bottom);
  ctx.strokeStyle="#777";ctx.beginPath();ctx.moveTo(left,zero);ctx.lineTo(width-8,zero);ctx.stroke();
- rows.forEach((r,i)=>{[r.income,r.expenses,r.netProfit].forEach((v,j)=>{ctx.fillStyle=colors[j];ctx.fillRect(left+i*step+j*bw,Math.min(y(v),zero),Math.max(1,bw-1),Math.abs(y(v)-zero));});ctx.fillStyle="#b6b0a5";ctx.fillText(label(r.month).split(" ")[0],left+i*step,bottom+15);});
+ rows.forEach((r,i)=>{[r.income,r.expenses,r.netProfit].forEach((v,j)=>{ctx.fillStyle=colors[j];ctx.fillRect(left+i*step+j*bw,Math.min(y(v),zero),Math.max(1,bw-1),Math.abs(y(v)-zero));});ctx.fillStyle="#b6b0a5";if(step>=25||i%2===0||i===rows.length-1){ctx.textAlign="center";ctx.fillText(label(r.month).split(" ")[0].slice(0,3),left+i*step+step/2,bottom+15);ctx.textAlign="start";}});
  ["Income","Expenses","Net profit/loss"].forEach((s,i)=>{const x=8+i*(width-16)/3;ctx.fillStyle=colors[i];ctx.fillRect(x,8,8,8);ctx.fillStyle="#ddd5c6";ctx.fillText(s,x+11,16);});
  }
  function mount({section,yearSelect,caption,status,canvas,table,now,formatMoney,years}){
